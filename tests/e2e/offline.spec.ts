@@ -18,12 +18,13 @@ test('after one visit, a whole game and its review work offline', async ({ page,
 test('the app can be installed', async ({ page, request }) => {
   await openGame(page, 'light');
   const href = await page.locator('link[rel="manifest"]').getAttribute('href', { timeout: 3000 });
+  await expect(page.locator('link[rel=icon]')).toHaveAttribute('href', '/icons/icon-48.png');
   const manifest = await (await request.get(href ?? '')).json();
   expect(manifest).toMatchObject({
     name: 'Wordfish',
     display: 'standalone',
-    theme_color: '#10151C',
-    background_color: '#10151C',
+    theme_color: '#06132D',
+    background_color: '#06132D',
   });
   const icons: { src: string; sizes: string; purpose?: string }[] = manifest.icons;
   expect(icons.map(({ sizes, purpose }) => `${sizes} ${purpose ?? 'any'}`)).toEqual([
