@@ -16,6 +16,7 @@ export type DuelSettings = Record<
   | 'ready_for'
   | 'code_expires'
   | 'keep_for'
+  | 'guests_for'
   | 'result_for',
   string
 > & { target_points: number; max_rounds: number };
@@ -37,7 +38,7 @@ export interface DuelDatabase {
 
 type Role = 'anon' | 'authenticated';
 
-const readSql = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf8');
+const readSql = (path: string) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
 const IDENTIFIER = /^[a-z_]+$/;
 
 /** Lets tests move time. The real schema reads the server's own clock. */
@@ -49,13 +50,17 @@ const MOVABLE_CLOCK = `
   as $$ select clock_timestamp() + (select ms from duel.clock_offset) * interval '1 ms' $$;
 `;
 
+/** Runs SQL files, given from the `supabase` folder, on top of the stand-ins for Supabase itself. */
+export async function loadSchema(sql: PGlite, paths: string[]): Promise<void> {
+  for (const path of ['local/stand-ins.sql', ...paths]) await sql.exec(readSql(path));
+}
+
 /** Starts a private Postgres in memory with the duel rules and word lists loaded. */
 export async function createDuelDatabase(
   options: { settings?: Partial<DuelSettings> } = {},
 ): Promise<DuelDatabase> {
   const sql = new PGlite();
-  await sql.exec(readSql('./stand-ins.sql'));
-  await sql.exec(readSql('../schemas/duels.sql'));
+  await loadSchema(sql, ['schemas/duels.sql']);
   await sql.exec(MOVABLE_CLOCK);
   await sql.query(
     'insert into duel.words select word, word = any($2) from unnest($1::text[]) as word',

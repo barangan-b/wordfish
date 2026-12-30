@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Status:** waiting for the owner's approval. Nothing in Supabase has been changed.
+**Status:** approved by the owner on 2026-12-31, starting with one project, now named `wordfish-dev`.
 
 **Goal:** Two people on different networks can play a whole private duel through the owner's Supabase project.
 
@@ -38,7 +38,7 @@ Read-only, through the `supabase-wordfish` connection:
 
 - [x] Turn on anonymous sign-ins.
 - [ ] Turn off **Allow public access** in Supabase under Realtime, Settings. Without this, strangers could use the project's live channels for their own chatter. They still couldn't see or change a duel.
-- [ ] **Decide: one project or two?** The design wanted one for testing and one real.
+- [x] **Decide: one project or two?** The design wanted one for testing and one real. The owner chose one for now, and a second before Wordfish goes online.
   - **One for now (recommended).** Nothing is online yet, so there are no real players to disturb. Make the second one just before Wordfish goes online. Tasks 1 and 2 leave files that set it up the same way.
   - **Two from the start.** Safer later, but there are two to set up and keep awake now, and the connection in this folder reaches only the first.
 
@@ -112,21 +112,21 @@ end
 
 **The fingerprint** covers the schema `duel`, `public.duel_*` and policies on `realtime.messages`: each function's argument types, `md5(prosrc)`, `prosecdef`, `provolatile`, `proconfig` and who of `anon`, `authenticated` and `service_role` may run it; each column's type, default and null rule; each index name; each table's row level security; each policy's name, command and roles. It leaves out anything that differs between Postgres versions, because PGlite is version 19 and Supabase is 17.
 
-- [ ] **Step 1:** Add to the stand-ins: `realtime.messages (topic text, extension text, payload jsonb, event text, private boolean)` with row level security on and `select, insert` granted to `anon` and `authenticated`; `realtime.topic()`, which reads the setting `realtime.topic`; `auth.users (id uuid primary key, is_anonymous boolean, created_at timestamptz, last_sign_in_at timestamptz)`; `auth.sessions (user_id uuid references auth.users on delete cascade, created_at timestamptz, updated_at timestamptz, refreshed_at timestamp)`. Grant `usage` on schema `realtime`.
-- [ ] **Step 2: Failing tests** in `live.test.ts`, with one row in `realtime.messages` for a match
+- [x] **Step 1:** Add to the stand-ins: `realtime.messages (topic text, extension text, payload jsonb, event text, private boolean)` with row level security on and `select, insert` granted to `anon` and `authenticated`; `realtime.topic()`, which reads the setting `realtime.topic`; `auth.users (id uuid primary key, is_anonymous boolean, created_at timestamptz, last_sign_in_at timestamptz)`; `auth.sessions (user_id uuid references auth.users on delete cascade, created_at timestamptz, updated_at timestamptz, refreshed_at timestamp)`. Grant `usage` on schema `realtime`.
+- [x] **Step 2: Failing tests** in `live.test.ts`, with one row in `realtime.messages` for a match
   - with the topic set to the match, both players see 1 row. A third guest and `anon` see 0
   - a player of another match sees 0
   - the topics `duel:`, `duel:x` and `room-1` give 0 rows and no error
   - a player's `insert` into `realtime.messages` is refused with "row-level security"
-- [ ] **Step 3: Failing tests** in `guests.test.ts`, calling `duel.forget_guests()`
+- [x] **Step 3: Failing tests** in `guests.test.ts`, calling `duel.forget_guests()`
   - deletes a guest made 31 days ago with no session, and one whose session was last refreshed 31 days ago
   - keeps a guest made 60 days ago whose session was refreshed yesterday, one made 29 days ago, and a user of any age who isn't anonymous
   - `authenticated` may not run it
-- [ ] **Step 4: Failing test** in `migrations.test.ts`: the fingerprint after running every file in `supabase/migrations/` in order equals the fingerprint after `duels.sql`. Skip it while that folder doesn't exist.
-- [ ] **Step 5:** Run `bun run test supabase`. Expected: FAIL, the policy and function are missing.
-- [ ] **Step 6:** Write them, above the permissions at the end of `duels.sql`. "Last used" is the latest of the user's `created_at` and `last_sign_in_at` and their sessions' `created_at`, `updated_at` and `refreshed_at at time zone 'utc'`. Compare it with `duel.clock()`.
-- [ ] **Step 7:** Run `bun run check`. Expected: PASS, with the older access tests unchanged.
-- [ ] **Step 8:** Commit `Prepare the duel rules for Supabase`.
+- [x] **Step 4: Failing test** in `migrations.test.ts`: the fingerprint after running every file in `supabase/migrations/` in order equals the fingerprint after `duels.sql`. Skip it while that folder doesn't exist.
+- [x] **Step 5:** Run `bun run test supabase`. Expected: FAIL, the policy and function are missing.
+- [x] **Step 6:** Write them, above the permissions at the end of `duels.sql`. "Last used" is the latest of the user's `created_at` and `last_sign_in_at` and their sessions' `created_at`, `updated_at` and `refreshed_at at time zone 'utc'`. Compare it with `duel.clock()`.
+- [x] **Step 7:** Run `bun run check`. Expected: PASS, with the older access tests unchanged.
+- [x] **Step 8:** Commit `Prepare the duel rules for Supabase`.
 
 ### Task 2: Set up the Supabase project
 

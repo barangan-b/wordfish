@@ -20,6 +20,8 @@ create table duel.settings (
   ready_for interval not null default '6 seconds',
   code_expires interval not null default '10 minutes',
   keep_for interval not null default '7 days',
+  -- How long a guest who doesn't come back is remembered.
+  guests_for interval not null default '30 days',
   -- How long a player who was away can still come back to the result.
   result_for interval not null default '10 minutes',
   -- The word lists loaded into duel.words. Apps with other lists can't play.
@@ -882,6 +884,36 @@ begin
   where m.finished_at < duel.clock() - s.keep_for;
 end
 $$;
+
+/* Deletes guests nobody has used for a long time. Runs on a schedule. An open app renews its session
+   every hour, which doesn't count as signing in. */
+create function duel.forget_guests() returns void
+language sql volatile set search_path = ''
+as $$
+  delete from auth.users u using duel.settings s
+  where u.is_anonymous
+    and greatest(u.created_at, u.last_sign_in_at) < duel.clock() - s.guests_for
+    and not exists (
+      select 1 from auth.sessions e
+      where e.user_id = u.id
+        and greatest(e.created_at, e.updated_at, e.refreshed_at at time zone 'utc')
+          >= duel.clock() - s.guests_for
+    )
+$$;
+
+-- Live messages ----------------------------------------------------------------------------------
+
+-- Only a match's two players can listen to it. Nobody can send, because no policy allows it.
+create policy "duel players can listen" on realtime.messages for select to authenticated
+using (
+  extension = 'broadcast'
+  -- In a case, because Postgres could otherwise read the ID of a topic that has none.
+  and case
+    when (select realtime.topic()) ~ '^duel:[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$'
+    then duel.is_member(substr((select realtime.topic()), 6)::uuid)
+    else false
+  end
+);
 
 -- What the app can call --------------------------------------------------------------------------
 
