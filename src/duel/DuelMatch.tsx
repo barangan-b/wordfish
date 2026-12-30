@@ -3,6 +3,7 @@ import { useReviews } from '../worker/useReviews.ts';
 import type { DuelApi } from './api.ts';
 import { duelGames } from './duelGames.ts';
 import { MatchScreen } from './MatchScreen.tsx';
+import { NO_ANSWER, problemText } from './problems.ts';
 import { ResultScreen } from './ResultScreen.tsx';
 import { rememberDuel } from './resume.ts';
 import type { DuelView } from './types.ts';
@@ -21,6 +22,8 @@ interface DuelMatchProps {
   onExit: (reason?: string) => void;
   onHome: () => void;
 }
+
+const DUEL_OVER = 'That duel is over';
 
 /** One match, from the waiting room to the result. */
 export function DuelMatch({ api, initial, onMatch, onExit, onHome }: DuelMatchProps) {
@@ -56,6 +59,14 @@ export function DuelMatch({ api, initial, onMatch, onExit, onHome }: DuelMatchPr
   useEffect(() => {
     if (isClosed) onExit('The room was closed');
   }, [isClosed]);
+
+  const { isGone } = duel;
+  const isFinished = view.status === 'finished';
+  // biome-ignore lint/correctness/useExhaustiveDependencies: only when the match is gone
+  useEffect(() => {
+    // A result stays up, because its review needs no server.
+    if (isGone && !isFinished) onExit(DUEL_OVER);
+  }, [isGone, isFinished]);
   if (isClosed) return null;
 
   /** Doesn't wait for the server, which drops an absent player by itself. */
@@ -74,9 +85,12 @@ export function DuelMatch({ api, initial, onMatch, onExit, onHome }: DuelMatchPr
       <WaitingRoom
         view={view}
         isExpired={phase.isExpired}
+        isConnected={duel.isConnected}
         onRenew={async () => {
           const reply = await api.createRoom(view.me.name, view.isHard).catch(() => null);
           if (reply?.match) onMatch(reply.match);
+          else return (reply?.problem && problemText(reply.problem)) || NO_ANSWER;
+          return '';
         }}
         onCancel={leave}
         onHome={goHome}
@@ -93,7 +107,7 @@ export function DuelMatch({ api, initial, onMatch, onExit, onHome }: DuelMatchPr
         them={view.them}
         isConnected={duel.isConnected}
         reviews={reviews}
-        onRematch={duel.rematch}
+        onRematch={isGone ? () => onExit(DUEL_OVER) : duel.rematch}
         onHome={goHome}
       />
     );

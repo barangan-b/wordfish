@@ -14,7 +14,7 @@ export type PeekEvent =
   | { type: 'click' }
   /** The hold can't go on: a call, a new round, or the finger slid off. */
   | { type: 'interrupt' }
-  /** The player typed a letter, which belongs on their own board. */
+  /** The player typed or sent a word, which belongs on their own board. */
   | { type: 'type' };
 
 /** A press shorter than this is a tap. */

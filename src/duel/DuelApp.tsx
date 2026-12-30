@@ -4,7 +4,7 @@ import type { Settings } from '../storage/settings.ts';
 import type { DuelApi } from './api.ts';
 import { DuelMatch } from './DuelMatch.tsx';
 import { NO_ANSWER } from './problems.ts';
-import { rememberDuel, wasInDuel } from './resume.ts';
+import { mayStillPlay, rememberDuel } from './resume.ts';
 import { StartScreen } from './StartScreen.tsx';
 import type { DuelView } from './types.ts';
 
@@ -38,6 +38,7 @@ export default function DuelApp(props: DuelAppProps) {
   useEffect(() => {
     let isGone = false;
     let timer: ReturnType<typeof setTimeout>;
+    let isFirst = true;
     const look = async () => {
       const reply = await api.current().catch(() => null);
       if (isGone) return;
@@ -45,10 +46,14 @@ export default function DuelApp(props: DuelAppProps) {
         open(reply.match);
         // There is nothing to return to.
         if (!reply.match && isReopened) onHome();
-      } else if (wasInDuel()) {
+      } else if (mayStillPlay()) {
         // The match goes on, so keep trying to get back in.
+        isFirst = false;
         timer = setTimeout(look, RETRY_EVERY);
         return;
+      } else if (isReopened && isFirst) {
+        // Only a result was left to see, which is no reason to keep anyone from the solo game.
+        onHome();
       } else {
         setNotice(NO_ANSWER);
       }

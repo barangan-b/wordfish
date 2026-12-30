@@ -109,6 +109,16 @@ export function createDuelHandler(
       response.end();
       return;
     }
+    if (kind === 'test' && isTest && rest[0] === 'hurry' && UUID.test(rest[1])) {
+      // Leaves one second in the round that is being played.
+      await db.sql.query(
+        "update duel.rounds set ends_at = duel.clock() + interval '1 second' where match_id = $1 and ended_at is null",
+        [rest[1]],
+      );
+      await db.sql.query('select duel.changed($1)', [rest[1]]);
+      response.end();
+      return;
+    }
     throw new Refusal(404);
   }
 

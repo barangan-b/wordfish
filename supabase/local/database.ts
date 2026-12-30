@@ -15,7 +15,8 @@ export type DuelSettings = Record<
   | 'gone_after'
   | 'ready_for'
   | 'code_expires'
-  | 'keep_for',
+  | 'keep_for'
+  | 'result_for',
   string
 > & { target_points: number; max_rounds: number };
 

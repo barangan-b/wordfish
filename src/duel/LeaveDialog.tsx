@@ -25,7 +25,12 @@ export function LeaveDialog({ name, onStay, onLeave }: LeaveDialogProps) {
       </h2>
       <p className="pt-1 pb-5 text-xl text-muted">{name} gets the win.</p>
       <div className="flex flex-wrap gap-3">
-        <button type="button" className="action action-main" onClick={onStay}>
+        <button
+          type="button"
+          className="action action-main"
+          // Closing it, and not just removing it, puts the focus back where it was.
+          onClick={() => dialog.current?.close()}
+        >
           Keep playing
         </button>
         <button type="button" className="action" onClick={onLeave}>

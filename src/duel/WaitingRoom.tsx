@@ -5,15 +5,22 @@ import type { DuelView } from './types.ts';
 interface WaitingRoomProps {
   view: DuelView;
   isExpired: boolean;
-  /** Replaces an expired code. */
-  onRenew: () => void;
+  isConnected: boolean;
+  /** Replaces an expired code. Says why if that failed. */
+  onRenew: () => Promise<string>;
   onCancel: () => void;
   onHome: () => void;
 }
 
 /** Before round 1: the code to send, or a wait for a player who is away. */
-export function WaitingRoom({ view, isExpired, onRenew, onCancel, onHome }: WaitingRoomProps) {
+export function WaitingRoom(props: WaitingRoomProps) {
+  const { view, isExpired, isConnected, onRenew, onCancel, onHome } = props;
   const { them, code, isHard } = view;
+  const [problem, setProblem] = useState('');
+  const renew = async () => {
+    setProblem('');
+    setProblem(await onRenew());
+  };
 
   // Reaches a host who is in another tab or app.
   useEffect(() => {
@@ -33,9 +40,9 @@ export function WaitingRoom({ view, isExpired, onRenew, onCancel, onHome }: Wait
       <main className="flex flex-col items-center gap-3 text-center">
         <h2 className="text-3xl font-semibold">Private room</h2>
         <p className="text-muted">{isHard ? 'Hard' : 'Normal'} mode</p>
-        {!them && code && <RoomCode code={code} isExpired={isExpired} onRenew={onRenew} />}
+        {!them && code && <RoomCode code={code} isExpired={isExpired} onRenew={renew} />}
         <p role="status" className="text-xl">
-          {waitingFor(view, isExpired)}
+          {isConnected ? problem || waitingFor(view, isExpired) : 'Reconnecting'}
         </p>
         <button type="button" className="action" onClick={onCancel}>
           Cancel

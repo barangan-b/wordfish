@@ -15,6 +15,8 @@ const REFUSAL_TIME = 2_000;
 
 export interface Duel extends DuelState {
   phase: Phase;
+  /** The server no longer knows the match. */
+  isGone: boolean;
   type(letter: string): void;
   erase(): void;
   submit(): void;
@@ -36,6 +38,7 @@ export function useDuel(api: DuelApi, initial: DuelView): Duel {
   /** The turn that the last guess was sent for, so pressing Enter twice sends it once. */
   const sentTurn = useRef('');
   const isOpen = useRef(true);
+  const [isGone, setIsGone] = useState(false);
 
   /** The time on the server. The first guess is replaced by the first reply. */
   const serverNow = useCallback(() => {
@@ -54,6 +57,7 @@ export function useDuel(api: DuelApi, initial: DuelView): Duel {
           setNow(serverNow());
         }
         dispatch({ type: 'connection', isUp: true });
+        if (reply.problem === 'no-match') setIsGone(true);
         return reply;
       } catch {
         dispatch({ type: 'connection', isUp: false });
@@ -168,6 +172,7 @@ export function useDuel(api: DuelApi, initial: DuelView): Duel {
   return {
     ...state,
     phase,
+    isGone,
     type: (letter) => isTyping && dispatch({ type: 'letter', letter }),
     erase: () => isTyping && dispatch({ type: 'delete' }),
     submit,

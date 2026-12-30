@@ -87,6 +87,12 @@ test('a refusal comes back as a problem', async () => {
   expect(await player().joinRoom('AAAAA', 'Maya')).toEqual({ match: null, problem: 'not-found' });
 });
 
+test('a match the server does not know comes back as a problem, not as lost connection', async () => {
+  const gone = { match: null, problem: 'no-match' };
+  expect(await player().getMatch(guest())).toEqual(gone);
+  expect(await player().heartbeat(guest())).toEqual(gone);
+});
+
 test('a change reaches both players', async () => {
   const { alex, maya, id } = await startMatch();
   const both = [await listen(id, alex.guest), await listen(id, maya.guest)];
@@ -129,6 +135,7 @@ test('nonsense is turned away', async () => {
 test('only the server for browser tests tells the secret word and sets scores', async () => {
   const { alex, id } = await startMatch();
   expect((await fetch(`${normal}/duel-api/test/score/${id}/4/2`)).status).toBe(404);
+  expect((await fetch(`${normal}/duel-api/test/hurry/${id}`)).status).toBe(404);
   await fetch(`${testing}/duel-api/test/score/${id}/4/2`);
   const { me, them } = matchOf(await alex.getMatch(id));
   expect([me.score, them?.score]).toEqual([4, 2]);

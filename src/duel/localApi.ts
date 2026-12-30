@@ -21,6 +21,8 @@ export function createLocalApi({ base = '', guest = tabGuest() }: LocalApiOption
       body: JSON.stringify(args),
       signal: AbortSignal.timeout(TIMEOUT),
     });
+    // Asking again won't help, unlike when the server can't be reached.
+    if (response.status === 403 && 'match_id' in args) return { match: null, problem: 'no-match' };
     if (!response.ok) throw new Error(`${name} failed: ${response.status}`);
     return response.json();
   }

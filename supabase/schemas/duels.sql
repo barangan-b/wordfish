@@ -20,6 +20,8 @@ create table duel.settings (
   ready_for interval not null default '6 seconds',
   code_expires interval not null default '10 minutes',
   keep_for interval not null default '7 days',
+  -- How long a player who was away can still come back to the result.
+  result_for interval not null default '10 minutes',
   -- The word lists loaded into duel.words. Apps with other lists can't play.
   list_version text not null default ''
 );
@@ -293,6 +295,21 @@ as $$
   limit 1
 $$;
 
+/* The match that ended while a guest was away, if they haven't left its result yet. */
+create function duel.unseen_result(p_user uuid) returns uuid
+language sql volatile set search_path = ''
+as $$
+  select m.id
+  from duel.players p
+  join duel.matches m on m.id = p.match_id
+  cross join duel.settings s
+  where p.user_id = p_user and not p.has_left
+    and m.status = 'finished' and m.end_reason <> 'cancelled' and m.next_match_id is null
+    and m.finished_at + s.result_for > duel.clock()
+  order by m.finished_at desc
+  limit 1
+$$;
+
 /* What is wrong with a request to play, before looking at any room. */
 create function duel.entry_problem(p_name text, p_list_version text) returns text
 language sql stable set search_path = ''
@@ -464,15 +481,15 @@ create function duel.get_match(p_match uuid) returns jsonb
 language sql volatile security definer set search_path = ''
 as $$ select duel.reply(p_match, duel.require_seat(p_match)) $$;
 
-/* The match to go back to after the app was closed. */
+/* The match to go back to after the app was closed, or how it ended. */
 create function duel.current() returns jsonb
 language plpgsql security definer set search_path = ''
 as $$
 declare
   v_user uuid := duel.caller();
-  v_open uuid := duel.settle_open_match(v_user);
+  v_match uuid := coalesce(duel.settle_open_match(v_user), duel.unseen_result(v_user));
 begin
-  return duel.reply(v_open, duel.seat_of(v_open, v_user));
+  return duel.reply(v_match, duel.seat_of(v_match, v_user));
 end
 $$;
 
@@ -784,18 +801,29 @@ create function duel.leave(p_match uuid) returns jsonb
 language plpgsql security definer set search_path = ''
 as $$
 declare
-  v_seat smallint := duel.enter(p_match);
+  v_seat smallint := duel.require_seat(p_match);
   v_status text;
+  v_next uuid;
 begin
+  -- Guests first, as in duel.rematch, because this may close the next match too.
+  perform duel.lock_guest(u.user_id)
+  from (select p.user_id from duel.players p where p.match_id = p_match order by p.user_id) u;
+  perform duel.enter(p_match);
   update duel.players p set has_left = true, wants_rematch = false
   where p.match_id = p_match and p.seat = v_seat;
-  select m.status into v_status from duel.matches m where m.id = p_match;
+  select m.status, m.next_match_id into v_status, v_next from duel.matches m where m.id = p_match;
   if v_status = 'playing' then
     perform duel.finish(p_match, (3 - v_seat)::smallint, 'left');
   elsif v_status = 'waiting' then
     perform duel.finish(p_match, null, 'cancelled');
   else
     perform duel.changed(p_match);
+    -- The other player may have accepted a rematch just before, and would wait for nobody.
+    select m.id into v_next from duel.matches m
+    where m.id = v_next and m.status = 'waiting' for update;
+    if v_next is not null then
+      perform duel.finish(v_next, null, 'cancelled');
+    end if;
   end if;
   return duel.reply(p_match, v_seat);
 end

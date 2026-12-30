@@ -106,7 +106,7 @@ A word never repeats within a match.
 ### Losing connection or leaving **(proposed)**
 
 - The round keeps going, and the other player sees "Maya lost connection".
-- Coming back within 60 seconds, even by reopening the app, returns the player to the match as it stands.
+- Coming back within 60 seconds, even by reopening the app, returns the player to the match as it stands. After that, or if the match ended in the meantime, reopening the app within 10 minutes shows the result.
 - After 60 seconds the player who stayed wins the match.
 - **Leave** asks for confirmation, then gives the other player the win.
 - If both are gone, the match ends with no winner.

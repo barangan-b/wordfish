@@ -91,6 +91,9 @@ export const secretWord = (page: Page) => askServer(page, (id) => `word/${id}`);
 export const setScore = (page: Page, host: number, friend: number) =>
   askServer(page, (id) => `score/${id}/${host}/${friend}`);
 
+/** Leaves one second in the round that is being played. */
+export const hurryRound = (page: Page) => askServer(page, (id) => `hurry/${id}`);
+
 /** Words that are never the answer, and share few letters. */
 export const missesFor = (answer: string) =>
   ['fuzzy', 'crane', 'moist', 'black', 'ghost', 'pupil', 'wedge'].filter((w) => w !== answer);

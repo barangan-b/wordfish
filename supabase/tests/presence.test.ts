@@ -148,7 +148,8 @@ describe('losing the connection', () => {
   test('does not block a new duel afterwards', async () => {
     const first = await startRound(db);
     await db.moveClock(61_000);
-    expect(await db.call(first.alex, 'duel_current')).toEqual({ match: null });
+    expect((await db.call(first.alex, 'duel_current')).match?.status).toBe('finished');
+    expect((await create(db, first.alex)).problem).toBeUndefined();
     const second = await startRound(db);
     await db.moveClock(61_000);
     expect((await create(db, second.alex)).problem).toBeUndefined();
@@ -156,6 +157,47 @@ describe('losing the connection', () => {
     await db.moveClock(61_000);
     const room = matchOf(await create(db, guest()));
     expect((await join(db, third.alex, room.code)).problem).toBeUndefined();
+  });
+});
+
+describe('coming back to a match that has ended', () => {
+  const current = async (player: string) => (await db.call(player, 'duel_current')).match;
+
+  test('shows how it ended, for ten minutes', async () => {
+    const { alex, maya, id } = await startRound(db);
+    await passAlone(alex, id, 61_000);
+    expect(await current(maya)).toMatchObject({
+      id,
+      result: { winner: 'them', reason: 'disconnected' },
+    });
+    await db.moveClock(10 * 60_000);
+    expect(await current(maya)).toBeNull();
+  });
+
+  test('shows nothing after going home, or for a room that was closed', async () => {
+    const { alex, maya, id } = await startRound(db);
+    await leave(alex, id);
+    expect(await current(alex)).toBeNull();
+    expect((await current(maya))?.id).toBe(id);
+    await leave(maya, id);
+    expect(await current(maya)).toBeNull();
+
+    const host = guest();
+    const room = matchOf(await create(db, host));
+    const friend = guest();
+    await join(db, friend, room.code);
+    await leave(friend, room.id);
+    expect(await current(host)).toBeNull();
+  });
+
+  test('shows the rematch instead of the match before it', async () => {
+    const { alex, maya, id } = await startRound(db);
+    await db.sql.query('select duel.finish($1, 1::smallint, $2)', [id, 'points']);
+    await rematch(alex, id);
+    const next = matchOf(await rematch(maya, id)).nextMatchId as string;
+    expect((await current(alex))?.id).toBe(next);
+    await leave(alex, next);
+    expect(await current(alex)).toBeNull();
   });
 });
 

@@ -1,5 +1,6 @@
 import { expect, type Page } from '@playwright/test';
 import {
+  createRoom,
   missesFor,
   openDuel,
   PHONE,
@@ -39,6 +40,10 @@ test('both players see a lost connection, and see it come back', async ({ browse
   await maya.context().setOffline(true);
   await expect(side(maya, 'You')).toContainText('Reconnecting');
   await expect(side(alex, 'Maya')).toContainText('Lost connection');
+  // Read aloud too.
+  const spoken = (page: Page, text: string) => page.getByRole('status').filter({ hasText: text });
+  await expect(spoken(alex, 'Maya lost connection')).toHaveCount(1);
+  await expect(spoken(maya, 'Reconnecting')).toHaveCount(1);
   await maya.context().setOffline(false);
   await expect(side(maya, 'You')).toContainText('0 of 6 guesses');
   await expect(side(alex, 'Maya')).toContainText('0 of 6 guesses');
@@ -62,6 +67,49 @@ test('staying away too long loses, and the returning player sees why', async ({ 
   await maya.context().setOffline(false);
   await expect(heading(maya, 'Alex wins')).toBeVisible();
   await expect(maya.getByText('You lost connection')).toBeVisible();
+});
+
+test('reopening the app after the match was lost shows the result', async ({ browser }) => {
+  const { alex, maya } = await startMatch(browser);
+  await maya.goto('about:blank');
+  await expect(heading(alex, 'You win')).toBeVisible({ timeout: 8_000 });
+  await maya.goto('/');
+  await expect(heading(maya, 'Alex wins')).toBeVisible();
+  await expect(maya.getByText('You lost connection')).toBeVisible();
+});
+
+test('a match the server no longer knows ends the duel', async ({ browser }) => {
+  const { alex } = await startMatch(browser);
+  // As after a restart of the server.
+  await alex.route(/duel_(get_match|heartbeat|submit_guess)/, (route) =>
+    route.fulfill({ status: 403 }),
+  );
+  await expect(alex.getByText('That duel is over')).toBeVisible();
+  await expect(button(alex, 'Create a private room')).toBeVisible();
+});
+
+test('the waiting room says when the connection is lost', async ({ browser }) => {
+  const page = await openDuel(browser);
+  await createRoom(page);
+  await page.context().setOffline(true);
+  await expect(page.getByText('Reconnecting')).toBeVisible();
+  await page.context().setOffline(false);
+  await expect(page.getByText('Waiting for your friend')).toBeVisible();
+});
+
+test('a new code that cannot be made says so', async ({ browser }) => {
+  const page = await openDuel(browser);
+  await page.route('**/duel-api/call/**', async (route) => {
+    const response = await route.fetch();
+    const reply = await response.json();
+    if (reply.match) reply.match.expiresAt = reply.match.serverNow;
+    await route.fulfill({ response, json: reply });
+  });
+  await createRoom(page);
+  await page.route('**/duel_create_room', (route) => route.abort());
+  await button(page, 'Get a new code').click();
+  await expect(page.getByText('Duels are unavailable right now')).toBeVisible();
+  await page.unrouteAll({ behavior: 'ignoreErrors' });
 });
 
 test('a guess whose reply is lost counts once', async ({ browser }) => {

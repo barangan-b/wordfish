@@ -12,7 +12,9 @@ export type ProblemCode =
   | 'not-a-word'
   | 'breaks-hard-mode'
   | 'no-guesses-left'
-  | 'wrong-turn';
+  | 'wrong-turn'
+  /** The server doesn't know the match, or this player isn't in it. */
+  | 'no-match';
 
 export interface DuelReply {
   match: DuelView | null;

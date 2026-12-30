@@ -2,9 +2,11 @@ import { expect, type Page } from '@playwright/test';
 import allowed from '../../src/data/allowed_guesses.json' with { type: 'json' };
 import {
   board,
+  hurryRound,
   missesFor,
   roundIsOpen,
   secretWord,
+  setScore,
   startMatch,
   test,
   theirBoard,
@@ -186,6 +188,43 @@ test('Hard duels refuse a word that ignores a clue', async ({ browser }) => {
   await expect(side(alex, 'You')).toContainText('1 of 6 guesses');
 });
 
+test('a round that runs out of time has no winner', async ({ browser }) => {
+  const { alex, maya } = await startMatch(browser);
+  const answer = await secretWord(alex);
+  await hurryRound(alex);
+  for (const page of [alex, maya]) {
+    await expect(page.getByRole('heading', { name: 'Nobody got it' })).toBeVisible();
+    await expect(
+      page.getByText(`The word was ${answer.toUpperCase()}`, { exact: true }),
+    ).toBeVisible();
+  }
+  await roundIsOpen(alex, 2);
+  await expect(alex.getByRole('img', { name: '0 points' })).toHaveCount(2);
+});
+
+test('Enter while showing the other board plays the word and brings yours back', async ({
+  browser,
+}) => {
+  const { maya } = await startMatch(browser);
+  const [first] = missesFor(await secretWord(maya));
+  await maya.keyboard.type(first);
+  await holdButton(maya, 'Alex').click();
+  await expect(theirBoard(maya, 'Alex')).toBeVisible();
+  await maya.keyboard.press('Enter');
+  await expect(board(maya)).toBeVisible();
+  await expect(side(maya, 'You')).toContainText('1 of 6 guesses');
+});
+
+test('a decided match can no longer be left', async ({ browser }) => {
+  const { alex } = await startMatch(browser);
+  await setScore(alex, 4, 0);
+  const answer = await secretWord(alex);
+  await guess(alex, answer);
+  await expect(alex.getByRole('heading', { name: 'You got it first' })).toBeVisible();
+  await expect(button(alex, 'Leave')).toBeHidden({ timeout: 500 });
+  await expect(alex.getByRole('heading', { name: 'You win' })).toBeVisible();
+});
+
 test('leaving asks first', async ({ browser }) => {
   const { alex, maya } = await startMatch(browser);
   await button(alex, 'Leave').click();
@@ -194,6 +233,7 @@ test('leaving asks first', async ({ browser }) => {
   await alex.keyboard.type('crane');
   await dialog.getByRole('button', { name: 'Keep playing' }).click();
   expect(await tiles(alex, 1)).toEqual(Array(5).fill('Empty'));
+  await expect(button(alex, 'Leave')).toBeFocused();
 
   await button(alex, 'Leave').click();
   await dialog.getByRole('button', { name: 'Leave' }).click();

@@ -49,7 +49,7 @@ test('leaving gives the other player the win, without a rematch', async ({ brows
 test('someone who disappears loses', async ({ browser }) => {
   const { alex, maya } = await startMatch(browser);
   await maya.context().close();
-  await expect(alex.getByText('Lost connection')).toBeVisible();
+  await expect(alex.getByText('Lost connection', { exact: true })).toBeVisible();
   await expect(heading(alex, 'You win')).toBeVisible({ timeout: 8_000 });
   await expect(alex.getByText('Maya lost connection')).toBeVisible();
   await expect(alex.getByText("Maya isn't here")).toBeVisible();
@@ -124,6 +124,31 @@ test('a rematch starts once both want it', async ({ browser }) => {
   }
   await guess(maya, await secretWord(maya));
   await expect(heading(alex, 'Maya got it first')).toBeVisible();
+});
+
+test('a reload returns to the result and its review', async ({ browser }) => {
+  const { alex } = await finishMatch(browser, { misses: 1 });
+  await alex.reload();
+  await expect(heading(alex, 'You win')).toBeVisible();
+  await button(alex, 'See review').click();
+  await expect(alex.getByRole('listitem')).toHaveCount(2);
+  await button(alex, 'Home').click();
+  await alex.reload();
+  await expect(button(alex, 'Play solo')).toBeVisible();
+});
+
+test('going home just as the other accepts a rematch leaves nobody waiting', async ({
+  browser,
+}) => {
+  const { alex, maya } = await finishMatch(browser);
+  await button(alex, 'Rematch').click();
+  await expect(maya.getByText('Alex wants a rematch')).toBeVisible();
+  // Alex's app doesn't hear that Maya accepted.
+  await alex.route(/duel_(get_match|heartbeat)/, () => {});
+  await button(maya, 'Rematch').click();
+  await expect(maya.getByText('Waiting for Alex')).toBeVisible();
+  await button(alex, 'Home').click();
+  await expect(maya.getByText('The room was closed')).toBeVisible({ timeout: 2_000 });
 });
 
 test('going home ends the chance of a rematch', async ({ browser }) => {

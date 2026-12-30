@@ -33,15 +33,21 @@ export function MatchScreen({ duel, them, round, onLeave }: MatchScreenProps) {
   // biome-ignore lint/correctness/useExhaustiveDependencies: runs when the round changes or ends
   useEffect(() => dispatchPeek({ type: 'interrupt' }), [round.number, isRevealing]);
 
-  const type = (letter: string) => {
-    dispatchPeek({ type: 'type' });
-    duel.type(letter);
+  /** Every key brings back the board it plays on. */
+  const onOwnBoard =
+    <T extends unknown[]>(act: (...args: T) => void) =>
+    (...args: T) => {
+      dispatchPeek({ type: 'type' });
+      act(...args);
+    };
+  const keys = {
+    onLetter: onOwnBoard(duel.type),
+    onDelete: onOwnBoard(duel.erase),
+    onEnter: onOwnBoard(duel.submit),
   };
-  useTyping(phase.kind === 'playing' && !isLeaving, {
-    onLetter: type,
-    onDelete: duel.erase,
-    onEnter: duel.submit,
-  });
+  useTyping(phase.kind === 'playing' && !isLeaving, keys);
+  /** After the last point, the result is only a moment away. */
+  const isDecided = view.status === 'finished';
 
   const roundSeconds = Math.round((round.endsAt - round.startsAt) / 1000);
   let secondsLeft = 0;
@@ -73,7 +79,7 @@ export function MatchScreen({ duel, them, round, onLeave }: MatchScreenProps) {
       >
         <button
           type="button"
-          className="min-h-7 px-3 text-muted hover:text-ink"
+          className={`min-h-7 px-3 text-muted hover:text-ink ${isDecided ? 'invisible' : ''}`}
           onClick={() => setIsLeaving(true)}
         >
           Leave
@@ -107,21 +113,25 @@ export function MatchScreen({ duel, them, round, onLeave }: MatchScreenProps) {
             {phase.kind === 'reveal' || phase.kind === 'spent' ? (
               <RoundMessage phase={phase} name={them.name} />
             ) : (
-              <Keyboard
-                states={keyStates(rows)}
-                onLetter={type}
-                onDelete={duel.erase}
-                onEnter={duel.submit}
-              />
+              <Keyboard states={keyStates(rows)} {...keys} />
             )}
           </div>
         </div>
       </main>
-      {isLeaving && (
+      <p role="status" className="sr-only">
+        {connectionText(isConnected, them)}
+      </p>
+      {isLeaving && !isDecided && (
         <LeaveDialog name={them.name} onStay={() => setIsLeaving(false)} onLeave={onLeave} />
       )}
     </div>
   );
+}
+
+/** Reads a lost connection to screen readers. */
+function connectionText(isConnected: boolean, them: DuelPlayer): string {
+  if (!isConnected) return 'Reconnecting';
+  return them.isAway ? `${them.name} lost connection` : '';
 }
 
 /** Takes the keyboard's place when there is nothing to type. */
