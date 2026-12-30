@@ -191,8 +191,8 @@ This is the first task that changes Supabase.
 
 The library's `channel()` returns the old channel while it is still closing, and adding a listener to that one throws an error. So each `subscribe` first waits until the previous `removeChannel` is done.
 
-- [ ] **Step 1:** `bun add --exact @supabase/supabase-js@2.121.0`.
-- [ ] **Step 2: Failing tests** with a fake client and fake timers
+- [x] **Step 1:** `bun add --exact @supabase/supabase-js@2.121.0`.
+- [x] **Step 2: Failing tests** with a fake client and fake timers
   - each method calls its function with the same arguments as `localApi.ts`, including `list_version`
   - every row of the table above. For "share one sign-in", `createRoom` and `joinRoom` together call `signInAnonymously` once
   - a 401 that stays a 401 rejects after one renewal, not more
@@ -202,9 +202,9 @@ The library's `channel()` returns the old channel while it is still closing, and
   - `CHANNEL_ERROR` calls `connection(false)` at once and every 2,000 ms, until `SUBSCRIBED` calls `connection(true)`
   - subscribing again to the same match right after unsubscribing opens the second channel only once the first is removed, and its messages arrive
   - unsubscribing before the library has loaded opens no channel, and nothing is reported after unsubscribing
-- [ ] **Step 3:** Run `bun run test src/duel/supabaseApi.test.ts`. Expected: FAIL, the module is missing.
-- [ ] **Step 4:** Write the three files.
-- [ ] **Step 5:** Run `bun run check`. Expected: PASS. Commit `Let the app talk to duels on Supabase`.
+- [x] **Step 3:** Run `bun run test src/duel/supabaseApi.test.ts`. Expected: FAIL, the module is missing.
+- [x] **Step 4:** Write the three files.
+- [x] **Step 5:** Run `bun run check`. Expected: PASS. Commit `Let the app talk to duels on Supabase`.
 
 ### Task 4: Turn duels on in the app
 

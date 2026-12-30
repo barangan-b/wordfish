@@ -1,0 +1,193 @@
+import type { SupabaseClient } from '@supabase/supabase-js';
+import wordListVersion from '../data/version.json' with { type: 'json' };
+import type { DuelApi } from './api.ts';
+import type { DuelReply } from './types.ts';
+
+/** After this long without an answer, the server counts as out of reach. */
+const TIMEOUT = 8_000;
+/** How often to report a lost live connection, which makes the app ask for the match instead. */
+const REPORT_EVERY = 2_000;
+
+/** Plays through Supabase. `load` gets the library, which is too big for the first download. */
+export function createSupabaseApi(load: () => Promise<SupabaseClient>): DuelApi {
+  let loading: Promise<SupabaseClient> | undefined;
+  let signingIn: Promise<void> | undefined;
+  /** Done once the last live channel is gone. The library can't open a second one before. */
+  let closing: Promise<unknown> = Promise.resolve();
+
+  function library(): Promise<SupabaseClient> {
+    loading ??= load().catch((error) => {
+      loading = undefined;
+      throw error;
+    });
+    return loading;
+  }
+
+  /** Makes a guest. Calls at the same moment share it. */
+  function signIn({ auth }: SupabaseClient): Promise<void> {
+    signingIn ??= auth
+      .signInAnonymously()
+      .then(({ error }) => {
+        if (error) throw error;
+      })
+      .finally(() => {
+        signingIn = undefined;
+      });
+    return signingIn;
+  }
+
+  /** What to answer without a guest. Only creating and joining a room make one. */
+  function withoutGuest(name: string, args: object): DuelReply | null {
+    if ('match_id' in args) return { match: null, problem: 'no-match' };
+    return name === 'duel_current' ? { match: null } : null;
+  }
+
+  async function ask(name: string, args: object, signal: AbortSignal): Promise<DuelReply> {
+    const client = await library();
+    const { data: saved, error: lost } = await client.auth.getSession();
+    if (isTemporary(lost)) throw lost;
+    if (!saved.session) {
+      const reply = withoutGuest(name, args);
+      if (reply) return reply;
+      await signIn(client);
+    }
+
+    const send = async () => {
+      signal.throwIfAborted();
+      return client.rpc(name, args).abortSignal(signal);
+    };
+    let answer = await send();
+    if (answer.status === 401) {
+      // The sign-in ran out without the app noticing, because the clock of this device is wrong.
+      const { error: refused } = await client.auth.refreshSession();
+      if (isTemporary(refused)) throw refused;
+      answer = await send();
+      if (answer.status === 401 && refused) {
+        const reply = withoutGuest(name, args);
+        if (reply) return reply;
+        await signIn(client);
+        answer = await send();
+      }
+    }
+
+    const { data, error, status } = answer;
+    // Asking again won't help, unlike when the server can't be reached.
+    if (error?.code === '42501' && status !== 401 && 'match_id' in args) {
+      return { match: null, problem: 'no-match' };
+    }
+    if (error) throw new Error(`${name} failed: ${status} ${error.message}`);
+    return data as DuelReply;
+  }
+
+  function call(name: string, args: object = {}): Promise<DuelReply> {
+    const stop = new AbortController();
+    return new Promise((resolve, reject) => {
+      const timer = setTimeout(() => {
+        const error = new Error(`${name} took too long`);
+        stop.abort(error);
+        reject(error);
+      }, TIMEOUT);
+      ask(name, args, stop.signal)
+        .then(resolve, reject)
+        .finally(() => clearTimeout(timer));
+    });
+  }
+
+  return {
+    createRoom: (name, isHard) =>
+      call('duel_create_room', {
+        player_name: name,
+        is_hard: isHard,
+        list_version: wordListVersion,
+      }),
+    joinRoom: (code, name) =>
+      call('duel_join_room', {
+        room_code: code,
+        player_name: name,
+        list_version: wordListVersion,
+      }),
+    current: () => call('duel_current'),
+    getMatch: (id) => call('duel_get_match', { match_id: id }),
+    submitGuess: (id, round, turn, word) =>
+      call('duel_submit_guess', {
+        match_id: id,
+        round_number: round,
+        turn_number: turn,
+        guess: word,
+      }),
+    heartbeat: (id) => call('duel_heartbeat', { match_id: id }),
+    leave: (id) => call('duel_leave', { match_id: id }),
+    rematch: (id) => call('duel_rematch', { match_id: id }),
+
+    subscribe(id, on) {
+      let isStopped = false;
+      /** Closed by the server, or never opened. The library doesn't bring those back. */
+      let isDead = false;
+      let timer: ReturnType<typeof setInterval> | undefined;
+      let close = async () => {};
+
+      const lose = () => {
+        if (timer) return;
+        on.connection(false);
+        timer = setInterval(() => {
+          on.connection(false);
+          if (isDead) reopen();
+        }, REPORT_EVERY);
+      };
+
+      const open = async () => {
+        const client = await library();
+        if (isStopped) return;
+        // The server decides who may listen by the sign-in it gets when the channel opens.
+        await client.realtime.setAuth();
+        if (isStopped) return;
+        const channel = client.channel(`duel:${id}`, { config: { private: true } });
+        let isClosed = false;
+        close = async () => {
+          isClosed = true;
+          await client.removeChannel(channel);
+        };
+        channel
+          .on('broadcast', { event: 'changed' }, ({ payload }) => {
+            if (!isStopped) on.change(payload.version);
+          })
+          .subscribe((status) => {
+            if (isStopped || isClosed) return;
+            if (status === 'SUBSCRIBED') {
+              clearInterval(timer);
+              timer = undefined;
+              on.connection(true);
+            } else {
+              isDead ||= status === 'CLOSED';
+              lose();
+            }
+          });
+      };
+
+      const reopen = () => {
+        isDead = false;
+        closing = closing
+          .then(() => close())
+          .catch(() => {})
+          .then(() => (isStopped ? undefined : open()))
+          .catch(() => {
+            if (isStopped) return;
+            isDead = true;
+            lose();
+          });
+      };
+
+      reopen();
+      return () => {
+        isStopped = true;
+        clearInterval(timer);
+        closing = closing.then(() => close()).catch(() => {});
+      };
+    },
+  };
+}
+
+/** Whether signing in failed for now, such as without a network. Otherwise the guest is gone. */
+function isTemporary(error: { name: string; status?: number } | null): boolean {
+  return error?.name === 'AuthRetryableFetchError' || error?.status === 429;
+}
