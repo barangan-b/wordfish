@@ -87,3 +87,16 @@ test('the title leaves room for the mode switch on a small phone', async ({ page
   const modes = await page.getByRole('group', { name: 'Game mode' }).boundingBox();
   expect((modes?.x ?? 0) - (title?.x ?? 0) - (title?.width ?? 0)).toBeGreaterThanOrEqual(8);
 });
+
+test('underwater Home reacts to keyboard and respects motion changes', async ({ page }) => {
+  await page.setViewportSize({ width: 667, height: 375 });
+  await page.goto('/');
+  const fish = button(page, 'Make the swordfish swim');
+  await expect(fish).toBeVisible();
+  await fish.press('Space');
+  await expect(fish).toHaveAttribute('data-dart', 'true');
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await expect(fish).toHaveCount(0);
+  await expect(button(page, 'Play solo')).toBeInViewport();
+  await expect(page.locator('.mascot img')).toHaveCSS('animation-name', 'none');
+});

@@ -1,3 +1,5 @@
+import { Swordfish } from './Swordfish.tsx';
+import { Water } from './Water.tsx';
 export type DuelStatus = 'ready' | 'offline';
 
 interface HomeScreenProps {
@@ -16,8 +18,9 @@ const DUEL_NOTES: Record<DuelStatus, string> = {
 
 export function HomeScreen({ canContinue, duel, onSolo, onDuel, onSettings }: HomeScreenProps) {
   return (
-    <main className="mx-auto flex min-h-dvh max-w-xs flex-col items-stretch justify-center gap-4 p-4 text-center">
-      <h1 className="pb-4 text-6xl font-semibold">Wordfish</h1>
+    <main className="home mx-auto flex min-h-dvh max-w-xs flex-col items-stretch justify-center gap-4 p-4 text-center">
+      <Water scene="home" />
+      <h1 className="font-semibold">Wordfish</h1>
       <button type="button" className="action action-main action-big" onClick={onSolo}>
         {canContinue ? 'Continue solo' : 'Play solo'}
       </button>
@@ -41,6 +44,7 @@ export function HomeScreen({ canContinue, duel, onSolo, onDuel, onSettings }: Ho
       >
         Settings
       </button>
+      <Swordfish pose="home" />
     </main>
   );
 }

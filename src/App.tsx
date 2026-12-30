@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect, useReducer, useState } from 'react';
 import { HomeScreen } from './components/HomeScreen.tsx';
 import { SettingsDialog } from './components/SettingsDialog.tsx';
 import { newGame, SoloGame } from './components/SoloGame.tsx';
+import { Water } from './components/Water.tsx';
 import { duelBackend } from './duel/api.ts';
 import { DuelUnavailable } from './duel/DuelUnavailable.tsx';
 import { wasInDuel } from './duel/resume.ts';
@@ -60,6 +61,7 @@ export function App() {
 
   return (
     <>
+      {screen !== 'home' && <Water scene="play" />}
       {screen === 'home' && (
         <HomeScreen
           canContinue={game.status === 'playing' && game.guesses.length > 0}
