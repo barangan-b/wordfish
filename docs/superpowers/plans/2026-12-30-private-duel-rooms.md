@@ -375,7 +375,7 @@ A duel player's app has colors but no answer, so these pieces must work from col
 
 **Files:** Modify `src/duel/MatchScreen.tsx`, `src/components/SoloGame.tsx`, `README.md`, both specs. Create `src/game/newId.ts`. Test: `tests/e2e/duel-trouble.spec.ts`, `src/game/newId.test.ts`.
 
-- [ ] **Step 1: Failing tests**
+- [x] **Step 1: Failing tests**
   - reloading mid-round returns to the same round, guesses and time left
   - going offline shows "Reconnecting" to that player and "Maya lost connection" to the other. Coming back clears both
   - staying offline too long gives the other player the win, and the returning player sees that result
@@ -383,10 +383,10 @@ A duel player's app has colors but no answer, so these pieces must work from col
   - a guess whose reply is lost is sent again and counts once
   - a whole match with only a keyboard
   - `newId()` returns a valid ID when `crypto.randomUUID` is missing, as it is on plain `http`
-- [ ] **Step 2:** Run them. Expected: FAIL.
-- [ ] **Step 3:** Build what is missing. `newId()` replaces `crypto.randomUUID()` in the app, so a phone on the same Wi-Fi can open it without `https`.
-- [ ] **Step 4:** Run `bun run check` and all of `bun run test:e2e`. Expected: PASS.
-- [ ] **Step 5:** Search the normal build again for `duel-api` and `pglite`. Expected: no matches. Compare the size of the first download with the current one, and explain any growth over 10 KB.
-- [ ] **Step 6:** Compare the result with the duel design, and list anything missing.
-- [ ] **Step 7:** Update the README with `bun run dev:duels`, and the status lines in both specs. Commit `Handle lost connections and finish local duels`.
+- [x] **Step 2:** Run them. Expected: FAIL.
+- [x] **Step 3:** Build what is missing. `newId()` replaces `crypto.randomUUID()` in the app, so a phone on the same Wi-Fi can open it without `https`.
+- [x] **Step 4:** Run `bun run check` and all of `bun run test:e2e`. Expected: PASS.
+- [x] **Step 5:** Search the normal build again for `duel-api` and `pglite`. Expected: no matches. Compare the size of the first download with the current one, and explain any growth over 10 KB.
+- [x] **Step 6:** Compare the result with the duel design, and list anything missing.
+- [x] **Step 7:** Update the README with `bun run dev:duels`, and the status lines in both specs. Commit `Handle lost connections and finish local duels`.
 - [ ] **Step 8, for the owner:** play a match in two windows. To use a phone on the same Wi-Fi, run `bun run dev:duels --host` and open the address it prints. Windows may ask to allow it through the firewall. Installing the app and offline play still need `https`.

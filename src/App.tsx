@@ -3,6 +3,7 @@ import { type DuelStatus, HomeScreen } from './components/HomeScreen.tsx';
 import { SettingsDialog } from './components/SettingsDialog.tsx';
 import { newGame, SoloGame } from './components/SoloGame.tsx';
 import { duelBackend } from './duel/api.ts';
+import { DuelUnavailable } from './duel/DuelUnavailable.tsx';
 import { wasInDuel } from './duel/resume.ts';
 import { gameReducer } from './game/gameReducer.ts';
 import { loadLatestGame } from './storage/games.ts';
@@ -11,16 +12,19 @@ import { useIsOnline } from './useIsOnline.ts';
 
 const backend = duelBackend();
 
-// Solo players never download the duel screens at the start.
-const DuelApp = lazy(() => import('./duel/DuelApp.tsx'));
+// Solo players never download the duel screens at the start. A failed download must not take solo
+// play down with it.
+const DuelApp = lazy(() =>
+  import('./duel/DuelApp.tsx').catch(() => ({ default: DuelUnavailable })),
+);
 
 export function App() {
   // The solo game lives here, so going home and back keeps it even when it can't be saved.
   const [game, dispatch] = useReducer(gameReducer, DEFAULT_SETTINGS.hardMode, newGame);
   const [settings, setSettings] = useState<Settings>(DEFAULT_SETTINGS);
-  const [screen, setScreen] = useState<'home' | 'solo' | 'duel'>(() =>
-    backend && wasInDuel() ? 'duel' : 'home',
-  );
+  /** The app was closed during a duel, and opened there again by itself. */
+  const [isReopened, setIsReopened] = useState(() => backend !== null && wasInDuel());
+  const [screen, setScreen] = useState<'home' | 'solo' | 'duel'>(isReopened ? 'duel' : 'home');
   const [isReady, setIsReady] = useState(false);
   const [canSave, setCanSave] = useState(true);
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
@@ -48,7 +52,10 @@ export function App() {
   };
 
   if (!isReady) return null;
-  const goHome = () => setScreen('home');
+  const goHome = () => {
+    setIsReopened(false);
+    setScreen('home');
+  };
   const openSettings = () => setIsSettingsOpen(true);
   let duel: DuelStatus = 'ready';
   if (!backend) duel = 'unavailable';
@@ -82,6 +89,7 @@ export function App() {
         <Suspense>
           <DuelApp
             api={backend}
+            isReopened={isReopened}
             settings={settings}
             onSettingsChange={changeSettings}
             onHome={goHome}

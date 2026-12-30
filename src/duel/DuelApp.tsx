@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { HomeTitle } from '../components/HomeTitle.tsx';
 import type { Settings } from '../storage/settings.ts';
 import type { DuelApi } from './api.ts';
 import { DuelMatch } from './DuelMatch.tsx';
@@ -7,15 +8,21 @@ import { rememberDuel, wasInDuel } from './resume.ts';
 import { StartScreen } from './StartScreen.tsx';
 import type { DuelView } from './types.ts';
 
+/** How often to look for the open match while the server can't be reached. */
+const RETRY_EVERY = 1_000;
+
 interface DuelAppProps {
   api: DuelApi;
+  /** The app opened here by itself, to return to a match. */
+  isReopened: boolean;
   settings: Settings;
   onSettingsChange: (settings: Settings) => void;
   onHome: () => void;
 }
 
 /** Everything behind the Duel button. */
-export default function DuelApp({ api, settings, onSettingsChange, onHome }: DuelAppProps) {
+export default function DuelApp(props: DuelAppProps) {
+  const { api, isReopened, settings, onSettingsChange, onHome } = props;
   const [match, setMatch] = useState<DuelView | null>(null);
   const [isLooking, setIsLooking] = useState(true);
   /** Something to say on the start screen. */
@@ -30,23 +37,42 @@ export default function DuelApp({ api, settings, onSettingsChange, onHome }: Due
   // biome-ignore lint/correctness/useExhaustiveDependencies: only when the duel screens open
   useEffect(() => {
     let isGone = false;
-    const isReturning = wasInDuel();
-    api
-      .current()
-      .then(({ match: current }) => {
-        if (isGone) return;
-        open(current);
-        // The app opened here by itself, and there is nothing to return to.
-        if (!current && isReturning) onHome();
-      })
-      .catch(() => !isGone && setNotice(NO_ANSWER))
-      .finally(() => !isGone && setIsLooking(false));
+    let timer: ReturnType<typeof setTimeout>;
+    const look = async () => {
+      const reply = await api.current().catch(() => null);
+      if (isGone) return;
+      if (reply) {
+        open(reply.match);
+        // There is nothing to return to.
+        if (!reply.match && isReopened) onHome();
+      } else if (wasInDuel()) {
+        // The match goes on, so keep trying to get back in.
+        timer = setTimeout(look, RETRY_EVERY);
+        return;
+      } else {
+        setNotice(NO_ANSWER);
+      }
+      setIsLooking(false);
+    };
+    look();
     return () => {
       isGone = true;
+      clearTimeout(timer);
     };
   }, [api, open]);
 
-  if (isLooking) return <p className="p-6 text-center text-xl text-muted">Connecting</p>;
+  if (isLooking) {
+    return (
+      <div className="mx-auto max-w-[26rem] px-4">
+        <header className="-ml-2 py-2">
+          <HomeTitle onHome={onHome} />
+        </header>
+        <p role="status" className="text-xl text-muted">
+          Connecting
+        </p>
+      </div>
+    );
+  }
 
   if (!match) {
     return (

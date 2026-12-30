@@ -1,4 +1,5 @@
 import wordListVersion from '../data/version.json' with { type: 'json' };
+import { newId } from '../game/newId.ts';
 import type { DuelApi } from './api.ts';
 import type { DuelReply } from './types.ts';
 
@@ -64,16 +65,7 @@ function tabGuest(): string {
   const key = 'wordfish-duel-guest';
   const saved = sessionStorage.getItem(key);
   if (saved) return saved;
-  const guest = randomId();
+  const guest = newId();
   sessionStorage.setItem(key, guest);
   return guest;
-}
-
-/** A version 4 UUID. `crypto.randomUUID` is missing on a phone that opens the app over http. */
-function randomId(): string {
-  const bytes = crypto.getRandomValues(new Uint8Array(16));
-  bytes[6] = (bytes[6] & 0x0f) | 0x40;
-  bytes[8] = (bytes[8] & 0x3f) | 0x80;
-  const hex = Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('');
-  return hex.replace(/(.{8})(.{4})(.{4})(.{4})(.{12})/, '$1-$2-$3-$4-$5');
 }

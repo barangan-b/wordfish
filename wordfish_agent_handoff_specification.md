@@ -1,7 +1,9 @@
 # Project Brief: Wordfish
 
-> **Status: Living Document (v1.15)**
+> **Status: Living Document (v1.16)**
 > This specification is not final and is meant to evolve as we prototype, test, and refine the gameplay and analysis engine. Agents and contributors should feel free to propose improvements to thresholds, UX, and architecture.
+>
+> **Changed in v1.16:** private duel rooms are built, on a server that runs on the owner's computer. Supabase and public matches come next.
 >
 > **Changed in v1.15:** the owner reviewed the secret words and removed 55 rude or awkward ones. The list is now 2,000 words, and the evidence in Section 4 was measured again.
 >

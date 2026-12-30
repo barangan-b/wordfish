@@ -1,6 +1,6 @@
 # Live Duels Design
 
-**Status:** approved by the owner on 2026-12-30. Nothing here is built yet.
+**Status:** approved by the owner on 2026-12-30. Private rooms are built and run on a local server. Supabase and public matches are not built yet.
 
 Items marked **(proposed)** were the builder's suggestions. The owner approved them with the rest of the design.
 

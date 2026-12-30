@@ -1,5 +1,6 @@
 import { type Dispatch, useMemo, useState } from 'react';
 import { createGame, type GameAction, type GameState, gameReducer } from '../game/gameReducer.ts';
+import { newId } from '../game/newId.ts';
 import { refusalFor } from '../game/refusal.ts';
 import { keyStates, type PlayedRow, playedRows } from '../game/tiles.ts';
 import { useTyping } from '../game/useTyping.ts';
@@ -28,8 +29,7 @@ interface SoloGameProps {
   onSettings: () => void;
 }
 
-export const newGame = (isHard: boolean) =>
-  createGame(pickAnswer(), crypto.randomUUID(), Date.now(), isHard);
+export const newGame = (isHard: boolean) => createGame(pickAnswer(), newId(), Date.now(), isHard);
 
 export function SoloGame({
   game,
