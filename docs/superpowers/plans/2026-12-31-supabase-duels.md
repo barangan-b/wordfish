@@ -32,12 +32,12 @@ Read-only, through the `supabase-wordfish` connection:
 | Advisors | Two warnings, both about Supabase's own `rls_auto_enable()`. Nothing to do |
 | Word lists | 2,000 answers and 8,844 allowed words, already public on GitHub, and the same as in this folder |
 
-**Not visible from here:** whether "Allow public access" is off in the Realtime settings. A test in Task 5 finds out.
+**Not visible from here:** whether "Allow public access" is off in the Realtime settings. A test in Task 5 finds out. It was on, and the owner turned it off on 2026-12-31.
 
 ## For the owner
 
 - [x] Turn on anonymous sign-ins.
-- [ ] Turn off **Allow public access** in Supabase under Realtime, Settings. Without this, strangers could use the project's live channels for their own chatter. They still couldn't see or change a duel.
+- [x] Turn off **Allow public access** in Supabase under Realtime, Settings. Without this, strangers could use the project's live channels for their own chatter. They still couldn't see or change a duel.
 - [x] **Decide: one project or two?** The design wanted one for testing and one real. The owner chose one for now, and a second before Wordfish goes online.
   - **One for now (recommended).** Nothing is online yet, so there are no real players to disturb. Make the second one just before Wordfish goes online. Tasks 1 and 2 leave files that set it up the same way.
   - **Two from the start.** Safer later, but there are two to set up and keep awake now, and the connection in this folder reaches only the first.
