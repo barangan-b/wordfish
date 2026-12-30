@@ -2,6 +2,9 @@ import wordListVersion from '../data/version.json' with { type: 'json' };
 import type { DuelApi } from './api.ts';
 import type { DuelReply } from './types.ts';
 
+/** After this long without an answer, the server counts as out of reach. */
+const TIMEOUT = 8_000;
+
 interface LocalApiOptions {
   /** Address of the server, or empty when it also serves the app. */
   base?: string;
@@ -15,6 +18,7 @@ export function createLocalApi({ base = '', guest = tabGuest() }: LocalApiOption
       method: 'POST',
       headers: { 'content-type': 'application/json', 'x-guest': guest },
       body: JSON.stringify(args),
+      signal: AbortSignal.timeout(TIMEOUT),
     });
     if (!response.ok) throw new Error(`${name} failed: ${response.status}`);
     return response.json();
