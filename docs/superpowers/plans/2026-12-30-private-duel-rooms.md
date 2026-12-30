@@ -115,21 +115,21 @@ interface DuelGuess { word: string | null; colors: string }
 
 `word` on a round, and on the other player's guesses, is `null` until `endedAt` is set.
 
-- [ ] **Step 1:** `bun add --exact --dev @electric-sql/pglite@0.6.4`. Write `stand-ins.sql` and `database.ts`. `call` runs in a transaction that sets the guest's ID and `set local role authenticated`, or `anon` when the guest is `null`.
-- [ ] **Step 2: Failing tests** in `rooms.test.ts`
+- [x] **Step 1:** `bun add --exact --dev @electric-sql/pglite@0.6.4`. Write `stand-ins.sql` and `database.ts`. `call` runs in a transaction that sets the guest's ID and `set local role authenticated`, or `anon` when the guest is `null`.
+- [x] **Step 2: Failing tests** in `rooms.test.ts`
   - creating a room returns status `waiting`, `me.name` as given, `them` null, and a code matching `/^[2-9BCDFGHJKMNPQRSTVWXZ]{5}$/`
   - joining with the code in lower case gives both players the same match ID, with each seeing the other's name
   - problems: `bad-name` for `'A'`, `'ThirteenChars'` and `'a b'`; `old-version`; `not-found`; `own-room`; `room-full` for a third player; `expired` after `moveClock(600_001)`; `already-playing` when creating or joining during a match
   - creating a second room cancels the first, so its code gives `not-found`
   - `duel_current` returns the open match, and `null` for a new guest
-- [ ] **Step 3: Failing tests** in `access.test.ts`. They read the list of functions from the database, so later ones are covered without editing the test.
+- [x] **Step 3: Failing tests** in `access.test.ts`. They read the list of functions from the database, so later ones are covered without editing the test.
   - `anon` is refused by every `public.duel_*` function
   - a guest cannot select from any `duel` table, or run any `duel.*` function except those the public ones call
   - a guest outside the match is refused by every function that takes a match ID
-- [ ] **Step 4:** Run `bun run test supabase`. Expected: FAIL, functions do not exist.
-- [ ] **Step 5:** Write the schema and these functions. The rules live in `duel.*` functions marked `security definer`. Each `public.duel_*` function is a thin `security invoker` wrapper. Revoke `execute` from `public` and `anon`, then grant it to `authenticated`. Creating and joining take an advisory lock on the caller's ID, so one guest can't enter two matches at once.
-- [ ] **Step 6:** Run `bun run test supabase`, then `bun run check`. Expected: PASS.
-- [ ] **Step 7:** Commit `Add private duel rooms to the match rules`.
+- [x] **Step 4:** Run `bun run test supabase`. Expected: FAIL, functions do not exist.
+- [x] **Step 5:** Write the schema and these functions. The rules live in `duel.*` functions marked `security definer`. Each `public.duel_*` function is a thin `security invoker` wrapper. Revoke `execute` from `public` and `anon`, then grant it to `authenticated`. Creating and joining take an advisory lock on the caller's ID, so one guest can't enter two matches at once.
+- [x] **Step 6:** Run `bun run test supabase`, then `bun run check`. Expected: PASS.
+- [x] **Step 7:** Commit `Add private duel rooms to the match rules`.
 
 ### Task 2: Rounds and points
 
@@ -146,10 +146,10 @@ interface DuelGuess { word: string | null; colors: string }
 
 **When a round ends,** the next one is created at once, starting after the reveal and the countdown. No timer has to fire on the server.
 
-- [ ] **Step 1: Failing tests** in `sameRules.test.ts`
+- [x] **Step 1: Failing tests** in `sameRules.test.ts`
   - `duel.score` equals `feedback` for 10,000 random pairs, and for one pair of each pattern that the word lists can produce
   - `duel.breaks_hard_mode` agrees with `hardModeCheck` for 5,000 random games of 1 to 5 guesses, including repeated letters
-- [ ] **Step 2: Failing tests** in `rounds.test.ts`
+- [x] **Step 2: Failing tests** in `rounds.test.ts`
   - round 1 starts 3 seconds after joining and ends 3 minutes later
   - a solve gives 1 point, reveals the word to both, and starts round 2 after 8 seconds
   - the second player's solve sent after that gives `round-over` and no point
@@ -160,11 +160,11 @@ interface DuelGuess { word: string | null; colors: string }
   - the fifth point finishes the match with reason `points` and creates no more rounds
   - after 15 rounds the higher score wins with reason `rounds`, and equal scores give winner `null`
   - no word repeats across 15 rounds
-- [ ] **Step 3: Failing test** in `secrets.test.ts`: play 20 random matches. After every step, look at both players' views and every live message. The open or upcoming round's word never appears, and the other player's words are `null`.
-- [ ] **Step 4:** Run `bun run test supabase`. Expected: FAIL.
-- [ ] **Step 5:** Write the functions. Read `duel.clock()` after taking the row lock, so the order of guesses is the order in which they were let in.
-- [ ] **Step 6:** Run `bun run test supabase`, then `bun run check`. Expected: PASS.
-- [ ] **Step 7:** Commit `Add duel rounds, points and time limits`.
+- [x] **Step 3: Failing test** in `secrets.test.ts`: play 20 random matches. After every step, look at both players' views and every live message. The open or upcoming round's word never appears, and the other player's words are `null`.
+- [x] **Step 4:** Run `bun run test supabase`. Expected: FAIL.
+- [x] **Step 5:** Write the functions. Read `duel.clock()` after taking the row lock, so the order of guesses is the order in which they were let in.
+- [x] **Step 6:** Run `bun run test supabase`, then `bun run check`. Expected: PASS.
+- [x] **Step 7:** Commit `Add duel rounds, points and time limits`.
 
 ### Task 3: Leaving, coming back and rematches
 
@@ -174,7 +174,7 @@ interface DuelGuess { word: string | null; colors: string }
 - Consumes: Tasks 1 and 2.
 - Produces: `public.duel_leave(match_id uuid)`, `public.duel_rematch(match_id uuid)`, and `duel.sweep()`, which players cannot run.
 
-- [ ] **Step 1: Failing tests**
+- [x] **Step 1: Failing tests**
   - a host last seen 25 seconds ago (this replaces Task 2's start as soon as someone joins, for this case only): joining gives status `waiting` with both names. The host's next heartbeat starts round 1 for both
   - a player silent for 20 seconds shows as `isAway` to the other. Their next heartbeat clears it and sends a live message
   - after 60 seconds of silence, the other player's heartbeat finishes the match: reason `disconnected`, winner the one who stayed
@@ -184,10 +184,10 @@ interface DuelGuess { word: string | null; colors: string }
   - leaving a waiting room gives `cancelled`, and its code stops working. The same goes for a friend who gives up waiting for the host
   - one rematch request sets `wantsRematch`. Two create one new match with the same names and mode, and both see the same `nextMatchId`
   - `duel.sweep()` finishes matches that both players abandoned and deletes those finished over 7 days ago
-- [ ] **Step 2:** Run `bun run test supabase`. Expected: FAIL.
-- [ ] **Step 3:** Write the functions. A heartbeat calls `duel.advance` before updating `seen_at`, so someone who was gone too long can't undo their own loss.
-- [ ] **Step 4:** Run `bun run test supabase`, then `bun run check`. Expected: PASS.
-- [ ] **Step 5:** Commit `Handle players leaving, returning and asking for a rematch`.
+- [x] **Step 2:** Run `bun run test supabase`. Expected: FAIL.
+- [x] **Step 3:** Write the functions. A heartbeat calls `duel.advance` before updating `seen_at`, so someone who was gone too long can't undo their own loss.
+- [x] **Step 4:** Run `bun run test supabase`, then `bun run check`. Expected: PASS.
+- [x] **Step 5:** Commit `Handle players leaving, returning and asking for a rematch`.
 
 ### Task 4: The local server
 
@@ -219,12 +219,12 @@ interface DuelGuess { word: string | null; colors: string }
 
 **Players:** each browser tab keeps its own random guest ID in `sessionStorage`. Two tabs are two players, and a reload is the same player.
 
-- [ ] **Step 1: Failing tests:** two guests create and join over HTTP; a change reaches both through server-sent events; a third guest's subscription gets status 403; an unknown function name gets 404; the word address gets 404 unless `isTest`.
-- [ ] **Step 2:** Run `bun run test supabase/tests/duelServer.test.ts`. Expected: FAIL.
-- [ ] **Step 3:** Write the plugin and `localApi.ts`. Import PGlite only when the plugin is on. Reject request bodies over 10 KB.
-- [ ] **Step 4:** Add scripts `"dev:duels": "vite --mode duels"` and `"build:duels": "vite build --mode duels-test --outDir dist-duels"`. Serve that build with `"preview:duels": "vite preview --mode duels-test --outDir dist-duels"`. In Playwright, add a second web server on port 4174 for that build, and a project `duels` that runs `duel*.spec.ts` against it. The `chrome` project keeps testing the normal build. Ignore `dist-duels/`.
-- [ ] **Step 5:** Run `bun run check` and `bun run build`, then search `dist/` for `duel-api` and `pglite`. Expected: PASS, and no matches.
-- [ ] **Step 6:** Commit `Run duels on a local server`.
+- [x] **Step 1: Failing tests:** two guests create and join over HTTP; a change reaches both through server-sent events; a third guest's subscription gets status 403; an unknown function name gets 404; the word address gets 404 unless `isTest`.
+- [x] **Step 2:** Run `bun run test supabase/tests/duelServer.test.ts`. Expected: FAIL.
+- [x] **Step 3:** Write the plugin and `localApi.ts`. Import PGlite only when the plugin is on. Reject request bodies over 10 KB.
+- [x] **Step 4:** Add scripts `"dev:duels": "vite --mode duels"` and `"build:duels": "vite build --mode duels-test --outDir dist-duels"`. Serve that build with `"preview:duels": "vite preview --mode duels-test --outDir dist-duels"`. In Playwright, add a second web server on port 4174 for that build, and a project `duels` that runs `duel*.spec.ts` against it. The `chrome` project keeps testing the normal build. Ignore `dist-duels/`.
+- [x] **Step 5:** Run `bun run check` and `bun run build`, then search `dist/` for `duel-api` and `pglite`. Expected: PASS, and no matches.
+- [x] **Step 6:** Commit `Run duels on a local server`.
 
 ### Task 5: Home screen
 
@@ -237,17 +237,17 @@ interface DuelGuess { word: string | null; colors: string }
   - `App` holds settings and which screen is open: `'home' | 'solo' | 'duel'`. `SoloGame` holds everything else that is in `App.tsx` today
   - helper `openSolo(page)`, used after every load or reload
 
-- [ ] **Step 1: Failing tests**
+- [x] **Step 1: Failing tests**
   - the app opens on "Wordfish" with **Play solo**, **Duel** and **Settings**
   - an unfinished game changes the button to **Continue solo**, which restores the board
   - the title in a solo game returns home, and the game is still there afterwards
   - a normal build shows Duel turned off with "Duels are unavailable right now"
   - in the `duels` project, going offline shows "Duels need internet", and solo still opens
   - the screen fits 320 by 568, and works with only a keyboard
-- [ ] **Step 2:** Run `bun run test:e2e home`. Expected: FAIL.
-- [ ] **Step 3:** Move the solo game out of `App.tsx` without changing how it behaves. Then add the home screen, and load `DuelApp` with `lazy` so solo players never download it at start.
-- [ ] **Step 4:** Run `bun run check` and `bun run test:e2e`. Expected: PASS, with the earlier tests changed only in how they open the game.
-- [ ] **Step 5:** Commit `Open on a home screen with solo and duel`.
+- [x] **Step 2:** Run `bun run test:e2e home`. Expected: FAIL.
+- [x] **Step 3:** Move the solo game out of `App.tsx` without changing how it behaves. Then add the home screen, and load `DuelApp` with `lazy` so solo players never download it at start.
+- [x] **Step 4:** Run `bun run check` and `bun run test:e2e`. Expected: PASS, with the earlier tests changed only in how they open the game.
+- [x] **Step 5:** Commit `Open on a home screen with solo and duel`.
 
 ### Task 6: Boards that don't know the answer
 
@@ -299,7 +299,7 @@ A duel player's app has colors but no answer, so these pieces must work from col
 
 ### Task 8: Starting a duel
 
-**Files:** Create `src/duel/DuelApp.tsx`, `src/duel/StartScreen.tsx`, `src/duel/WaitingRoom.tsx`, `src/duel/problems.ts`. Modify `src/storage/settings.ts` and `db.ts` (optional `duelName`). Test: `tests/e2e/duel-start.spec.ts`.
+**Files:** Replace the stand-in `src/duel/DuelApp.tsx`. Create `src/duel/StartScreen.tsx`, `src/duel/WaitingRoom.tsx`, `src/duel/problems.ts`. Modify `src/storage/settings.ts` and `db.ts` (optional `duelName`). Test: `tests/e2e/duel-start.spec.ts`.
 
 **Messages** in `problems.ts`:
 

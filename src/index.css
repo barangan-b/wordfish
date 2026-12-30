@@ -163,6 +163,15 @@
     background: var(--ink);
     color: var(--page);
   }
+  .action-big {
+    min-height: 60px;
+    font-size: 1.6rem;
+  }
+  .action:disabled {
+    border-color: var(--line);
+    color: var(--muted);
+    cursor: default;
+  }
 }
 
 /* A phone held sideways is too short to stack the board and keyboard.

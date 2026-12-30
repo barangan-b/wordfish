@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { button, guess, openGame, row } from './helpers.ts';
+import { button, guess, openGame, reloadGame, row } from './helpers.ts';
 
 test('after one visit, a whole game and its review work offline', async ({ page, context }) => {
   await openGame(page, 'light');
@@ -7,7 +7,7 @@ test('after one visit, a whole game and its review work offline', async ({ page,
     await navigator.serviceWorker.ready;
   });
   await context.setOffline(true);
-  await page.reload();
+  await reloadGame(page);
   await expect(row(page, 1)).toBeVisible();
   await guess(page, 'stare', 'humid', 'light');
   await button(page, 'See review').click();

@@ -1,5 +1,5 @@
 import { expect, type Page, test } from '@playwright/test';
-import { button, guess, openGame } from './helpers.ts';
+import { button, guess, openGame, reloadGame } from './helpers.ts';
 
 const card = (page: Page, number: number) => page.getByRole('listitem').nth(number - 1);
 // The offline cache would answer requests that these tests need to hold back or break.
@@ -78,7 +78,7 @@ test('the review is still there after a reload', async ({ page }) => {
   await openGame(page, 'light');
   await guess(page, 'stare', 'humid', 'light');
   await expect(button(page, 'See review')).toBeVisible();
-  await page.reload();
+  await reloadGame(page);
   await button(page, 'See review').click();
   await expect(page.getByText('96.0%')).toBeVisible();
 });

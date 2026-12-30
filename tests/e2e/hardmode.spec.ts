@@ -1,5 +1,5 @@
 import { expect, type Page, test } from '@playwright/test';
-import { button, guess, openGame, row, tiles } from './helpers.ts';
+import { button, guess, openGame, reloadGame, row, tiles } from './helpers.ts';
 
 const modes = (page: Page) => page.getByRole('group', { name: 'Game mode' });
 const mode = (page: Page, name: 'Normal' | 'Hard') => modes(page).getByRole('radio', { name });
@@ -55,11 +55,11 @@ test('the next game starts in the mode you last picked', async ({ page }) => {
 test('the mode survives a reload, before and during a game', async ({ page }) => {
   await openGame(page, 'light');
   await mode(page, 'Hard').check();
-  await page.reload();
+  await reloadGame(page);
   await expect(mode(page, 'Hard')).toBeChecked();
   await guess(page, 'stare');
   await expect(page.getByRole('img', { name: 'T, wrong spot' })).toBeVisible();
-  await page.reload();
+  await reloadGame(page);
   await expect(row(page, 1)).toBeVisible();
   await expect(modes(page)).toHaveCount(0);
   await guess(page, 'cloud');

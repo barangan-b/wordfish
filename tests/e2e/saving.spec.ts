@@ -1,12 +1,12 @@
 import { expect, test } from '@playwright/test';
-import { button, EMPTY_ROW, guess, openGame, row, tiles } from './helpers.ts';
+import { button, EMPTY_ROW, guess, openGame, reloadGame, row, tiles } from './helpers.ts';
 
 test('an unfinished game comes back after a reload', async ({ page }) => {
   await openGame(page, 'light');
   await guess(page, 'stare', 'night');
   await expect(row(page, 2).getByRole('img', { name: 'T, right spot' })).toBeVisible();
   const before = [await tiles(page, 1), await tiles(page, 2)];
-  await page.reload();
+  await reloadGame(page);
   await expect(row(page, 2).getByRole('img', { name: 'T, right spot' })).toBeVisible();
   expect([await tiles(page, 1), await tiles(page, 2)]).toEqual(before);
   await expect(button(page, 't, right spot')).toBeVisible();
@@ -18,7 +18,7 @@ test('a finished game still shows its result after a reload', async ({ page }) =
   await openGame(page, 'light');
   await guess(page, 'light');
   await expect(page.getByRole('heading', { name: 'Solved in 1' })).toBeVisible();
-  await page.reload();
+  await reloadGame(page);
   await expect(page.getByRole('heading', { name: 'Solved in 1' })).toBeVisible();
 });
 
