@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Status:** approved by the owner on 2026-12-31, starting with one project, now named `wordfish-dev`.
+**Status:** built. Approved by the owner on 2026-12-31, starting with one project, now named `wordfish-dev`.
 
 **Goal:** Two people on different networks can play a whole private duel through the owner's Supabase project.
 
@@ -264,18 +264,18 @@ The library's `channel()` returns the old channel while it is still closing, and
 - Consumes: `nextGuess`, the helpers in `tests/e2e/duels.ts` that don't ask the local server, and `STATE_LABELS` for reading colors off the board.
 - Produces: script `test:live:browser`, and `test:live`, which runs both live scripts.
 
-- [ ] **Step 1:** Write `duel.spec.ts` against the normal build, with two separate browsers (two guests) and one test after the other
+- [x] **Step 1:** Write `duel.spec.ts` against the normal build, with two separate browsers (two guests) and one test after the other
   - Alex creates a room, Maya joins with the code, and round 1 starts for both
   - Maya sees Alex's colors within 3 seconds of a guess, so live messages work and not only the heartbeat
   - Alex reloads in the middle of a round and gets the same round and guesses back
   - Maya goes offline and sees "Reconnecting". After coming back, the match goes on and live messages arrive again
   - Alex wins 5 rounds, reading the colors like a person would. Alex sees "You win", Maya sees "Alex wins", and both can open the review
   - both choose **Rematch**, and a new match starts at 0 to 0. Alex leaves it, and Maya wins
-- [ ] **Step 2:** Run `bun run test:live`. Expected: PASS.
-- [ ] **Step 3:** Run `bun run check` and `bun run test:e2e` once more. Expected: PASS.
-- [ ] **Step 4:** Look in Supabase: the advisors are as in Task 2, `duel-sweep` keeps succeeding, and the logs show no `WarnSendingBroadcastMessage` after the first minute.
-- [ ] **Step 5:** Update the README: duels work over the internet, what is stored and for how long, `bun run test:live`, how to try two players on one computer, and how to resume a paused project. Update the design's status, its testing section and the number of projects.
-- [ ] **Step 6:** Commit `Finish private duels on Supabase`.
+- [x] **Step 2:** Run `bun run test:live`. Expected: PASS.
+- [x] **Step 3:** Run `bun run check` and `bun run test:e2e` once more. Expected: PASS.
+- [x] **Step 4:** Look in Supabase: the advisors are as in Task 2, `duel-sweep` keeps succeeding, and the logs show no `WarnSendingBroadcastMessage` after the first minute.
+- [x] **Step 5:** Update the README: duels work over the internet, what is stored and for how long, `bun run test:live`, how to try two players on one computer, and how to resume a paused project. Update the design's status, its testing section and the number of projects.
+- [x] **Step 6:** Commit `Finish private duels on Supabase`.
 - [ ] **Step 7, for the owner:** run `bun run dev`, open the address in two tabs, and play a match. Playing with a friend elsewhere has to wait until Wordfish is online.
 
 ## Limits of the free plan

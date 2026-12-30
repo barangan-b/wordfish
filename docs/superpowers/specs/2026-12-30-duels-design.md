@@ -1,6 +1,6 @@
 # Live Duels Design
 
-**Status:** approved by the owner on 2026-12-30. Private rooms are built and run on a local server. Supabase and public matches are not built yet.
+**Status:** approved by the owner on 2026-12-30. Private rooms are built and run on Supabase, and on a local server for development. Public matches are not built yet.
 
 Items marked **(proposed)** were the builder's suggestions. The owner approved them with the rest of the design.
 
@@ -169,7 +169,7 @@ The tables sit in a private schema that the app cannot reach, with row level sec
 ## Safety and privacy
 
 - Guests get an anonymous Supabase account. The server stores that ID, the chosen name and the guesses. No email.
-- Matches are deleted after 7 days, and guest accounts unused for 30 days are deleted too **(proposed)**.
+- Matches are deleted after 7 days, and guest accounts unused for 30 days are deleted too.
 - One active match or search per player.
 - A CAPTCHA protects guest sign-in before public matches open, as Supabase recommends.
 - Only the publishable key ships in the app. The secret key never enters the project folder.
@@ -183,15 +183,15 @@ The tables sit in a private schema that the app cannot reach, with row level sec
 
 ## Testing
 
-- **Rules:** run the real database functions in an embedded Postgres inside Vitest. This computer has no Docker, which Supabase's own local setup needs. Sign-in and live messages are stand-ins there, so the test project must cover the real ones. Cover both players solving at nearly the same time, wrong turn, late guess, both failing, 15 rounds, and leaving.
+- **Rules:** run the real database functions in an embedded Postgres inside Vitest. This computer has no Docker, which Supabase's own local setup needs. Sign-in and live messages are stand-ins there, so `bun run test:live` covers the real ones on the Supabase project. Cover both players solving at nearly the same time, wrong turn, late guess, both failing, 15 rounds, and leaving.
 - **Access:** a guest outside the match, and someone not signed in, are refused by every function, table and channel.
 - **Secrets:** check every function's output and every message during a round for the secret word and the other player's letters.
-- **Whole matches:** Playwright drives two browsers against a separate test project: private and public matches, reload mid-round, lost connection, rematch, holding and tapping to see the other board, a small phone and keyboard-only play.
-- **Same-moment solves:** repeat against the test project, because the embedded Postgres handles one request at a time.
+- **Whole matches:** Playwright drives two browsers against the local server: private matches, reload mid-round, lost connection, rematch, holding and tapping to see the other board, a small phone and keyboard-only play. One whole match and a rematch are played on Supabase too.
+- **Same-moment solves:** repeated on Supabase, because the embedded Postgres handles one request at a time.
 
 ## Build order
 
-The build plan for private rooms is [2026-12-30-private-duel-rooms.md](../plans/2026-12-30-private-duel-rooms.md). It runs entirely on this computer. Connecting Supabase gets its own plan.
+The build plan for private rooms is [2026-12-30-private-duel-rooms.md](../plans/2026-12-30-private-duel-rooms.md). It runs entirely on this computer. Connecting Supabase was done from [2026-12-31-supabase-duels.md](../plans/2026-12-31-supabase-duels.md).
 
 1. **Finish solo first:** commit it, check the secret word list, put it online, and try it on a real phone.
 2. **Private rooms:** home screen, code, rounds, reconnecting, result and review. Play it with a friend before going on.
@@ -200,4 +200,5 @@ The build plan for private rooms is [2026-12-30-private-duel-rooms.md](../plans/
 ## What the owner needs to do
 
 - Create the free Supabase account.
-- Approve creating two projects in it, one for testing and one real. The free plan allows two active projects.
+- Keep one project, `wordfish-dev`, for now. Create a second one for real players just before Wordfish goes online, so tests never touch their matches. The free plan allows two active projects.
+- Turn off **Allow public access** under Realtime, Settings, in both.

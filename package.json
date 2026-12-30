@@ -21,6 +21,8 @@
     "build:data": "bun run build:words && bun run build:turn1",
     "test:e2e": "playwright test",
     "test:live:server": "vitest run --config vitest.live.config.ts",
+    "test:live:browser": "playwright test --config playwright.live.config.ts",
+    "test:live": "bun run test:live:server && bun run test:live:browser",
     "build:icons": "node scripts/build-icons.ts"
   },
   "devDependencies": {
