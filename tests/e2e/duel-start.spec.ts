@@ -1,5 +1,13 @@
 import { expect, type Page } from '@playwright/test';
-import { codeField, createRoom, joinRoom, nameField, openDuel, test } from './duels.ts';
+import {
+  codeField,
+  createRoom,
+  joinRoom,
+  nameField,
+  openDuel,
+  slowHeartbeats,
+  test,
+} from './duels.ts';
 import { button } from './helpers.ts';
 
 const inRoundOne = (page: Page) => expect(page.getByText('Round 1', { exact: true })).toBeVisible();
@@ -140,9 +148,9 @@ test('a friend who joins while the host is away waits for them', async ({ browse
       document.dispatchEvent(new Event('visibilitychange'));
     }, isHidden);
   await setHidden(true);
-  // Longer than it takes to count as away in this build.
-  await alex.waitForTimeout(2_000);
+  // The host was here until this very moment, and still must not be started without.
   await joinRoom(maya, code);
+  await expect(maya.getByText('Waiting for Alex', { exact: true })).toBeVisible();
   await expect(maya.getByText('Waiting for Alex to come back')).toBeVisible();
   // The tab's title tells the host, wherever they are.
   await expect(alex).toHaveTitle(/Maya is here/);
@@ -150,6 +158,38 @@ test('a friend who joins while the host is away waits for them', async ({ browse
   await inRoundOne(alex);
   await inRoundOne(maya);
   await expect(alex).toHaveTitle('Wordfish');
+});
+
+test('a match starts at once when a friend joins, and when the host is back', async ({
+  browser,
+}) => {
+  const [alex, maya] = [await openDuel(browser), await openDuel(browser)];
+  for (const page of [alex, maya]) await slowHeartbeats(page);
+  await joinRoom(maya, await createRoom(alex));
+  for (const page of [alex, maya]) {
+    await expect(page.getByRole('timer')).toBeVisible({ timeout: 2_000 });
+  }
+
+  const [host, friend] = [await openDuel(browser), await openDuel(browser)];
+  for (const page of [host, friend]) await slowHeartbeats(page);
+  const code = await createRoom(host);
+  const setHidden = (value: boolean) =>
+    host.evaluate((isHidden) => {
+      Object.defineProperty(document, 'hidden', { value: isHidden, configurable: true });
+      document.dispatchEvent(new Event('visibilitychange'));
+    }, value);
+  await setHidden(true);
+  await joinRoom(friend, code);
+  // The friend's own answer is too old by the time the host is back.
+  await friend.waitForTimeout(1_500);
+  await expect(friend.getByText('Waiting for Alex')).toBeVisible();
+  await setHidden(false);
+  for (const page of [host, friend]) {
+    await expect(page.getByRole('timer')).toBeVisible({ timeout: 2_000 });
+  }
+  for (const page of [alex, maya, host, friend]) {
+    await page.unrouteAll({ behavior: 'ignoreErrors' });
+  }
 });
 
 test('a friend who gives up waiting closes the room for the host', async ({ browser }) => {

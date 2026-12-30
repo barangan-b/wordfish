@@ -46,7 +46,7 @@ export function WaitingRoom({ view, isExpired, onRenew, onCancel, onHome }: Wait
 }
 
 function waitingFor({ them }: DuelView, isExpired: boolean): string {
-  if (them) return them.isAway ? `Waiting for ${them.name} to come back` : `${them.name} is here`;
+  if (them) return `Waiting for ${them.name}${them.isAway ? ' to come back' : ''}`;
   return isExpired ? 'That code has expired' : 'Waiting for your friend';
 }
 

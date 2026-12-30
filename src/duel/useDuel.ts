@@ -27,11 +27,14 @@ export function useDuel(api: DuelApi, initial: DuelView): Duel {
   const [state, dispatch] = useReducer(duelReducer, initial, startDuel);
   const { view, draft, isConnected, refusal, rejections } = state;
   const { id, status } = view;
+  /** Before round 1, the match must not start while this player is in a chat app with the code. */
+  const isStarting = status === 'waiting';
   const [now, setNow] = useState(initial.serverNow);
   const clock = useRef<ServerClock | null>(null);
   const version = useRef(view.version);
   version.current = view.version;
-  const isSending = useRef(false);
+  /** The turn that the last guess was sent for, so pressing Enter twice sends it once. */
+  const sentTurn = useRef('');
   const isOpen = useRef(true);
 
   /** The time on the server. The first guess is replaced by the first reply. */
@@ -79,19 +82,21 @@ export function useDuel(api: DuelApi, initial: DuelView): Duel {
     () =>
       api.subscribe(id, {
         change(newest) {
-          if (newest > version.current) update(() => api.getMatch(id));
+          if (newest <= version.current) return;
+          // Someone joined. A heartbeat tells the server that this player is here to start.
+          const isReady = isStarting && !document.hidden;
+          update(() => (isReady ? api.heartbeat(id) : api.getMatch(id)));
         },
         // Back again, something may have been missed. Gone, a request tells if the server is too.
         connection: () => update(() => api.getMatch(id)),
       }),
-    [api, id, update],
+    [api, id, isStarting, update],
   );
 
   const heartbeat = view.timing.heartbeat;
   useEffect(() => {
     const beat = () => {
-      // The match must not start while this player is in a chat app, sending the code.
-      if (status === 'waiting' && document.hidden) return;
+      if (isStarting && document.hidden) return;
       update(() => api.heartbeat(id));
     };
     beat();
@@ -103,7 +108,7 @@ export function useDuel(api: DuelApi, initial: DuelView): Duel {
       window.removeEventListener('online', beat);
       document.removeEventListener('visibilitychange', beat);
     };
-  }, [api, id, status, isConnected, heartbeat, update]);
+  }, [api, id, isStarting, isConnected, heartbeat, update]);
 
   // Asks the server to end the round once its time is up, until it has.
   useEffect(() => {
@@ -134,7 +139,10 @@ export function useDuel(api: DuelApi, initial: DuelView): Duel {
 
   const submit = async () => {
     const round = view.rounds.at(-1);
-    if (phase.kind !== 'playing' || !round || isSending.current) return;
+    if (phase.kind !== 'playing' || !round) return;
+    const turn = { round: round.number, turn: round.mine.length + 1 };
+    const key = `${turn.round}/${turn.turn}`;
+    if (sentTurn.current === key) return;
     const rows = round.mine.map(({ word, colors }) => rowFromColors(word ?? '', colors));
     const reason = refusalFor({ rows, draft, isHard: view.isHard });
     if (reason) {
@@ -142,17 +150,18 @@ export function useDuel(api: DuelApi, initial: DuelView): Duel {
       return;
     }
 
-    isSending.current = true;
-    dispatch({ type: 'send' });
+    sentTurn.current = key;
+    dispatch({ type: 'send', ...turn });
     // Sent again with the same turn number until it gets through, so it can only count once.
-    const send = () => api.submitGuess(id, round.number, rows.length + 1, draft);
+    const send = () => api.submitGuess(id, turn.round, turn.turn, draft);
     let reply = await ask(send);
     while (!reply && isOpen.current) {
       await new Promise((done) => setTimeout(done, RETRY_EVERY));
       reply = await ask(send);
     }
-    isSending.current = false;
-    if (reply) dispatch({ type: 'answer', reply });
+    // A refused word can be corrected and sent for the same turn.
+    if (sentTurn.current === key) sentTurn.current = '';
+    if (reply) dispatch({ type: 'answer', reply, ...turn });
   };
 
   const isTyping = phase.kind === 'playing';

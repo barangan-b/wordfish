@@ -15,6 +15,9 @@ create table duel.settings (
   heartbeat interval not null default '10 seconds',
   away_after interval not null default '20 seconds',
   gone_after interval not null default '60 seconds',
+  -- How fresh both players' answers must be to start a match. More than half a heartbeat, so two
+  -- apps find each other even without live messages.
+  ready_for interval not null default '6 seconds',
   code_expires interval not null default '10 minutes',
   keep_for interval not null default '7 days',
   -- The word lists loaded into duel.words. Apps with other lists can't play.
@@ -56,6 +59,8 @@ create table duel.players (
   name text not null,
   score int not null default 0,
   seen_at timestamptz not null,
+  -- When the app last answered while both players were in the room, before round 1.
+  ready_at timestamptz,
   wants_rematch boolean not null default false,
   -- Went home or to another duel after this one.
   has_left boolean not null default false,
@@ -447,9 +452,9 @@ begin
     perform duel.finish(v_open, null, 'cancelled');
   end if;
   perform duel.leave_finished(v_user);
-  insert into duel.players (match_id, seat, user_id, name, seen_at)
-  values (v_target, 2, v_user, p_name, duel.clock());
-  perform duel.begin_if_ready(v_target);
+  insert into duel.players (match_id, seat, user_id, name, seen_at, ready_at)
+  values (v_target, 2, v_user, p_name, duel.clock(), duel.clock());
+  -- The host's app answers this with a heartbeat, which starts the match.
   perform duel.changed(v_target);
   return duel.reply(v_target, 2::smallint);
 end
@@ -615,8 +620,8 @@ begin
 end
 $$;
 
-/* Starts a waiting match once both players are here. Someone who shared the code from another app
-   may be away when their friend joins. */
+/* Starts a waiting match once both players' apps have just answered. Someone who shared the code
+   from another app may have been here a moment ago, and still miss the start. */
 create function duel.begin_if_ready(p_match uuid) returns boolean
 language plpgsql set search_path = ''
 as $$
@@ -627,7 +632,7 @@ begin
   select * into v_settings from duel.settings;
   if (
     select count(*) from duel.players p
-    where p.match_id = p_match and p.seen_at >= v_now - v_settings.away_after
+    where p.match_id = p_match and p.ready_at >= v_now - v_settings.ready_for
   ) < 2 then
     return false;
   end if;
@@ -659,12 +664,25 @@ create function duel.arrive(p_match uuid, p_seat smallint) returns void
 language plpgsql set search_path = ''
 as $$
 declare
+  v_now timestamptz := duel.clock();
   v_was_away boolean;
+  v_was_ready boolean;
+  v_can_start boolean;
 begin
-  select p.seen_at < duel.clock() - s.away_after into v_was_away
+  select p.seen_at < v_now - s.away_after, coalesce(p.ready_at >= v_now - s.ready_for, false)
+  into v_was_away, v_was_ready
   from duel.players p, duel.settings s where p.match_id = p_match and p.seat = p_seat;
-  update duel.players p set seen_at = duel.clock() where p.match_id = p_match and p.seat = p_seat;
-  if duel.begin_if_ready(p_match) or v_was_away then
+  select m.status = 'waiting' and (
+    select count(*) from duel.players p where p.match_id = p_match
+  ) = 2 into v_can_start
+  from duel.matches m where m.id = p_match;
+
+  update duel.players p
+  set seen_at = v_now, ready_at = case when v_can_start then v_now else p.ready_at end
+  where p.match_id = p_match and p.seat = p_seat;
+  -- The message also asks the other app to answer. It is sent only by a player who wasn't ready
+  -- yet, or two apps would keep answering each other.
+  if duel.begin_if_ready(p_match) or v_was_away or (v_can_start and not v_was_ready) then
     perform duel.changed(p_match);
   end if;
 end
@@ -811,7 +829,6 @@ begin
     insert into duel.players (match_id, seat, user_id, name, seen_at)
     select v_next, p.seat, p.user_id, p.name, p.seen_at
     from duel.players p where p.match_id = p_match;
-    perform duel.begin_if_ready(v_next);
     update duel.matches m set next_match_id = v_next where m.id = p_match;
   end if;
   perform duel.changed(p_match);

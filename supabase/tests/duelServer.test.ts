@@ -45,7 +45,8 @@ const player = (id = guest()): DuelApi & { guest: string } => ({
 async function startMatch() {
   const [alex, maya] = [player(), player()];
   const room = matchOf(await alex.createRoom('Alex', false));
-  const { id } = matchOf(await maya.joinRoom(room.code ?? '', 'Maya'));
+  await maya.joinRoom(room.code ?? '', 'Maya');
+  const { id } = matchOf(await alex.heartbeat(room.id));
   return { alex, maya, id };
 }
 

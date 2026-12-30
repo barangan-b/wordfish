@@ -5,6 +5,7 @@ import {
   roundIsOpen,
   secretWord,
   setScore,
+  slowHeartbeats,
   startMatch,
   test,
   WIDE,
@@ -108,10 +109,15 @@ test('the review covers both players and every round', async ({ browser }) => {
 
 test('a rematch starts once both want it', async ({ browser }) => {
   const { alex, maya } = await finishMatch(browser);
+  for (const page of [alex, maya]) await slowHeartbeats(page);
   await button(alex, 'Rematch').click();
   await expect(alex.getByText('Waiting for Maya')).toBeVisible();
   await expect(maya.getByText('Alex wants a rematch')).toBeVisible();
   await button(maya, 'Rematch').click();
+  for (const page of [alex, maya]) {
+    await expect(page.getByRole('timer')).toBeVisible({ timeout: 2_000 });
+    await page.unrouteAll({ behavior: 'ignoreErrors' });
+  }
   for (const page of [alex, maya]) {
     await roundIsOpen(page, 1);
     await expect(page.getByRole('img', { name: '0 points' })).toHaveCount(2);

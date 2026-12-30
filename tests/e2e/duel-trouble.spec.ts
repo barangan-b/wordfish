@@ -108,6 +108,61 @@ test('solo play stays in reach while the match cannot be found', async ({ browse
   await expect(maya.getByRole('group', { name: 'Guess 1', exact: true })).toBeVisible();
 });
 
+test('a finished duel does not come back at the next offline start', async ({ browser }) => {
+  const { alex } = await startMatch(browser);
+  await setScore(alex, 4, 0);
+  await guess(alex, await secretWord(alex));
+  await expect(heading(alex, 'You win')).toBeVisible();
+  await alex.route('**/duel-api/**', (route) => route.abort());
+  await alex.reload();
+  await expect(button(alex, 'Play solo')).toBeVisible();
+});
+
+test('going home while looking for the match stays home at the next start', async ({ browser }) => {
+  const { maya } = await startMatch(browser);
+  await maya.route('**/duel-api/**', (route) => route.abort());
+  await maya.reload();
+  await button(maya, 'Wordfish').click();
+  await maya.reload();
+  await expect(button(maya, 'Play solo')).toBeVisible();
+});
+
+test('looking for the match ends once it must be lost', async ({ browser }) => {
+  const { maya } = await startMatch(browser);
+  await maya.route('**/duel-api/**', (route) => route.abort());
+  await maya.reload();
+  await expect(maya.getByText('Connecting')).toBeVisible();
+  await expect(maya.getByText('Duels are unavailable right now')).toBeVisible({ timeout: 8_000 });
+  await maya.reload();
+  await expect(button(maya, 'Play solo')).toBeVisible();
+});
+
+test('letters typed while a guess is on its way are kept', async ({ browser }) => {
+  const { alex } = await startMatch(browser);
+  const [first] = missesFor(await secretWord(alex));
+  await alex.route('**/duel-api/call/duel_submit_guess', async (route) => {
+    await new Promise((done) => setTimeout(done, 400));
+    await route.continue();
+  });
+  await guess(alex, first);
+  await alex.keyboard.type('mo');
+  await expect(side(alex, 'You')).toContainText('1 of 6 guesses');
+  await expect.poll(async () => (await tiles(alex, 2)).slice(0, 3)).toEqual(['M', 'O', 'Empty']);
+});
+
+test('a guess that hangs does not block the next round', async ({ browser }) => {
+  const { alex, maya } = await startMatch(browser);
+  const answer = await secretWord(alex);
+  // Never answered, as on a phone that loses Wi-Fi without noticing.
+  await alex.route('**/duel-api/call/duel_submit_guess', () => {}, { times: 1 });
+  await guess(alex, missesFor(answer)[0]);
+  await guess(maya, answer);
+  await roundIsOpen(alex, 2);
+  const [next] = missesFor(await secretWord(alex));
+  await guess(alex, next);
+  await expect(side(alex, 'You')).toContainText('1 of 6 guesses', { timeout: 2_000 });
+});
+
 test('a failed download of the duel screens leaves solo play working', async ({ browser }) => {
   // Without the offline copy, which would hide the failure.
   const context = await browser.newContext({ serviceWorkers: 'block' });

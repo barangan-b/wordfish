@@ -98,3 +98,14 @@ export const missesFor = (answer: string) =>
 export const board = (page: Page) => page.getByRole('region', { name: 'Board', exact: true });
 export const theirBoard = (page: Page, name: string) =>
   page.getByRole('region', { name: `${name}'s board`, exact: true });
+
+/** Leaves so much time between heartbeats outside a round that only a live message can start one.
+    In real play they are 10 seconds apart, and the short ones of this build would hide a delay. */
+export async function slowHeartbeats(page: Page): Promise<void> {
+  await page.route('**/duel-api/call/**', async (route) => {
+    const response = await route.fetch();
+    const reply = await response.json();
+    if (reply.match && reply.match.status !== 'playing') reply.match.timing.heartbeat = 60_000;
+    await route.fulfill({ response, json: reply });
+  });
+}

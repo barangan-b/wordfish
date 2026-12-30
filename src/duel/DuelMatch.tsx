@@ -4,6 +4,7 @@ import type { DuelApi } from './api.ts';
 import { duelGames } from './duelGames.ts';
 import { MatchScreen } from './MatchScreen.tsx';
 import { ResultScreen } from './ResultScreen.tsx';
+import { rememberDuel } from './resume.ts';
 import type { DuelView } from './types.ts';
 import { useDuel } from './useDuel.ts';
 import { WaitingRoom } from './WaitingRoom.tsx';
@@ -27,6 +28,9 @@ export function DuelMatch({ api, initial, onMatch, onExit, onHome }: DuelMatchPr
   const { view, phase } = duel;
   // Rounds are analyzed as they end, so the review is usually ready when the match is over.
   const reviews = useReviews(useMemo(() => duelGames(view), [view]));
+
+  // Every heartbeat brings a new view, so the note stays fresh while the app is open.
+  useEffect(() => rememberDuel(view), [view]);
 
   const { nextMatchId } = view;
   // biome-ignore lint/correctness/useExhaustiveDependencies: only when there is a rematch

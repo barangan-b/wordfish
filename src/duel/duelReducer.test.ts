@@ -1,11 +1,15 @@
 import { describe, expect, test } from 'vitest';
 import { type DuelAction, type DuelState, duelReducer, startDuel } from './duelReducer.ts';
 import { matchView, roundView } from './testViews.ts';
+import type { DuelReply } from './types.ts';
 
 const run = (state: DuelState, ...actions: DuelAction[]) => actions.reduce(duelReducer, state);
 const type = (word: string): DuelAction[] =>
   Array.from(word, (letter) => ({ type: 'letter', letter }));
 const begin = () => startDuel(matchView({ version: 5 }));
+/** Sends the typed word as the first guess of round 1. */
+const send: DuelAction = { type: 'send', round: 1, turn: 1 };
+const answer = (reply: DuelReply): DuelAction => ({ type: 'answer', round: 1, turn: 1, reply });
 const crane = { word: 'crane', colors: '00000' };
 
 describe('typing', () => {
@@ -21,28 +25,34 @@ describe('typing', () => {
     expect(run(refused, { type: 'delete' }).refusal).toBe('');
   });
 
-  test('is on hold while a guess is on its way', () => {
-    const sending = run(begin(), ...type('crane'), { type: 'send' });
-    expect(run(sending, { type: 'delete' }, ...type('s')).draft).toBe('crane');
-    expect(run(sending, { type: 'send' })).toBe(sending);
+  test('goes to the next word while a guess is on its way', () => {
+    const typing = run(begin(), ...type('crane'), send, ...type('mox'), { type: 'delete' });
+    expect(typing.draft).toBe('crane');
+    const match = matchView({ version: 6, rounds: [roundView({ mine: [crane] })] });
+    expect(run(typing, answer({ match })).draft).toBe('mo');
+    expect(run(typing, { type: 'view', view: match }, answer({ match })).draft).toBe('mo');
+    // A refused word stays, so it can be corrected.
+    const refused = run(typing, answer({ match: null, problem: 'not-a-word' }));
+    expect(refused.draft).toBe('crane');
+    expect(run(refused, { type: 'delete' }).draft).toBe('cran');
   });
 });
 
 describe('an answer to a guess', () => {
-  const sending = () => run(begin(), ...type('crane'), { type: 'send' });
+  const sending = () => run(begin(), ...type('crane'), send);
 
   test('clears the word once the server took it', () => {
     const match = matchView({ version: 6, rounds: [roundView({ mine: [crane] })] });
-    const state = run(sending(), { type: 'answer', reply: { match } });
-    expect(state).toMatchObject({ draft: '', isSending: false, view: { version: 6 } });
+    const state = run(sending(), answer({ match }));
+    expect(state).toMatchObject({ draft: '', sent: null, view: { version: 6 } });
   });
 
   test('keeps the word and says why it was refused', () => {
     const match = matchView({ version: 5 });
     const reply = { match, problem: 'not-a-word' as const };
-    expect(run(sending(), { type: 'answer', reply })).toMatchObject({
+    expect(run(sending(), answer(reply))).toMatchObject({
       draft: 'crane',
-      isSending: false,
+      sent: null,
       refusal: 'Not in the word list',
       rejections: 1,
     });
@@ -52,7 +62,16 @@ describe('an answer to a guess', () => {
     const match = matchView({ version: 6, rounds: [roundView({ mine: [crane] })] });
     const updated = run(sending(), { type: 'view', view: match });
     expect(updated.draft).toBe('');
-    expect(run(updated, { type: 'answer', reply: { match } }).draft).toBe('');
+    expect(run(updated, answer({ match })).draft).toBe('');
+  });
+
+  test('means nothing any more once a new round has begun', () => {
+    const rounds = [roundView({ endedAt: 9_000 }), roundView({ number: 2 })];
+    const next = matchView({ version: 7, rounds });
+    const typing = run(sending(), { type: 'view', view: next }, ...type('mo'));
+    expect(typing.draft).toBe('mo');
+    const late = run(typing, answer({ match: next, problem: 'round-over' }));
+    expect(late).toMatchObject({ draft: 'mo', refusal: '', rejections: 0 });
   });
 });
 

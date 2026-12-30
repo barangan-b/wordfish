@@ -13,6 +13,7 @@ export type DuelSettings = Record<
   | 'heartbeat'
   | 'away_after'
   | 'gone_after'
+  | 'ready_for'
   | 'code_expires'
   | 'keep_for',
   string

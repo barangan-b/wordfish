@@ -29,7 +29,7 @@ export default function DuelApp(props: DuelAppProps) {
   const [notice, setNotice] = useState('');
 
   const open = useCallback((next: DuelView | null) => {
-    rememberDuel(next !== null);
+    rememberDuel(next);
     setMatch(next);
   }, []);
 
@@ -65,7 +65,12 @@ export default function DuelApp(props: DuelAppProps) {
     return (
       <div className="mx-auto max-w-[26rem] px-4">
         <header className="-ml-2 py-2">
-          <HomeTitle onHome={onHome} />
+          <HomeTitle
+            onHome={() => {
+              rememberDuel(null);
+              onHome();
+            }}
+          />
         </header>
         <p role="status" className="text-xl text-muted">
           Connecting

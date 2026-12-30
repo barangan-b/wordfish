@@ -34,13 +34,24 @@ async function passAlone(player: string, id: string, ms: number) {
 }
 
 describe('a friend who joins while the host is in another app', () => {
-  async function joinSleepingHost() {
+  async function joinSleepingHost(asleepFor = 25_000) {
     const [alex, maya] = [guest(), guest()];
     const room = matchOf(await create(db, alex));
-    await db.moveClock(25_000);
+    await db.moveClock(asleepFor);
     const joined = matchOf(await join(db, maya, room.code));
     return { alex, maya, id: room.id, code: room.code, joined };
   }
+
+  test.each([0, 1_000, 19_000])(
+    'never starts without them, even %i ms after they left',
+    async (ms) => {
+      const { alex, maya, id, joined } = await joinSleepingHost(ms);
+      expect(joined).toMatchObject({ status: 'waiting', rounds: [] });
+      await passAlone(maya, id, 70_000);
+      expect((await see(maya, id)).status).toBe('waiting');
+      expect(matchOf(await heartbeat(db, alex, id)).status).toBe('playing');
+    },
+  );
 
   test('waits until the host is back', async () => {
     const { alex, maya, id, joined } = await joinSleepingHost();
@@ -57,8 +68,16 @@ describe('a friend who joins while the host is in another app', () => {
 
   test('does not start for the host alone if the friend is away by then', async () => {
     const { alex, maya, id } = await joinSleepingHost();
-    await db.moveClock(30_000);
+    // The friend was here moments ago, but may have switched to the chat as well.
+    await db.moveClock(7_000);
+    const heard: number[] = [];
+    const stop = db.onChange((matchId, version) => matchId === id && heard.push(version));
     expect(matchOf(await heartbeat(db, alex, id)).status).toBe('waiting');
+    // Asks the friend's app to answer, but only once, so two apps can't call each other forever.
+    expect(heard).toHaveLength(1);
+    await heartbeat(db, alex, id);
+    expect(heard).toHaveLength(1);
+    stop();
     expect(matchOf(await heartbeat(db, maya, id)).status).toBe('playing');
   });
 
@@ -194,6 +213,8 @@ describe('a rematch', () => {
     const next = matchOf(await rematch(maya, id)).nextMatchId;
     expect(next).toEqual(expect.any(String));
     expect(matchOf(await rematch(alex, id)).nextMatchId).toBe(next);
+    await heartbeat(db, maya, next as string);
+    await heartbeat(db, alex, next as string);
     expect(await see(alex, next as string)).toMatchObject({
       status: 'playing',
       isHard: true,
@@ -208,7 +229,7 @@ describe('a rematch', () => {
     await rematch(alex, id);
     await passAlone(maya, id, 30_000);
     const next = matchOf(await rematch(maya, id)).nextMatchId as string;
-    expect((await see(maya, next)).status).toBe('waiting');
+    expect(matchOf(await heartbeat(db, maya, next)).status).toBe('waiting');
     expect(matchOf(await heartbeat(db, alex, next)).status).toBe('playing');
   });
 

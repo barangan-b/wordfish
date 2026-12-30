@@ -2,13 +2,21 @@ import { WORD_LENGTH } from '../game/gameReducer.ts';
 import { problemText } from './problems.ts';
 import type { DuelReply, DuelView } from './types.ts';
 
+/** Where a guess belongs. */
+export interface Turn {
+  round: number;
+  turn: number;
+}
+
 export interface DuelState {
   /** The match as the server last sent it. */
   view: DuelView;
   /** Letters typed so far for the next guess. */
   draft: string;
-  /** A guess is on its way, so the typed word must stay as it is. */
-  isSending: boolean;
+  /** The guess on its way to the server. The draft holds its word until the answer is known. */
+  sent: Turn | null;
+  /** Letters typed while a guess is on its way. They start the next word. */
+  next: string;
   /** Why the typed word was refused, until the player types again. */
   refusal: string;
   /** Counts refused words, so each refusal can replay the shake. */
@@ -23,15 +31,16 @@ export type DuelAction =
   | { type: 'refuse'; reason: string }
   /** The reason has been up long enough. */
   | { type: 'forgive' }
-  | { type: 'send' }
+  | ({ type: 'send' } & Turn)
   /** What the server said about the guess that was sent. */
-  | { type: 'answer'; reply: DuelReply }
+  | ({ type: 'answer'; reply: DuelReply } & Turn)
   | { type: 'connection'; isUp: boolean };
 
 export const startDuel = (view: DuelView): DuelState => ({
   view,
   draft: '',
-  isSending: false,
+  sent: null,
+  next: '',
   refusal: '',
   rejections: 0,
   isConnected: true,
@@ -42,36 +51,51 @@ export function duelReducer(state: DuelState, action: DuelAction): DuelState {
     case 'view':
       return withView(state, action.view);
     case 'letter':
-      if (state.isSending || state.draft.length === WORD_LENGTH) return state;
-      return { ...state, draft: state.draft + action.letter, refusal: '' };
+      if (state.sent) return { ...state, next: withLetter(state.next, action.letter) };
+      return { ...state, draft: withLetter(state.draft, action.letter), refusal: '' };
     case 'delete':
-      if (state.isSending) return state;
+      if (state.sent) return { ...state, next: state.next.slice(0, -1) };
       return { ...state, draft: state.draft.slice(0, -1), refusal: '' };
     case 'refuse':
       return { ...state, refusal: action.reason, rejections: state.rejections + 1 };
     case 'forgive':
       return { ...state, refusal: '' };
     case 'send':
-      return state.isSending ? state : { ...state, isSending: true, refusal: '' };
+      return { ...state, sent: { round: action.round, turn: action.turn }, next: '', refusal: '' };
     case 'answer': {
       const { match, problem } = action.reply;
-      const next = { ...(match ? withView(state, match) : state), isSending: false };
-      if (!problem) return { ...next, draft: '' };
+      const seen = match ? withView(state, match) : state;
+      // The match may have moved on without this answer, which then means nothing any more.
+      const isAwaited = seen.sent?.round === action.round && seen.sent.turn === action.turn;
+      if (!isAwaited) return seen;
+      if (!problem) return startNext(seen);
+      const kept = { ...seen, sent: null, next: '' };
       const reason = problemText(problem);
-      return reason ? duelReducer(next, { type: 'refuse', reason }) : next;
+      return reason ? duelReducer(kept, { type: 'refuse', reason }) : kept;
     }
     case 'connection':
       return state.isConnected === action.isUp ? state : { ...state, isConnected: action.isUp };
   }
 }
 
+const withLetter = (word: string, letter: string) =>
+  word.length === WORD_LENGTH ? word : word + letter;
+
+/** Goes on with the next word once a guess was taken. */
+const startNext = (state: DuelState): DuelState => ({
+  ...state,
+  draft: state.next,
+  next: '',
+  sent: null,
+});
+
 function withView(state: DuelState, view: DuelView): DuelState {
   if (view.version < state.view.version) return state;
   const before = state.view.rounds.at(-1);
   const after = view.rounds.at(-1);
   const isRoundOver = before?.number !== after?.number || before?.endedAt !== after?.endedAt;
-  if (isRoundOver) return { ...state, view, draft: '', refusal: '' };
+  if (isRoundOver) return { ...state, view, draft: '', next: '', sent: null, refusal: '' };
   // A live update can show the guess before the server's answer to it arrives.
-  const isTaken = state.isSending && (after?.mine.length ?? 0) > (before?.mine.length ?? 0);
-  return { ...state, view, draft: isTaken ? '' : state.draft };
+  const isTaken = state.sent !== null && (after?.mine.length ?? 0) >= state.sent.turn;
+  return isTaken ? startNext({ ...state, view }) : { ...state, view };
 }
