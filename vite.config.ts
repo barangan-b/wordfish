@@ -32,5 +32,5 @@ export default defineConfig({
       },
     }),
   ],
-  test: { include: ['{src,scripts}/**/*.test.ts'] },
+  test: { include: ['{src,scripts,supabase}/**/*.test.ts'] },
 });
