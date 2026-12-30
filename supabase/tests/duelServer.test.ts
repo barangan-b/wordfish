@@ -125,8 +125,12 @@ test('nonsense is turned away', async () => {
   expect((await fetch(`${normal}/index.html`)).status).toBe(418);
 });
 
-test('only the server for browser tests tells the secret word', async () => {
-  const { id } = await startMatch();
+test('only the server for browser tests tells the secret word and sets scores', async () => {
+  const { alex, id } = await startMatch();
+  expect((await fetch(`${normal}/duel-api/test/score/${id}/4/2`)).status).toBe(404);
+  await fetch(`${testing}/duel-api/test/score/${id}/4/2`);
+  const { me, them } = matchOf(await alex.getMatch(id));
+  expect([me.score, them?.score]).toEqual([4, 2]);
   expect((await fetch(`${normal}/duel-api/test/word/${id}`)).status).toBe(404);
   const reply = await fetch(`${testing}/duel-api/test/word/${id}`);
   expect(await reply.text()).toBe(await db.currentWord(id));

@@ -50,5 +50,8 @@ export function DuelMatch({ api, initial, onMatch, onExit, onHome }: DuelMatchPr
       />
     );
   }
-  return <MatchScreen duel={duel} />;
+
+  const round = phase.kind === 'reveal' ? phase.round : view.rounds.at(-1);
+  if (phase.kind === 'result' || !round || !view.them) return <p>The duel is over</p>;
+  return <MatchScreen duel={duel} them={view.them} round={round} onLeave={leave} />;
 }

@@ -266,11 +266,11 @@ A duel player's app has colors but no answer, so these pieces must work from col
   - `useReviews(games: ReviewableGame[]): Map<string, ReviewState[]>`, keyed by game ID
   - `describeMove(move, isSolved, isTheirs = false)`, where `isTheirs` changes "Your guess" to "Their guess" and "About your guess" to "About their guess"
 
-- [ ] **Step 1: Failing unit tests:** `rowFromColors('moist', '00102')` gives absent, absent, present, absent, correct; `refusalFor` gives the same messages from rows as it did from an answer; `describeMove` with `isTheirs` never says "your".
-- [ ] **Step 2:** Run `bun run test src`. Expected: FAIL.
-- [ ] **Step 3:** Change the pieces and their callers.
-- [ ] **Step 4:** Run `bun run check` and `bun run test:e2e`. Expected: PASS, with solo looking and behaving the same.
-- [ ] **Step 5:** Commit `Let boards and reviews work without knowing the answer`.
+- [x] **Step 1: Failing unit tests:** `rowFromColors('moist', '00102')` gives absent, absent, present, absent, correct; `refusalFor` gives the same messages from rows as it did from an answer; `describeMove` with `isTheirs` never says "your".
+- [x] **Step 2:** Run `bun run test src`. Expected: FAIL.
+- [x] **Step 3:** Change the pieces and their callers.
+- [x] **Step 4:** Run `bun run check` and `bun run test:e2e`. Expected: PASS, with solo looking and behaving the same.
+- [x] **Step 5:** Commit `Let boards and reviews work without knowing the answer`.
 
 ### Task 7: Following a live match
 
@@ -284,7 +284,7 @@ A duel player's app has colors but no answer, so these pieces must work from col
   - `duelReducer(state: DuelState, action: DuelAction): DuelState`, with `DuelState { view, draft, isSending, refusal, rejections, isConnected }`
   - `useDuel(api: DuelApi, matchId: string)`, returning the state, the phase, and `type`, `erase`, `submit`, `leave`, `rematch`
 
-- [ ] **Step 1: Failing tests**
+- [x] **Step 1: Failing tests**
   - a device clock 7 minutes fast or slow gives the same phase as a correct one
   - phases at each boundary: 1 ms before and at `startsAt`, `endsAt`, the end of the reveal, and the end of the countdown
   - the last round's reveal shows for 5 seconds before `result`. A match that ended by leaving goes straight to `result`
@@ -292,10 +292,10 @@ A duel player's app has colors but no answer, so these pieces must work from col
   - a new round clears the draft and refusal. The other player's guess keeps them
   - a refused guess keeps the draft and adds a rejection. An accepted one clears the draft
   - submitting while a guess is being sent does nothing
-- [ ] **Step 2:** Run `bun run test src/duel`. Expected: FAIL.
-- [ ] **Step 3:** Write them. `useDuel` fetches the match when a message brings a newer version, when the connection returns and when the page becomes visible. It sends heartbeats at the interval in `timing`, and one more just after `endsAt`. A guess that fails to send is tried again with the same turn number.
-- [ ] **Step 4:** Run `bun run check`. Expected: PASS.
-- [ ] **Step 5:** Commit `Follow a live match in the app`.
+- [x] **Step 2:** Run `bun run test src/duel`. Expected: FAIL.
+- [x] **Step 3:** Write them. `useDuel` fetches the match when a message brings a newer version, when the connection returns and when the page becomes visible. It sends heartbeats at the interval in `timing`, and one more just after `endsAt`. A guess that fails to send is tried again with the same turn number.
+- [x] **Step 4:** Run `bun run check`. Expected: PASS.
+- [x] **Step 5:** Commit `Follow a live match in the app`.
 
 ### Task 8: Starting a duel
 
@@ -314,7 +314,7 @@ A duel player's app has colors but no answer, so these pieces must work from col
 | `old-version` | Update Wordfish to play duels |
 | No answer from the server | Duels are unavailable right now |
 
-- [ ] **Step 1: Failing tests,** with two browser contexts
+- [x] **Step 1: Failing tests,** with two browser contexts
   - creating a room shows the code and "Waiting for your friend". Joining from the second browser starts the countdown in both
   - the code works in lower case and with spaces around it
   - each message in the table that a player can cause appears next to its field, and goes away when they type
@@ -324,10 +324,10 @@ A duel player's app has colors but no answer, so these pieces must work from col
   - reloading in the waiting room returns to it
   - a friend who joins while the host's page is asleep sees "Waiting for Alex to come back"
   - "Find a match" is not shown yet, since public matches come later
-- [ ] **Step 2:** Run `bun run test:e2e duel-start`. Expected: FAIL.
-- [ ] **Step 3:** Build the screens. The mode choice reuses the style of `ModePicker`. When the app opens with a match in progress, it goes straight back to it.
-- [ ] **Step 4:** Run `bun run check` and `bun run test:e2e duel-start`. Expected: PASS.
-- [ ] **Step 5:** Commit `Create and join private duel rooms`.
+- [x] **Step 2:** Run `bun run test:e2e duel-start`. Expected: FAIL.
+- [x] **Step 3:** Build the screens. The mode choice reuses the style of `ModePicker`. When the app opens with a match in progress, it goes straight back to it.
+- [x] **Step 4:** Run `bun run check` and `bun run test:e2e duel-start`. Expected: PASS.
+- [x] **Step 5:** Commit `Create and join private duel rooms`.
 
 ### Task 9: The match screen
 
@@ -336,8 +336,8 @@ A duel player's app has colors but no answer, so these pieces must work from col
 **Interfaces**
 - Produces: `peekReducer(state: PeekState, event: PeekEvent): PeekState`, with `PeekState { isShown: boolean; isLatched: boolean; pressedAt: number | null }` and events `press`, `release`, `click` (a screen reader's press), `interrupt` and `type`. A press shorter than 250 ms is a tap.
 
-- [ ] **Step 1: Failing unit tests:** hold shows and release hides; a tap keeps it shown until the next tap; `interrupt` and `type` always hide it; `click` without a press switches it.
-- [ ] **Step 2: Failing browser tests**
+- [x] **Step 1: Failing unit tests:** hold shows and release hides; a tap keeps it shown until the next tap; `interrupt` and `type` always hide it; `click` without a press switches it.
+- [x] **Step 2: Failing browser tests**
   - countdown, then both boards open. Each side shows its name, five dots and "2 of 6 guesses"
   - the other player's colors appear on hold (phone size) and beside your board (wide), with no letters anywhere in the page until the round ends
   - releasing, sliding off the button and a new round each bring your board back, with the half-typed word still there except after a new round
@@ -346,10 +346,10 @@ A duel player's app has colors but no answer, so these pieces must work from col
   - after six misses it says "Out of guesses. Maya is still playing", without the word
   - when a round ends: "Maya got it first" or "You got it first" or "Nobody got it", then the word, letters on the other board, and the dot filled in
   - no scrolling at 320 by 568, 390 by 844 and 844 by 390. Both boards are the same size at 1280 by 800
-- [ ] **Step 3:** Run both. Expected: FAIL.
-- [ ] **Step 4:** Build it to the layouts in the design. The hold button captures the pointer, turns off the long-press menu and ignores repeated keydown events. The timer is not read aloud each second. Round results are.
-- [ ] **Step 5:** Run `bun run check` and `bun run test:e2e duel-match`. Expected: PASS. Look at screenshots of all four sizes in both color themes.
-- [ ] **Step 6:** Commit `Add the duel match screen`.
+- [x] **Step 3:** Run both. Expected: FAIL.
+- [x] **Step 4:** Build it to the layouts in the design. The hold button captures the pointer, turns off the long-press menu and ignores repeated keydown events. The timer is not read aloud each second. Round results are.
+- [x] **Step 5:** Run `bun run check` and `bun run test:e2e duel-match`. Expected: PASS. Look at screenshots of all four sizes in both color themes.
+- [x] **Step 6:** Commit `Add the duel match screen`.
 
 ### Task 10: Result, rematch and review
 

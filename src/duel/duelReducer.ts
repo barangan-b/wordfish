@@ -21,6 +21,8 @@ export type DuelAction =
   | { type: 'letter'; letter: string }
   | { type: 'delete' }
   | { type: 'refuse'; reason: string }
+  /** The reason has been up long enough. */
+  | { type: 'forgive' }
   | { type: 'send' }
   /** What the server said about the guess that was sent. */
   | { type: 'answer'; reply: DuelReply }
@@ -47,6 +49,8 @@ export function duelReducer(state: DuelState, action: DuelAction): DuelState {
       return { ...state, draft: state.draft.slice(0, -1), refusal: '' };
     case 'refuse':
       return { ...state, refusal: action.reason, rejections: state.rejections + 1 };
+    case 'forgive':
+      return { ...state, refusal: '' };
     case 'send':
       return state.isSending ? state : { ...state, isSending: true, refusal: '' };
     case 'answer': {

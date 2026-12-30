@@ -30,3 +30,54 @@ export async function joinRoom(page: Page, code: string, name = 'Maya'): Promise
   await codeField(page).fill(code);
   await button(page, 'Join').click();
 }
+
+export const PHONE = { width: 390, height: 844 };
+export const WIDE = { width: 1280, height: 800 };
+
+/** Two players in round 1 of a new match. */
+export async function startMatch(
+  browser: Browser,
+  { alexSize = PHONE, mayaSize = PHONE, isHard = false } = {},
+): Promise<{ alex: Page; maya: Page }> {
+  const [alex, maya] = await Promise.all([
+    openDuel(browser, { viewport: alexSize }),
+    openDuel(browser, { viewport: mayaSize }),
+  ]);
+  await joinRoom(maya, await createRoom(alex, 'Alex', isHard));
+  for (const page of [alex, maya]) await roundIsOpen(page, 1);
+  return { alex, maya };
+}
+
+/** Waits until a round takes guesses. */
+export async function roundIsOpen(page: Page, round: number): Promise<void> {
+  await expect(page.getByText(`Round ${round}`, { exact: true })).toBeVisible();
+  // Letters typed during the countdown don't count.
+  await expect(page.getByTestId('countdown')).toHaveCount(0);
+  await expect(page.getByRole('region', { name: 'Keyboard' })).toBeVisible();
+}
+
+async function askServer(page: Page, path: (matchId: string) => string): Promise<string> {
+  const matchId = await page.evaluate(async () => {
+    const response = await fetch('/duel-api/call/duel_current', {
+      method: 'POST',
+      headers: { 'x-guest': sessionStorage.getItem('wordfish-duel-guest') ?? '' },
+      body: '{}',
+    });
+    return (await response.json()).match.id as string;
+  });
+  return (await page.request.get(`/duel-api/test/${path(matchId)}`)).text();
+}
+
+/** The secret word of the newest round. Only the server for these tests tells it. */
+export const secretWord = (page: Page) => askServer(page, (id) => `word/${id}`);
+
+export const setScore = (page: Page, host: number, friend: number) =>
+  askServer(page, (id) => `score/${id}/${host}/${friend}`);
+
+/** Words that are never the answer, and share few letters. */
+export const missesFor = (answer: string) =>
+  ['fuzzy', 'crane', 'moist', 'black', 'ghost', 'pupil', 'wedge'].filter((w) => w !== answer);
+
+export const board = (page: Page) => page.getByRole('region', { name: 'Board', exact: true });
+export const theirBoard = (page: Page, name: string) =>
+  page.getByRole('region', { name: `${name}'s board`, exact: true });

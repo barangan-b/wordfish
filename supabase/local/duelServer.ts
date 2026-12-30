@@ -10,7 +10,7 @@ const SWEEP_EVERY = 60_000;
 /** Short times, so browser tests don't wait for a real countdown. */
 const TEST_SETTINGS: Partial<DuelSettings> = {
   countdown: '300 ms',
-  reveal: '500 ms',
+  reveal: '1500 ms',
   heartbeat: '500 ms',
   away_after: '1500 ms',
   gone_after: '4 seconds',
@@ -97,6 +97,15 @@ export function createDuelHandler(
     if (kind === 'live') return listen(target, guestFrom(url.searchParams.get('guest')), response);
     if (kind === 'test' && isTest && rest[0] === 'word' && UUID.test(rest[1])) {
       response.end(await db.currentWord(rest[1]));
+      return;
+    }
+    if (kind === 'test' && isTest && rest[0] === 'score' && UUID.test(rest[1])) {
+      // Skips ahead in a match, as /test/score/<match>/<host's points>/<friend's points>.
+      await db.sql.query(
+        'update duel.players set score = case seat when 1 then $2::int else $3::int end where match_id = $1',
+        [rest[1], rest[2], rest[3]],
+      );
+      response.end();
       return;
     }
     throw new Refusal(404);

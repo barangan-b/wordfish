@@ -10,6 +10,8 @@ import type { DuelReply, DuelView } from './types.ts';
 const RETRY_EVERY = 1_000;
 /** How often to look at the clock. Only a new second or phase draws anything. */
 const TICK = 100;
+/** How long a refusal covers the hold button. */
+const REFUSAL_TIME = 2_000;
 
 export interface Duel extends DuelState {
   phase: Phase;
@@ -23,7 +25,7 @@ export interface Duel extends DuelState {
 /** Follows one match live, and sends what the player does. */
 export function useDuel(api: DuelApi, initial: DuelView): Duel {
   const [state, dispatch] = useReducer(duelReducer, initial, startDuel);
-  const { view, draft, isConnected } = state;
+  const { view, draft, isConnected, refusal, rejections } = state;
   const { id, status } = view;
   const [now, setNow] = useState(initial.serverNow);
   const clock = useRef<ServerClock | null>(null);
@@ -120,6 +122,13 @@ export function useDuel(api: DuelApi, initial: DuelView): Duel {
     }, TICK);
     return () => clearInterval(timer);
   }, [view, serverNow]);
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a second refusal starts the wait again
+  useEffect(() => {
+    if (!refusal) return;
+    const timer = setTimeout(() => dispatch({ type: 'forgive' }), REFUSAL_TIME);
+    return () => clearTimeout(timer);
+  }, [refusal, rejections]);
 
   const phase = phaseOf(view, now);
 

@@ -1,7 +1,8 @@
-import { type Dispatch, useEffect, useMemo, useState } from 'react';
+import { type Dispatch, useMemo, useState } from 'react';
 import { createGame, type GameAction, type GameState, gameReducer } from '../game/gameReducer.ts';
 import { refusalFor } from '../game/refusal.ts';
 import { keyStates, type PlayedRow, playedRows } from '../game/tiles.ts';
+import { useTyping } from '../game/useTyping.ts';
 import { pickAnswer } from '../game/words.ts';
 import { saveGame } from '../storage/games.ts';
 import type { Settings } from '../storage/settings.ts';
@@ -84,24 +85,10 @@ export function SoloGame({
     dispatch({ type: 'load', game: newGame(settings.hardMode) });
   };
 
-  const isTyping = !isPaused && game.status === 'playing';
-  useEffect(() => {
-    if (!isTyping) return;
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.ctrlKey || event.metaKey || event.altKey) return;
-      if (event.key === 'Backspace') {
-        edit({ type: 'delete' });
-      } else if (/^[a-z]$/i.test(event.key)) {
-        // Typing returns to the game, so Enter then submits instead of pressing a focused button.
-        if (event.target instanceof HTMLButtonElement) event.target.blur();
-        edit({ type: 'letter', letter: event.key.toLowerCase() });
-      } else if (event.key === 'Enter' && !event.repeat) {
-        // A focused button handles its own Enter.
-        if (!(event.target instanceof HTMLButtonElement)) submit();
-      }
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
+  useTyping(!isPaused && game.status === 'playing', {
+    onLetter: (letter) => edit({ type: 'letter', letter }),
+    onDelete: () => edit({ type: 'delete' }),
+    onEnter: submit,
   });
 
   const isStarted = game.guesses.length > 0;
