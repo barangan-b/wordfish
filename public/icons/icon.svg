@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <title>Wordfish</title>
+  <rect width="512" height="512" fill="#10151C"/>
+  <rect x="96" y="146" width="220" height="220" fill="#3DBB6E"/>
+  <polygon points="316,256 416,166 416,346" fill="#F2C230"/>
+  <polyline points="146,206 176,306 206,236 236,306 266,206" fill="none" stroke="#10151C" stroke-width="26" stroke-linejoin="round" stroke-linecap="round"/>
+</svg>

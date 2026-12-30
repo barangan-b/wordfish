@@ -1,0 +1,90 @@
+import { expect, test } from '@playwright/test';
+import { button, EMPTY_ROW, guess, openGame, row, tiles } from './helpers.ts';
+
+test('an unfinished game comes back after a reload', async ({ page }) => {
+  await openGame(page, 'light');
+  await guess(page, 'stare', 'night');
+  await expect(row(page, 2).getByRole('img', { name: 'T, right spot' })).toBeVisible();
+  const before = [await tiles(page, 1), await tiles(page, 2)];
+  await page.reload();
+  await expect(row(page, 2).getByRole('img', { name: 'T, right spot' })).toBeVisible();
+  expect([await tiles(page, 1), await tiles(page, 2)]).toEqual(before);
+  await expect(button(page, 't, right spot')).toBeVisible();
+  await guess(page, 'light');
+  await expect(page.getByRole('heading', { name: 'Solved in 3' })).toBeVisible();
+});
+
+test('a finished game still shows its result after a reload', async ({ page }) => {
+  await openGame(page, 'light');
+  await guess(page, 'light');
+  await expect(page.getByRole('heading', { name: 'Solved in 1' })).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole('heading', { name: 'Solved in 1' })).toBeVisible();
+});
+
+test('without storage the game plays and says so', async ({ page }) => {
+  await page.addInitScript(() => {
+    IDBFactory.prototype.open = () => {
+      throw new DOMException('Storage is blocked', 'SecurityError');
+    };
+  });
+  await openGame(page, 'light');
+  await expect(page.getByText("Progress won't be saved in this browser")).toBeVisible();
+  await guess(page, 'light');
+  await expect(page.getByRole('heading', { name: 'Solved in 1' })).toBeVisible();
+});
+
+test('green and yellow is the default, and going back to it is one click', async ({ page }) => {
+  await openGame(page, 'light');
+  await guess(page, 'stare');
+  const present = page
+    .getByRole('region', { name: 'Board' })
+    .getByRole('img', { name: /wrong spot/ });
+  const yellow = 'rgb(242, 194, 48)';
+  await expect(present).toHaveCSS('background-color', yellow);
+
+  await button(page, 'Settings').click();
+  const colors = page.getByRole('group', { name: 'Tile colors' });
+  await expect(colors.getByRole('radio', { name: 'Green and yellow' })).toBeChecked();
+  await colors.getByRole('radio', { name: 'White and blue' }).check();
+  await expect(present).not.toHaveCSS('background-color', yellow);
+  // Each sample keeps its own colors, whichever theme is on.
+  await expect(colors.locator('.tile[data-state="present"]').first()).toHaveCSS(
+    'background-color',
+    yellow,
+  );
+
+  await colors.getByRole('radio', { name: 'Green and yellow' }).check();
+  await button(page, 'Close').click();
+  await expect(present).toHaveCSS('background-color', yellow);
+});
+
+test('the color choice is remembered, and typing in settings leaves the board alone', async ({
+  page,
+}) => {
+  await openGame(page, 'light');
+  await button(page, 'Settings').click();
+  await page.keyboard.press('a');
+  await page.getByRole('radio', { name: 'White and blue' }).check();
+  await button(page, 'Close').click();
+  expect(await tiles(page, 1)).toEqual(EMPTY_ROW);
+  await expect(page.locator('html')).toHaveAttribute('data-contrast', 'high');
+  await page.reload();
+  await expect(page.locator('html')).toHaveAttribute('data-contrast', 'high');
+});
+
+test('credits are short, with the full license one click away', async ({ page }) => {
+  await openGame(page, 'light');
+  await button(page, 'Settings').click();
+  await page.getByText('Word list credits').click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog.getByText('ENABLE', { exact: true })).toBeVisible();
+  await expect(dialog.getByText('SCOWL', { exact: true })).toBeVisible();
+  const license = dialog.getByText(/The collective work is Copyright 2000-2016 by Kevin Atkinson/);
+  await expect(license).toBeHidden();
+
+  await dialog.getByText('Full SCOWL license').click();
+  await expect(license).toBeVisible();
+  await expect(license).toContainText('provided that the above copyright notice appears in all');
+  await expect(license).toContainText('Copyright 1993, Geoff Kuenning');
+});

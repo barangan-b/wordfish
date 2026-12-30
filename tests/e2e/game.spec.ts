@@ -1,0 +1,108 @@
+import { expect, test } from '@playwright/test';
+import { button, EMPTY_ROW, guess, openGame, row, tiles } from './helpers.ts';
+
+test('win with a physical keyboard', async ({ page }) => {
+  await openGame(page, 'light');
+  await guess(page, 'stare');
+  expect(await tiles(page, 1)).toEqual([
+    'S, not in the word',
+    'T, wrong spot',
+    'A, not in the word',
+    'R, not in the word',
+    'E, not in the word',
+  ]);
+  await guess(page, 'light');
+  await expect(page.getByRole('heading', { name: 'Solved in 2' })).toBeVisible();
+  await expect(button(page, 'See review')).toBeVisible();
+});
+
+test('win with the on-screen keyboard', async ({ page }) => {
+  await openGame(page, 'light');
+  for (const key of ['s', 'l', 'i', 'g', 'h', 't']) await button(page, key).click();
+  expect(await tiles(page, 1)).toEqual(['S', 'L', 'I', 'G', 'H']);
+  for (let i = 0; i < 5; i++) await button(page, 'Delete').click();
+  for (const key of ['l', 'i', 'g', 'h', 't']) await button(page, key).click();
+  await button(page, 'Enter').click();
+  await expect(page.getByRole('heading', { name: 'Solved in 1' })).toBeVisible();
+});
+
+test('lose after six guesses and see the secret word', async ({ page }) => {
+  await openGame(page, 'light');
+  await guess(page, 'stare', 'night', 'fight', 'might', 'right');
+  await expect(page.getByRole('heading', { name: 'Out of guesses' })).toBeHidden();
+  await guess(page, 'sight');
+  await expect(page.getByRole('heading', { name: 'Out of guesses' })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Result' })).toContainText('The word was LIGHT');
+});
+
+test('refused words keep the guess and say why', async ({ page }) => {
+  await openGame(page, 'light');
+  await guess(page, 'zzzzz');
+  await expect(page.getByText('Not in the word list')).toBeVisible();
+  expect(await tiles(page, 1)).toEqual(['Z', 'Z', 'Z', 'Z', 'Z']);
+  await page.keyboard.press('Backspace');
+  await expect(page.getByText('Not in the word list')).toBeHidden();
+  await page.keyboard.press('Enter');
+  await expect(page.getByText('Not enough letters')).toBeVisible();
+});
+
+test('keys take the best color their letter has earned', async ({ page }) => {
+  await openGame(page, 'light');
+  await guess(page, 'stare');
+  await expect(button(page, 't, wrong spot')).toBeVisible();
+  await guess(page, 'night');
+  await expect(button(page, 't, right spot')).toBeVisible();
+  await expect(button(page, 's, not in the word')).toBeVisible();
+});
+
+test('browser shortcuts do not type letters', async ({ page }) => {
+  await openGame(page, 'light');
+  await page.evaluate(() => {
+    for (const modifier of ['ctrlKey', 'metaKey', 'altKey']) {
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'r', [modifier]: true }));
+    }
+  });
+  expect(await tiles(page, 1)).toEqual(EMPTY_ROW);
+});
+
+test('Enter submits after clicking letters, and acts once on a focused key', async ({ page }) => {
+  await openGame(page, 'light');
+  for (const key of ['s', 't', 'a', 'r', 'e']) await button(page, key).click();
+  await page.keyboard.press('Enter');
+  await expect(row(page, 1).getByRole('img', { name: 'T, wrong spot' })).toBeVisible();
+
+  await button(page, 'q').focus();
+  await page.keyboard.press('Enter');
+  expect(await tiles(page, 2)).toEqual(['Q', 'Empty', 'Empty', 'Empty', 'Empty']);
+});
+
+test('play again starts an empty game', async ({ page }) => {
+  await openGame(page, 'light');
+  await guess(page, 'light');
+  await button(page, 'Play again').click();
+  await expect(page.getByRole('heading', { name: 'Solved in 1' })).toBeHidden();
+  expect(await tiles(page, 1)).toEqual(EMPTY_ROW);
+  await expect(button(page, 'l')).toBeVisible();
+});
+
+test('typing after closing settings goes back to the game', async ({ page }) => {
+  await openGame(page, 'light');
+  await button(page, 'Settings').click();
+  await button(page, 'Close').click();
+  await guess(page, 'light');
+  await expect(page.getByRole('heading', { name: 'Solved in 1' })).toBeVisible();
+});
+
+for (const [name, width, height] of [
+  ['small phone', 320, 568],
+  ['phone held sideways', 844, 390],
+] as const) {
+  test(`the board and keyboard fit on a ${name}`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await openGame(page, 'light');
+    await expect(row(page, 1)).toBeInViewport({ ratio: 1 });
+    await expect(row(page, 6)).toBeInViewport({ ratio: 1 });
+    await expect(button(page, 'q')).toBeInViewport({ ratio: 1 });
+    await expect(button(page, 'Delete')).toBeInViewport({ ratio: 1 });
+  });
+}
