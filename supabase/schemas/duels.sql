@@ -392,6 +392,7 @@ begin
   insert into duel.players (match_id, seat, user_id, name, seen_at)
   values (v_target, 2, v_user, p_name, duel.clock());
   update duel.matches m set status = 'playing' where m.id = v_target;
+  perform duel.add_round(v_target, 1, duel.clock() + (select s.countdown from duel.settings s));
   perform duel.changed(v_target);
   return duel.reply(v_target, 2::smallint);
 end
@@ -422,6 +423,220 @@ as $$
   )
 $$;
 
+-- Guesses ----------------------------------------------------------------------------------------
+
+/* The colors of a guess. Must match src/engine/feedback.ts. */
+create function duel.score(p_guess text, p_answer text) returns text
+language plpgsql immutable set search_path = ''
+as $$
+declare
+  v_colors text[] := array['0', '0', '0', '0', '0'];
+  -- Letters of the answer that no green tile has used.
+  v_left text := '';
+  v_at int;
+begin
+  for i in 1..5 loop
+    if substr(p_guess, i, 1) = substr(p_answer, i, 1) then
+      v_colors[i] := '2';
+    else
+      v_left := v_left || substr(p_answer, i, 1);
+    end if;
+  end loop;
+  for i in 1..5 loop
+    v_at := strpos(v_left, substr(p_guess, i, 1));
+    if v_colors[i] = '0' and v_at > 0 then
+      v_colors[i] := '1';
+      v_left := overlay(v_left placing '' from v_at for 1);
+    end if;
+  end loop;
+  return array_to_string(v_colors, '');
+end
+$$;
+
+/* Hard mode: greens stay in place and yellows are used again. Must match src/engine/hardMode.ts. */
+create function duel.breaks_hard_mode(p_guess text, p_earlier text[], p_colors text[])
+returns boolean
+language sql immutable set search_path = ''
+as $$
+  with tiles as (
+    select g.turn, spot, substr(g.word, spot, 1) as letter, substr(g.colors, spot, 1) as color
+    from unnest(p_earlier, p_colors) with ordinality as g (word, colors, turn),
+      generate_series(1, 5) as spot
+  )
+  select exists (select 1 from tiles where color = '2' and substr(p_guess, spot, 1) <> letter)
+    or exists (
+      select 1 from tiles where color <> '0'
+      group by turn, letter
+      having count(*) > length(p_guess) - length(replace(p_guess, letter, ''))
+    )
+$$;
+
+-- Rounds -----------------------------------------------------------------------------------------
+
+/* Adds a round with a word this match hasn't used. gen_random_uuid can't be predicted, unlike
+   random(). */
+create function duel.add_round(p_match uuid, p_number int, p_starts_at timestamptz) returns void
+language sql volatile set search_path = ''
+as $$
+  insert into duel.rounds (match_id, number, answer, starts_at, ends_at)
+  select p_match, p_number, w.word, p_starts_at, p_starts_at + s.round_length
+  from duel.settings s, duel.words w
+  where w.is_answer
+    and not exists (select 1 from duel.rounds r where r.match_id = p_match and r.answer = w.word)
+  order by gen_random_uuid()
+  limit 1
+$$;
+
+/* Ends the open round, gives the point, and adds the next round or finishes the match. The next
+   round starts by itself after the reveal and the countdown, so no timer has to fire here. */
+create function duel.end_round(p_match uuid, p_number int, p_winner smallint, p_at timestamptz)
+returns void
+language plpgsql set search_path = ''
+as $$
+declare
+  v_settings duel.settings;
+  v_first int;
+  v_second int;
+begin
+  select * into v_settings from duel.settings;
+  update duel.rounds r set ended_at = p_at, winner_seat = p_winner
+  where r.match_id = p_match and r.number = p_number;
+  update duel.players p set score = p.score + 1 where p.match_id = p_match and p.seat = p_winner;
+  select max(p.score) filter (where p.seat = 1), max(p.score) filter (where p.seat = 2)
+  into v_first, v_second
+  from duel.players p where p.match_id = p_match;
+
+  if greatest(v_first, v_second) >= v_settings.target_points then
+    perform duel.finish(p_match, p_winner, 'points');
+  elsif p_number >= v_settings.max_rounds then
+    perform duel.finish(
+      p_match, case when v_first > v_second then 1 when v_second > v_first then 2 end::smallint,
+      'rounds'
+    );
+  else
+    perform duel.add_round(p_match, p_number + 1, p_at + v_settings.reveal + v_settings.countdown);
+    perform duel.changed(p_match);
+  end if;
+end
+$$;
+
+/* Ends a round whose time ran out. The caller must hold the match's row lock. */
+create function duel.advance(p_match uuid) returns void
+language plpgsql set search_path = ''
+as $$
+declare
+  v_now timestamptz := duel.clock();
+  v_number int;
+begin
+  select r.number into v_number
+  from duel.rounds r join duel.matches m on m.id = r.match_id
+  where r.match_id = p_match and m.status = 'playing' and r.ended_at is null and r.ends_at <= v_now;
+  if v_number is not null then
+    perform duel.end_round(p_match, v_number, null, v_now);
+  end if;
+end
+$$;
+
+/* Locks the match, so requests are handled one at a time, in the order they got here. */
+create function duel.enter(p_match uuid) returns smallint
+language plpgsql set search_path = ''
+as $$
+declare
+  v_seat smallint := duel.require_seat(p_match);
+begin
+  perform 1 from duel.matches m where m.id = p_match for update;
+  perform duel.advance(p_match);
+  return v_seat;
+end
+$$;
+
+/* Judges a guess in the open round. Returns what is wrong with it, or null once it is stored. */
+create function duel.judge_guess(
+  p_match uuid, p_seat smallint, p_round int, p_turn int, p_guess text
+) returns text
+language plpgsql set search_path = ''
+as $$
+declare
+  v_word text := lower(trim(p_guess));
+  v_now timestamptz := duel.clock();
+  v_match duel.matches;
+  v_round duel.rounds;
+  v_words text[];
+  v_colors text[];
+  v_score text;
+begin
+  -- The app sends a guess again when it never heard back.
+  if exists (
+    select 1 from duel.guesses g
+    where g.match_id = p_match and g.round = p_round and g.seat = p_seat and g.turn = p_turn
+      and g.word = v_word
+  ) then
+    return null;
+  end if;
+
+  select * into v_match from duel.matches m where m.id = p_match;
+  select * into v_round from duel.rounds r where r.match_id = p_match and r.number = p_round;
+  if v_match.status = 'finished' or v_round.ended_at is not null then
+    return 'round-over';
+  elsif v_round.number is null or v_now < v_round.starts_at then
+    return 'not-started';
+  end if;
+
+  select coalesce(array_agg(g.word order by g.turn), '{}'),
+    coalesce(array_agg(g.colors order by g.turn), '{}')
+  into v_words, v_colors
+  from duel.guesses g
+  where g.match_id = p_match and g.round = p_round and g.seat = p_seat;
+  if cardinality(v_words) >= 6 then
+    return 'no-guesses-left';
+  elsif p_turn is distinct from cardinality(v_words) + 1 then
+    return 'wrong-turn';
+  elsif not exists (select 1 from duel.words w where w.word = v_word) then
+    return 'not-a-word';
+  elsif v_match.is_hard and duel.breaks_hard_mode(v_word, v_words, v_colors) then
+    return 'breaks-hard-mode';
+  end if;
+
+  v_score := duel.score(v_word, v_round.answer);
+  insert into duel.guesses (match_id, round, seat, turn, word, colors, received_at)
+  values (p_match, p_round, p_seat, p_turn, v_word, v_score, v_now);
+
+  if v_score = '22222' then
+    perform duel.end_round(p_match, p_round, p_seat, v_now);
+  elsif (
+    select count(*) from duel.guesses g where g.match_id = p_match and g.round = p_round
+  ) = 12 then
+    perform duel.end_round(p_match, p_round, null, v_now);
+  else
+    perform duel.changed(p_match);
+  end if;
+  return null;
+end
+$$;
+
+create function duel.submit_guess(p_match uuid, p_round int, p_turn int, p_guess text) returns jsonb
+language plpgsql security definer set search_path = ''
+as $$
+declare
+  v_seat smallint := duel.enter(p_match);
+  v_problem text := duel.judge_guess(p_match, v_seat, p_round, p_turn, p_guess);
+begin
+  return duel.reply(p_match, v_seat, v_problem);
+end
+$$;
+
+/* Says the player is still here, and moves the match on when time has run out. */
+create function duel.heartbeat(p_match uuid) returns jsonb
+language plpgsql security definer set search_path = ''
+as $$
+declare
+  v_seat smallint := duel.enter(p_match);
+begin
+  update duel.players p set seen_at = duel.clock() where p.match_id = p_match and p.seat = v_seat;
+  return duel.reply(p_match, v_seat);
+end
+$$;
+
 -- What the app can call --------------------------------------------------------------------------
 
 create function public.duel_create_room(player_name text, is_hard boolean, list_version text)
@@ -441,6 +656,16 @@ as $$ select duel.get_match(match_id) $$;
 create function public.duel_current() returns jsonb
 language sql security invoker set search_path = ''
 as $$ select duel.current() $$;
+
+create function public.duel_submit_guess(
+  match_id uuid, round_number int, turn_number int, guess text
+) returns jsonb
+language sql security invoker set search_path = ''
+as $$ select duel.submit_guess(match_id, round_number, turn_number, guess) $$;
+
+create function public.duel_heartbeat(match_id uuid) returns jsonb
+language sql security invoker set search_path = ''
+as $$ select duel.heartbeat(match_id) $$;
 
 -- Permissions ------------------------------------------------------------------------------------
 

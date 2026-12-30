@@ -31,3 +31,58 @@ export async function startMatch(db: DuelDatabase, isHard = false) {
   const match = matchOf(await join(db, maya, room.code));
   return { alex, maya, id: match.id, code: room.code };
 }
+
+export interface Match {
+  alex: string;
+  maya: string;
+  id: string;
+}
+
+export const heartbeat = (db: DuelDatabase, id: string, matchId: string) =>
+  db.call(id, 'duel_heartbeat', { match_id: matchId });
+
+/** Lets time go by while both players keep the app open. */
+export async function pass(db: DuelDatabase, match: Match, ms: number) {
+  for (let left = ms; left > 0; left -= 10_000) {
+    await db.moveClock(Math.min(left, 10_000));
+    await heartbeat(db, match.alex, match.id);
+    await heartbeat(db, match.maya, match.id);
+  }
+}
+
+/** Sends a guess in the newest round, on the player's next turn. */
+export async function play(db: DuelDatabase, player: string, matchId: string, word: string) {
+  const round = matchOf(await db.call(player, 'duel_get_match', { match_id: matchId })).rounds.at(
+    -1,
+  );
+  return submit(db, player, matchId, round?.number ?? 1, (round?.mine.length ?? 0) + 1, word);
+}
+
+export const submit = (
+  db: DuelDatabase,
+  player: string,
+  matchId: string,
+  round: number,
+  turn: number,
+  word: string,
+) =>
+  db.call(player, 'duel_submit_guess', {
+    match_id: matchId,
+    round_number: round,
+    turn_number: turn,
+    guess: word,
+  });
+
+/** Six words that are allowed and don't include the answer. */
+export function missesFor(answer: string): string[] {
+  return ['moist', 'crane', 'fuzzy', 'black', 'ghost', 'pupil', 'wedge']
+    .filter((word) => word !== answer)
+    .slice(0, 6);
+}
+
+/** A match whose first round has begun. */
+export async function startRound(db: DuelDatabase, isHard = false): Promise<Match> {
+  const match = await startMatch(db, isHard);
+  await pass(db, match, 3_000);
+  return match;
+}
