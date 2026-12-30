@@ -3,10 +3,13 @@ import { type DuelStatus, HomeScreen } from './components/HomeScreen.tsx';
 import { SettingsDialog } from './components/SettingsDialog.tsx';
 import { newGame, SoloGame } from './components/SoloGame.tsx';
 import { duelBackend } from './duel/api.ts';
+import { wasInDuel } from './duel/resume.ts';
 import { gameReducer } from './game/gameReducer.ts';
 import { loadLatestGame } from './storage/games.ts';
 import { DEFAULT_SETTINGS, loadSettings, type Settings, saveSettings } from './storage/settings.ts';
 import { useIsOnline } from './useIsOnline.ts';
+
+const backend = duelBackend();
 
 // Solo players never download the duel screens at the start.
 const DuelApp = lazy(() => import('./duel/DuelApp.tsx'));
@@ -15,7 +18,9 @@ export function App() {
   // The solo game lives here, so going home and back keeps it even when it can't be saved.
   const [game, dispatch] = useReducer(gameReducer, DEFAULT_SETTINGS.hardMode, newGame);
   const [settings, setSettings] = useState<Settings>(DEFAULT_SETTINGS);
-  const [screen, setScreen] = useState<'home' | 'solo' | 'duel'>('home');
+  const [screen, setScreen] = useState<'home' | 'solo' | 'duel'>(() =>
+    backend && wasInDuel() ? 'duel' : 'home',
+  );
   const [isReady, setIsReady] = useState(false);
   const [canSave, setCanSave] = useState(true);
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
@@ -46,7 +51,7 @@ export function App() {
   const goHome = () => setScreen('home');
   const openSettings = () => setIsSettingsOpen(true);
   let duel: DuelStatus = 'ready';
-  if (!duelBackend()) duel = 'unavailable';
+  if (!backend) duel = 'unavailable';
   else if (!isOnline) duel = 'offline';
 
   return (
@@ -73,9 +78,14 @@ export function App() {
           onSettings={openSettings}
         />
       )}
-      {screen === 'duel' && (
+      {screen === 'duel' && backend && (
         <Suspense>
-          <DuelApp onHome={goHome} />
+          <DuelApp
+            api={backend}
+            settings={settings}
+            onSettingsChange={changeSettings}
+            onHome={goHome}
+          />
         </Suspense>
       )}
       {isSettingsOpen && (

@@ -19,6 +19,8 @@ export interface SettingsRecord {
   highContrast: boolean;
   /** Missing in settings saved before hard mode existed. */
   hardMode?: boolean;
+  /** Missing until the first duel. */
+  duelName?: string;
 }
 
 export const db = new Dexie('wordfish') as Dexie & {

@@ -1,0 +1,159 @@
+import { type FormEvent, useRef, useState } from 'react';
+import { HomeTitle } from '../components/HomeTitle.tsx';
+import { ModePicker } from '../components/ModePicker.tsx';
+import type { DuelApi } from './api.ts';
+import { NO_ANSWER, problemText } from './problems.ts';
+import type { DuelReply, DuelView, ProblemCode } from './types.ts';
+
+interface StartScreenProps {
+  api: DuelApi;
+  /** The name used last time, or empty. */
+  name: string;
+  notice: string;
+  onMatch: (match: DuelView, name: string) => void;
+  onHome: () => void;
+}
+
+const CODE_PROBLEMS: ProblemCode[] = ['not-found', 'expired', 'room-full', 'own-room'];
+
+interface Problem {
+  field: 'name' | 'code' | 'none';
+  text: string;
+}
+
+export function StartScreen({ api, name: lastName, notice, onMatch, onHome }: StartScreenProps) {
+  const [name, setName] = useState(lastName);
+  const [code, setCode] = useState('');
+  const [isHard, setIsHard] = useState(false);
+  const [problem, setProblem] = useState<Problem>({ field: 'none', text: notice });
+  const [isBusy, setIsBusy] = useState(false);
+  const nameInput = useRef<HTMLInputElement>(null);
+  const codeInput = useRef<HTMLInputElement>(null);
+
+  const showProblem = (code: ProblemCode) => {
+    const text = problemText(code);
+    if (code === 'bad-name') {
+      setProblem({ field: 'name', text });
+      nameInput.current?.focus();
+    } else if (CODE_PROBLEMS.includes(code)) {
+      setProblem({ field: 'code', text });
+      codeInput.current?.focus();
+    } else {
+      setProblem({ field: 'none', text });
+    }
+  };
+
+  const enter = async (request: () => Promise<DuelReply>) => {
+    if (isBusy) return;
+    setIsBusy(true);
+    setProblem({ field: 'none', text: '' });
+    const reply = await request().catch(() => null);
+    setIsBusy(false);
+    // A player who is already in a match goes back to it, whatever they asked for.
+    if (reply?.match) onMatch(reply.match, name.trim());
+    else if (reply?.problem) showProblem(reply.problem);
+    else setProblem({ field: 'none', text: NO_ANSWER });
+  };
+
+  const join = (event: FormEvent) => {
+    event.preventDefault();
+    enter(() => api.joinRoom(code, name.trim()));
+  };
+
+  const edit = (change: () => void) => {
+    setProblem({ field: 'none', text: '' });
+    change();
+  };
+  const errorIn = (field: Problem['field']) => (problem.field === field ? problem.text : '');
+
+  return (
+    <div className="mx-auto min-h-dvh max-w-[26rem] px-4 pb-4">
+      <header className="-ml-2 py-2">
+        <HomeTitle onHome={onHome} />
+      </header>
+      <main className="flex flex-col gap-2">
+        <h2 className="text-3xl font-semibold">Duel</h2>
+        <p role="status" className="empty:hidden">
+          {errorIn('none')}
+        </p>
+        <Field
+          label="Name"
+          value={name}
+          error={errorIn('name')}
+          input={nameInput}
+          onChange={(value) => edit(() => setName(value))}
+        />
+        <div className="flex items-center justify-between gap-3">
+          <span aria-hidden="true" className="text-xl">
+            Mode
+          </span>
+          <ModePicker isHard={isHard} isLocked={false} onPick={setIsHard} />
+        </div>
+        <button
+          type="button"
+          className="action action-main"
+          onClick={() => enter(() => api.createRoom(name.trim(), isHard))}
+        >
+          Create a private room
+        </button>
+        <form className="mt-2 flex flex-col gap-2 border-t-2 border-line pt-3" onSubmit={join}>
+          <Field
+            label="Code"
+            hint="From a friend who created a room"
+            value={code}
+            error={errorIn('code')}
+            input={codeInput}
+            className="uppercase tracking-[0.2em]"
+            onChange={(value) =>
+              // Room for spaces and dashes that came along with a pasted code.
+              edit(() => setCode(value.replace(/[^a-z0-9]/gi, '').slice(0, 5)))
+            }
+          />
+          <button type="submit" className="action">
+            Join
+          </button>
+        </form>
+      </main>
+    </div>
+  );
+}
+
+interface FieldProps {
+  label: string;
+  hint?: string;
+  value: string;
+  error: string;
+  input: React.Ref<HTMLInputElement>;
+  className?: string;
+  onChange: (value: string) => void;
+}
+
+function Field({ label, hint, value, error, input, className = '', onChange }: FieldProps) {
+  const id = `duel-${label.toLowerCase()}`;
+  return (
+    <div>
+      <label htmlFor={id} className="block text-xl">
+        {label}
+      </label>
+      <input
+        ref={input}
+        id={id}
+        className={`field ${className}`}
+        value={value}
+        autoComplete="off"
+        autoCapitalize="off"
+        spellCheck={false}
+        aria-invalid={error !== ''}
+        aria-describedby={`${id}-error`}
+        onChange={(event) => onChange(event.target.value)}
+      />
+      {/* The hint gives its place to the problem, so nothing moves. */}
+      <p className="min-h-7">
+        <span id={`${id}-error`} role="alert">
+          {error}
+        </span>
+        {!error && hint && <span className="text-muted">{hint}</span>}
+      </p>
+    </div>
+  );
+}

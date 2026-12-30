@@ -73,14 +73,26 @@ describe('games', () => {
 
 describe('settings', () => {
   test('start with classic colors and normal mode', async () => {
-    expect(await loadSettings()).toEqual({ highContrast: false, hardMode: false });
+    expect(await loadSettings()).toEqual({
+      highContrast: false,
+      hardMode: false,
+      duelName: '',
+    });
   });
   test('are remembered', async () => {
-    await saveSettings({ highContrast: true, hardMode: true });
-    expect(await loadSettings()).toEqual({ highContrast: true, hardMode: true });
+    await saveSettings({ highContrast: true, hardMode: true, duelName: 'Alex' });
+    expect(await loadSettings()).toEqual({
+      highContrast: true,
+      hardMode: true,
+      duelName: 'Alex',
+    });
   });
   test('saved before hard mode existed keep their colors', async () => {
     await db.table('settings').put({ key: 'preferences', highContrast: true });
-    expect(await loadSettings()).toEqual({ highContrast: true, hardMode: false });
+    expect(await loadSettings()).toEqual({
+      highContrast: true,
+      hardMode: false,
+      duelName: '',
+    });
   });
 });

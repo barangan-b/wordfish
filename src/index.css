@@ -163,6 +163,17 @@
     background: var(--ink);
     color: var(--page);
   }
+  .field {
+    width: 100%;
+    min-height: 48px;
+    padding: 0 0.75rem;
+    font-size: 1.35rem;
+    background: var(--panel);
+    border: 2px solid var(--key);
+  }
+  .field[aria-invalid="true"] {
+    border-color: var(--ink);
+  }
   .action-big {
     min-height: 60px;
     font-size: 1.6rem;

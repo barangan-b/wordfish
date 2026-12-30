@@ -9,13 +9,13 @@ beforeAll(async () => {
 }, 30_000);
 afterAll(() => db.close());
 
-/** Every piece of text in a reply. Leaves out field names, such as the "start" in startsAt, and
-    random IDs, which can spell a word by chance. */
+/** Every piece of text in a reply that could hold a word. Leaves out field names, and what spells
+    words by chance: random IDs and fixed problem codes such as "round-over". */
 function textsIn(value: unknown): string[] {
   if (typeof value === 'string') return [value];
   if (typeof value !== 'object' || value === null) return [];
   return Object.entries(value)
-    .filter(([name]) => name !== 'id' && name !== 'nextMatchId')
+    .filter(([name]) => !['id', 'nextMatchId', 'problem'].includes(name))
     .flatMap(([, inner]) => textsIn(inner));
 }
 
@@ -28,7 +28,9 @@ function expectNoSecrets(reply: DuelReply, answer: string) {
   }
   // Earlier rounds may hold the same word as a guess, which gives nothing away.
   const rest = { ...reply, match: reply.match && { ...reply.match, rounds: open } };
-  for (const text of textsIn(rest)) expect(text).not.toContain(answer);
+  // Whole words, because "round" is also part of a reason like "rounds".
+  for (const text of textsIn(rest))
+    expect(text.toLowerCase().split(/[^a-z]+/)).not.toContain(answer);
 }
 
 test('nothing sent to a player gives away an open round', async () => {
