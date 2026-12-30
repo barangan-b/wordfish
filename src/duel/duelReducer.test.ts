@@ -65,6 +65,15 @@ describe('an answer to a guess', () => {
     expect(run(updated, answer({ match })).draft).toBe('');
   });
 
+  test('ends the shaking of an earlier refusal, so the next row stays still', () => {
+    const refused = run(begin(), { type: 'refuse', reason: 'Not in the list' });
+    const match = matchView({ version: 6, rounds: [roundView({ mine: [crane] })] });
+    expect(run(refused, ...type('crane'), send, answer({ match })).rejections).toBe(0);
+    const rounds = [roundView({ endedAt: 9_000 }), roundView({ number: 2 })];
+    const next = matchView({ version: 7, rounds });
+    expect(run(refused, { type: 'view', view: next }).rejections).toBe(0);
+  });
+
   test('means nothing any more once a new round has begun', () => {
     const rounds = [roundView({ endedAt: 9_000 }), roundView({ number: 2 })];
     const next = matchView({ version: 7, rounds });

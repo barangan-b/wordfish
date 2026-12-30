@@ -188,6 +188,54 @@ test('Hard duels refuse a word that ignores a clue', async ({ browser }) => {
   await expect(side(alex, 'You')).toContainText('1 of 6 guesses');
 });
 
+/** Counts the animations that the browser plays from now on, by name. */
+async function countAnimations(page: Page) {
+  await page.evaluate(() => {
+    const counts: Record<string, number> = {};
+    Object.assign(window, { animationCounts: counts });
+    document.addEventListener('animationstart', ({ animationName }) => {
+      counts[animationName] = (counts[animationName] ?? 0) + 1;
+    });
+  });
+  return () =>
+    page.evaluate(() => ({ ...(window as never as { animationCounts: object }).animationCounts }));
+}
+
+test('a refused word shakes its row once, and never a later row', async ({ browser }) => {
+  const { alex, maya } = await startMatch(browser);
+  const answer = await secretWord(maya);
+  const animations = await countAnimations(maya);
+  await guess(maya, 'zzzzz');
+  await expect.poll(animations).toEqual({ refuse: 1 });
+  for (let i = 0; i < 5; i++) await maya.keyboard.press('Backspace');
+  await guess(maya, missesFor(answer)[0]);
+  await expect.poll(animations).toEqual({ refuse: 1, reveal: 5 });
+  await guess(alex, answer);
+  await roundIsOpen(maya, 2);
+  expect(await animations()).toEqual({ refuse: 1, reveal: 5 });
+});
+
+test('letting go of the hold button plays no animation again', async ({ browser }) => {
+  const { maya } = await startMatch(browser);
+  await guess(maya, missesFor(await secretWord(maya))[0]);
+  await expect(side(maya, 'You')).toContainText('1 of 6 guesses');
+  await guess(maya, 'zzzzz');
+  await expect(maya.getByText('Not in the word list')).toBeVisible();
+  const hold = holdButton(maya, 'Alex');
+  await expect(hold).toBeVisible();
+  // Long after the last tile has flipped.
+  await maya.waitForTimeout(500);
+  const animations = await countAnimations(maya);
+  await hold.click();
+  await expect(theirBoard(maya, 'Alex')).toBeVisible();
+  await expect(board(maya)).toBeHidden();
+  await hold.click();
+  await expect(board(maya)).toBeVisible();
+  await expect(theirBoard(maya, 'Alex')).toBeHidden();
+  await maya.waitForTimeout(300);
+  expect(await animations()).toEqual({});
+});
+
 test('a round that runs out of time has no winner', async ({ browser }) => {
   const { alex, maya } = await startMatch(browser);
   const answer = await secretWord(alex);

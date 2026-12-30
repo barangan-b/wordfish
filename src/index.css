@@ -222,9 +222,13 @@
   align-content: center;
   justify-content: center;
 }
+/* Both stay on the page, in one place. Removing one would replay its animations on return. */
+.duel-boards > :is(.duel-mine, .duel-theirs) {
+  grid-area: 1 / 1;
+}
 .duel-boards[data-peeking="true"] .duel-mine,
 .duel-boards[data-peeking="false"] .duel-theirs {
-  display: none;
+  visibility: hidden;
 }
 .duel-countdown {
   position: absolute;
@@ -302,7 +306,7 @@
     align-items: center;
   }
   .duel-boards[data-peeking] > :is(.duel-mine, .duel-theirs) {
-    display: block;
+    visibility: visible;
   }
   .hold {
     display: none;

@@ -19,7 +19,7 @@ export interface DuelState {
   next: string;
   /** Why the typed word was refused, until the player types again. */
   refusal: string;
-  /** Counts refused words, so each refusal can replay the shake. */
+  /** Counts refused words of this turn, so each refusal can replay the shake. */
   rejections: number;
   isConnected: boolean;
 }
@@ -87,6 +87,7 @@ const startNext = (state: DuelState): DuelState => ({
   draft: state.next,
   next: '',
   sent: null,
+  rejections: 0,
 });
 
 function withView(state: DuelState, view: DuelView): DuelState {
@@ -94,7 +95,7 @@ function withView(state: DuelState, view: DuelView): DuelState {
   const before = state.view.rounds.at(-1);
   const after = view.rounds.at(-1);
   const isRoundOver = before?.number !== after?.number || before?.endedAt !== after?.endedAt;
-  if (isRoundOver) return { ...state, view, draft: '', next: '', sent: null, refusal: '' };
+  if (isRoundOver) return { ...startNext({ ...state, view, next: '' }), refusal: '' };
   // A live update can show the guess before the server's answer to it arrives.
   const isTaken = state.sent !== null && (after?.mine.length ?? 0) >= state.sent.turn;
   return isTaken ? startNext({ ...state, view }) : { ...state, view };
