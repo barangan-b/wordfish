@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useReducer, useState } from 'react';
-import { type DuelStatus, HomeScreen } from './components/HomeScreen.tsx';
+import { HomeScreen } from './components/HomeScreen.tsx';
 import { SettingsDialog } from './components/SettingsDialog.tsx';
 import { newGame, SoloGame } from './components/SoloGame.tsx';
 import { duelBackend } from './duel/api.ts';
@@ -23,7 +23,7 @@ export function App() {
   const [game, dispatch] = useReducer(gameReducer, DEFAULT_SETTINGS.hardMode, newGame);
   const [settings, setSettings] = useState<Settings>(DEFAULT_SETTINGS);
   /** The app was closed during a duel, and opened there again by itself. */
-  const [isReopened, setIsReopened] = useState(() => backend !== null && wasInDuel());
+  const [isReopened, setIsReopened] = useState(wasInDuel);
   const [screen, setScreen] = useState<'home' | 'solo' | 'duel'>(isReopened ? 'duel' : 'home');
   const [isReady, setIsReady] = useState(false);
   const [canSave, setCanSave] = useState(true);
@@ -57,16 +57,13 @@ export function App() {
     setScreen('home');
   };
   const openSettings = () => setIsSettingsOpen(true);
-  let duel: DuelStatus = 'ready';
-  if (!backend) duel = 'unavailable';
-  else if (!isOnline) duel = 'offline';
 
   return (
     <>
       {screen === 'home' && (
         <HomeScreen
           canContinue={game.status === 'playing' && game.guesses.length > 0}
-          duel={duel}
+          duel={isOnline ? 'ready' : 'offline'}
           onSolo={() => setScreen('solo')}
           onDuel={() => setScreen('duel')}
           onSettings={openSettings}
@@ -85,7 +82,7 @@ export function App() {
           onSettings={openSettings}
         />
       )}
-      {screen === 'duel' && backend && (
+      {screen === 'duel' && (
         <Suspense>
           <DuelApp
             api={backend}

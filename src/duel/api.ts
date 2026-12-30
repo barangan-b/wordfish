@@ -1,4 +1,5 @@
 import { createLocalApi } from './localApi.ts';
+import { createSupabaseApi } from './supabaseApi.ts';
 import type { DuelReply } from './types.ts';
 
 /**
@@ -25,14 +26,19 @@ export interface DuelListener {
   connection(isUp: boolean): void;
 }
 
-/** The duel server this build talks to, or null when it has none. */
-export function duelBackend(): DuelApi | null {
+/** The duel server this build talks to. */
+export function duelBackend(): DuelApi {
   // Written out so a normal build can drop the local server's code.
   if (import.meta.env.MODE === 'duels' || import.meta.env.MODE === 'duels-test') {
-    localApi ??= createLocalApi();
-    return localApi;
+    backend ??= createLocalApi();
+    return backend;
   }
-  return null;
+  backend ??= createSupabaseApi(async () => {
+    const { connect } = await import('./supabaseClient.ts');
+    // While developing, each tab is its own player, so two tabs can duel.
+    return connect(import.meta.env.DEV ? sessionStorage : undefined);
+  });
+  return backend;
 }
 
-let localApi: DuelApi | undefined;
+let backend: DuelApi | undefined;

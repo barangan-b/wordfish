@@ -10,12 +10,6 @@ test('the app opens on a home screen', async ({ page }) => {
   await expect(page.getByRole('dialog', { name: 'Settings' })).toBeVisible();
 });
 
-test('a build without a duel server says duels are unavailable', async ({ page }) => {
-  await page.goto('/');
-  await expect(button(page, 'Duel')).toBeDisabled();
-  await expect(button(page, 'Duel')).toHaveAccessibleDescription('Duels are unavailable right now');
-});
-
 test('an unfinished game can be continued, from the title and after a reload', async ({ page }) => {
   await openGame(page, 'light');
   await button(page, 'Wordfish').click();

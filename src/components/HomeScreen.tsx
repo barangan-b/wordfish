@@ -1,4 +1,4 @@
-export type DuelStatus = 'ready' | 'offline' | 'unavailable';
+export type DuelStatus = 'ready' | 'offline';
 
 interface HomeScreenProps {
   /** A solo game has been started and isn't over. */
@@ -12,7 +12,6 @@ interface HomeScreenProps {
 const DUEL_NOTES: Record<DuelStatus, string> = {
   ready: '',
   offline: 'Duels need internet',
-  unavailable: 'Duels are unavailable right now',
 };
 
 export function HomeScreen({ canContinue, duel, onSolo, onDuel, onSettings }: HomeScreenProps) {

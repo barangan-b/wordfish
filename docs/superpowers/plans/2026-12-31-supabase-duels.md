@@ -215,18 +215,18 @@ The library's `channel()` returns the old channel while it is still closing, and
 - Produces: `duelBackend(): DuelApi`, never `null`. The modes `duels` and `duels-test` keep the local server. Every other mode uses Supabase, loading `supabaseClient.ts` with a dynamic `import()`, and passes `sessionStorage` to `connect` when `import.meta.env.DEV` is true.
 - `DuelStatus` becomes `'ready' | 'offline'`, since every build now has a duel server.
 
-- [ ] **Step 1:** In `playwright.config.ts`, start Chrome with `--host-resolver-rules=MAP *.supabase.co ~NOTFOUND`. These tests then can't reach Supabase, which also looks just like a paused project.
-- [ ] **Step 2: Failing tests** in `online-duel.spec.ts`, run by the `chrome` project against the normal build
+- [x] **Step 1:** In `playwright.config.ts`, start Chrome with `--host-resolver-rules=MAP *.supabase.co ~NOTFOUND`. These tests then can't reach Supabase, which also looks just like a paused project.
+- [x] **Step 2: Failing tests** in `online-duel.spec.ts`, run by the `chrome` project against the normal build
   - Duel is enabled. Creating a room shows "Duels are unavailable right now" within 10 seconds, and so does joining one
   - after that, **Wordfish** and **Play solo** lead to a working game
   - with service workers blocked, opening the app and playing solo never requests a file named `supabaseClient-*.js`. Opening Duel does
   - when that file can't be downloaded, creating a room shows the same message
-- [ ] **Step 3:** Remove the test "a build without a duel server says duels are unavailable" from `home.spec.ts`.
-- [ ] **Step 4:** Run `bun run test:e2e online-duel`. Expected: FAIL, Duel is disabled.
-- [ ] **Step 5:** Make the changes.
-- [ ] **Step 6:** Run `bun run check` and `bun run test:e2e`. Expected: PASS.
-- [ ] **Step 7:** Search `dist/` for `duel-api` and `pglite`. Expected: no matches. Search `dist/assets/index-*.js` for `GoTrueClient`. Expected: no match. Compare that file's compressed size with `main`. Expected: less than 10 KB more.
-- [ ] **Step 8:** Commit `Play duels through Supabase`.
+- [x] **Step 3:** Remove the test "a build without a duel server says duels are unavailable" from `home.spec.ts`.
+- [x] **Step 4:** Run `bun run test:e2e online-duel`. Expected: FAIL, Duel is disabled.
+- [x] **Step 5:** Make the changes.
+- [x] **Step 6:** Run `bun run check` and `bun run test:e2e`. Expected: PASS.
+- [x] **Step 7:** Search `dist/` for `duel-api` and `pglite`. Expected: no matches. Search `dist/assets/index-*.js` for `GoTrueClient`. Expected: no match. Compare that file's compressed size with `main`. Expected: less than 10 KB more.
+- [x] **Step 8:** Commit `Play duels through Supabase`.
 
 ### Task 5: Check the real server
 
