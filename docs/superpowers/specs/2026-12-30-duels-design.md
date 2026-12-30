@@ -200,5 +200,5 @@ The build plan for private rooms is [2026-12-30-private-duel-rooms.md](../plans/
 ## What the owner needs to do
 
 - Create the free Supabase account.
-- Keep one project, `wordfish-dev`, for now. Create a second one for real players just before Wordfish goes online, so tests never touch their matches. The free plan allows two active projects.
+- Use two projects: `wordfish-dev` for developing and tests, and `wordfish-prod` for real players, so tests never touch their matches. Only the live site uses `wordfish-prod`. The free plan allows two active projects.
 - Turn off **Allow public access** under Realtime, Settings, in both.

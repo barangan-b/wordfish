@@ -34,7 +34,7 @@ To play against a phone on the same Wi-Fi, add `--host` to either command and op
 | :--- | :--- |
 | `bun run check` | Type check, lint and unit tests |
 | `bun run test:e2e` | Browser tests. Needs Google Chrome |
-| `bun run test:live` | Plays real matches on the Supabase project. Takes about 3 minutes and makes 5 guests. Supabase allows 30 new ones an hour |
+| `bun run test:live` | Plays real matches on `wordfish-dev`. Takes about 3 minutes and makes 5 guests. Supabase allows 30 new ones an hour |
 | `bun run build` | Builds the app into `dist/` |
 | `bun run build:data` | Rebuilds the word lists and opener scores |
 
@@ -48,12 +48,17 @@ The rules of a duel are Postgres functions in `supabase/schemas/duels.sql`, and 
 
 ### The duel server
 
-The app plays on the Supabase project named in `src/duel/project.ts`. The key there is meant to be public.
+There are two Supabase projects, both named in `src/duel/project.ts`. The keys there are meant to be public.
+
+| Project | Used by |
+| :--- | :--- |
+| `wordfish-dev` | `bun run dev`, every build on your computer, `bun run test:live`, and Vercel previews |
+| `wordfish-prod` | Only the live site, where Vercel sets `VITE_VERCEL_ENV` to `production`. That needs **Automatically expose System Environment Variables** in the Vercel project's settings |
 
 - **"Duels are unavailable right now"** for everyone usually means that Supabase paused the project, which it does after about a week with little use. Open the project in the Supabase dashboard and choose **Resume**. Nothing is lost.
 - **To set up another project,** turn on anonymous sign-ins, and turn off **Allow public access** under Realtime, Settings. Then run the files in `supabase/migrations/`, `supabase/setup/words.sql` and `supabase/setup/jobs.sql` in the SQL Editor, in that order. Never run `supabase/local/stand-ins.sql` there.
-- **To change the rules,** edit `supabase/schemas/duels.sql` and add a new file to `supabase/migrations/` that makes the same change. A test checks that they add up to the same. `supabase/fingerprint.sql` shows whether a project matches.
-- **After changing the word lists,** update the commit, version and checksums in `words.sql`, and run it again.
+- **To change the rules,** edit `supabase/schemas/duels.sql` and add a new file to `supabase/migrations/` that makes the same change. Run it on `wordfish-dev` first, and on `wordfish-prod` before the app that needs it goes live. A test checks that they add up to the same. `supabase/fingerprint.sql` shows whether a project matches.
+- **After changing the word lists,** update the commit, version and checksums in `words.sql`, and run it again on both projects.
 
 The rules and the reasons behind them are in the [main specification](wordfish_agent_handoff_specification.md). The designs are in [docs/superpowers/specs](docs/superpowers/specs).
 
