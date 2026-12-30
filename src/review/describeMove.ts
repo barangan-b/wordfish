@@ -28,8 +28,15 @@ export interface MoveDescription {
 
 const GREAT_REASON = 'Why it’s Great';
 
-/** Turns the engine's numbers into the words shown on a review card. */
-export function describeMove(move: MoveReview, isSolved: boolean): MoveDescription {
+/**
+ * Turns the engine's numbers into the words shown on a review card. `isTheirs` is for a duel
+ * opponent's guess.
+ */
+export function describeMove(
+  move: MoveReview,
+  isSolved: boolean,
+  isTheirs = false,
+): MoveDescription {
   const badgeName = BADGE_NAMES[move.badge];
   if (isSolved) {
     return {
@@ -48,13 +55,16 @@ export function describeMove(move: MoveReview, isSolved: boolean): MoveDescripti
     move.badge === 'great'
       ? { label: GREAT_REASON, value: `Cut ${move.candidateCount} answers to 1` }
       : { label: 'Possible answers', value: answersLeft(move) },
-    { label: 'Your guess', value: guessResult(move) },
+    { label: isTheirs ? 'Their guess' : 'Your guess', value: guessResult(move) },
   ];
   if (move.badge === 'brilliant') {
     rows.unshift({ label: 'Why it’s Brilliant', value: 'Gave up a win now to learn more' });
   }
   if (move.isUnlikelyAnswer) {
-    rows.push({ label: 'About your guess', value: 'Valid, but not a likely answer' });
+    rows.push({
+      label: isTheirs ? 'About their guess' : 'About your guess',
+      value: 'Valid, but not a likely answer',
+    });
   }
   const better = betterGuess(move);
   if (better) rows.push({ label: 'Better guess', value: better });

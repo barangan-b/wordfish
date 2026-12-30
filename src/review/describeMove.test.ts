@@ -191,3 +191,17 @@ test('every badge has a name', () => {
     blunder: 'Blunder',
   });
 });
+
+test('a card about the other player never says "your"', () => {
+  const moves = [
+    ...movesOf('light', 'stare', 'humid', 'fuzzy', 'fuzzy', 'fight', 'light'),
+    ...movesOf('siren', 'candy', 'sower'),
+    { ...movesOf('light', 'stare')[0], isUnlikelyAnswer: true },
+  ];
+  const words = moves.flatMap((move) =>
+    [true, false].map((isSolved) => JSON.stringify(describeMove(move, isSolved, true))),
+  );
+  expect(words.join(' ')).toContain('Their guess');
+  expect(words.join(' ')).toContain('About their guess');
+  expect(words.join(' ')).not.toMatch(/your/i);
+});

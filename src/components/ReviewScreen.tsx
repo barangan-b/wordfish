@@ -3,7 +3,7 @@ import { gameAccuracy } from '../engine/accuracy.ts';
 import type { MoveReview } from '../engine/review.ts';
 import type { GameState } from '../game/gameReducer.ts';
 import type { ReviewState } from '../worker/useReviews.ts';
-import { MoveCard } from './MoveCard.tsx';
+import { MoveList } from './MoveList.tsx';
 import { resultTitle } from './ResultPanel.tsx';
 
 interface ReviewScreenProps {
@@ -33,17 +33,7 @@ export function ReviewScreen({ game, reviews, onPlayAgain }: ReviewScreenProps) 
         </div>
         <Accuracy reviews={reviews} />
       </div>
-      <ol className="flex flex-col gap-3">
-        {game.guesses.map((guess, i) => (
-          <MoveCard
-            key={guess + String(i)}
-            number={i + 1}
-            guess={guess}
-            answer={game.answer}
-            review={reviews[i]}
-          />
-        ))}
-      </ol>
+      <MoveList game={game} reviews={reviews} />
       <button type="button" className="action action-main self-center" onClick={onPlayAgain}>
         Play again
       </button>

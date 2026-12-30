@@ -1,11 +1,15 @@
 import type { CSSProperties } from 'react';
-import type { TileState } from '../game/tiles.ts';
+import type { PlayedRow, TileState } from '../game/tiles.ts';
 
 export const STATE_LABELS: Record<TileState, string> = {
   correct: 'right spot',
   present: 'wrong spot',
   absent: 'not in the word',
 };
+
+/** Reads a played guess aloud, letter by letter. */
+export const describeRow = ({ word, states }: PlayedRow): string =>
+  states.map((state, i) => `${word[i].toUpperCase()} ${STATE_LABELS[state]}`).join(', ');
 
 interface TileProps {
   letter?: string;

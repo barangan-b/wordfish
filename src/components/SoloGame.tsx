@@ -1,7 +1,7 @@
-import { type Dispatch, useEffect, useState } from 'react';
+import { type Dispatch, useEffect, useMemo, useState } from 'react';
 import { createGame, type GameAction, type GameState, gameReducer } from '../game/gameReducer.ts';
 import { refusalFor } from '../game/refusal.ts';
-import { keyStates, tileStates } from '../game/tiles.ts';
+import { keyStates, type PlayedRow, playedRows } from '../game/tiles.ts';
 import { pickAnswer } from '../game/words.ts';
 import { saveGame } from '../storage/games.ts';
 import type { Settings } from '../storage/settings.ts';
@@ -12,7 +12,7 @@ import { Keyboard } from './Keyboard.tsx';
 import { ModePicker } from './ModePicker.tsx';
 import { ResultPanel, resultTitle } from './ResultPanel.tsx';
 import { ReviewScreen } from './ReviewScreen.tsx';
-import { STATE_LABELS } from './Tile.tsx';
+import { describeRow } from './Tile.tsx';
 
 interface SoloGameProps {
   game: GameState;
@@ -45,7 +45,14 @@ export function SoloGame({
   const [refusal, setRefusal] = useState('');
   const [revealedRow, setRevealedRow] = useState(-1);
 
-  const reviews = useReviews(game);
+  const { id, answer, guesses, isHard } = game;
+  const rows = useMemo(() => playedRows(guesses, answer), [guesses, answer]);
+  // Typing doesn't change these, so it doesn't look for new guesses to analyze either.
+  const reviewable = useMemo(
+    () => [{ id, answer, guesses, isHard }],
+    [id, answer, guesses, isHard],
+  );
+  const reviews = useReviews(reviewable).get(id) ?? [];
 
   const edit = (action: GameAction) => {
     setRefusal('');
@@ -53,7 +60,7 @@ export function SoloGame({
   };
 
   const submit = () => {
-    const problem = refusalFor(game);
+    const problem = refusalFor({ rows, draft: game.draft, isHard });
     const action: GameAction = { type: 'submit', isAllowed: problem === null, now: Date.now() };
     const next = gameReducer(game, action);
     dispatch(action);
@@ -122,15 +129,20 @@ export function SoloGame({
       ) : (
         <main className="game flex grow flex-col items-center justify-between gap-3">
           <div className="flex grow flex-col items-center justify-center gap-2">
-            <Board game={game} revealedRow={revealedRow} />
+            <Board
+              rows={rows}
+              draft={game.draft}
+              rejections={game.rejections}
+              revealedRow={revealedRow}
+            />
             <p aria-live="polite" className="min-h-7 text-xl">
               {refusal || (game.isHard && !isStarted && 'You must use every clue you find')}
-              <span className="sr-only">{!refusal && announcement(game)}</span>
+              <span className="sr-only">{!refusal && announcement(game, rows)}</span>
             </p>
           </div>
           {game.status === 'playing' ? (
             <Keyboard
-              states={keyStates(game.guesses, game.answer)}
+              states={keyStates(rows)}
               onLetter={(letter) => edit({ type: 'letter', letter })}
               onDelete={() => edit({ type: 'delete' })}
               onEnter={submit}
@@ -149,12 +161,10 @@ export function SoloGame({
 }
 
 /** Reads the latest guess, and the result, to screen readers. */
-function announcement(game: GameState): string {
-  const guess = game.guesses.at(-1);
-  if (!guess) return '';
-  const letters = tileStates(guess, game.answer)
-    .map((state, i) => `${guess[i].toUpperCase()} ${STATE_LABELS[state]}`)
-    .join(', ');
+function announcement(game: GameState, rows: PlayedRow[]): string {
+  const row = rows.at(-1);
+  if (!row) return '';
+  const letters = describeRow(row);
   if (game.status === 'playing') return letters;
   return `${letters}. ${resultTitle(game)}. The word was ${game.answer.toUpperCase()}.`;
 }
