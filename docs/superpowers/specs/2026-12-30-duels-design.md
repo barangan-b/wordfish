@@ -35,7 +35,7 @@ Wordfish opens on a small home screen, because there is now more than one way to
 ```
 
 - No sign-up. A player picks a name of 2 to 12 letters or numbers, and the device remembers it.
-- **Private room:** the creator picks Normal or Hard and gets a 5-character code, with buttons to copy or share it. The code leaves out lookalikes such as 0 and O. It works for one other player and expires after 10 minutes.
+- **Private room:** the creator picks Normal or Hard and gets a 5-character code, with buttons to copy or share it. The code leaves out lookalikes such as 0 and O. It works for one other player and expires after 10 minutes. If the friend joins while the creator is in another app, such as the chat they sent the code from, round 1 waits until the creator is back.
 - **Public match:** pairs a player with whoever has waited longest in the same mode. While waiting, the screen says so and offers Cancel and Play solo.
 - **Strangers never see typed names.** Public matches show a made-up name such as "Swift Otter", so nobody has to moderate names.
 
@@ -143,10 +143,11 @@ The tables sit in a private schema that the app cannot reach, with row level sec
 | `join_room(code, name)` | Joins it, if it is open |
 | `find_match(mode)` / `cancel_search()` | Joins the longest-waiting player, or waits |
 | `get_match(id)` | The match as this player may see it: their own letters, the other player's colors, and words from finished rounds only |
-| `submit_guess(id, round, word)` | Locks the match, checks the word, mode, turn and clock, stores the colors, and ends the round if needed |
+| `submit_guess(id, round, turn, word)` | Locks the match, checks the word, mode, turn and clock, stores the colors, and ends the round if needed |
 | `check_clock(id)` | Ends a round or match whose time is up. Either app may call it, but only the server's clock counts |
 | `heartbeat(id)` | Shows the player is still there, every 10 seconds |
 | `leave_match(id)` / `rematch(id)` | As named |
+| `current_match()` | Finds the match to return to after the app was closed |
 
 - A guess sent before the round starts is refused, so opening the board early gains nothing.
 - A refused guess (not a word, or breaks Hard mode) doesn't use a turn, as in solo play.
@@ -156,8 +157,8 @@ The tables sit in a private schema that the app cannot reach, with row level sec
 ### Live updates
 
 - Each match has a private channel that only its two players may join. They can listen but not send, so nobody can fake a score. Public channels are switched off for the whole project.
-- After each change, the database sends a small message with a rising version number and nothing secret: whose row, its colors, the score, or a new start time.
-- If a version is skipped, or the connection returns, the app calls `get_match` and redraws. A lost message can delay a screen, but never leaves it wrong.
+- After each change, the database sends a small message holding only a rising version number, so a message can never leak anything.
+- When a newer version arrives, or the connection returns, the app calls `get_match` and redraws. A lost message can delay a screen, but never leaves it wrong.
 - Start times come from the server, and each app corrects for its own clock.
 
 ### In the app
@@ -190,6 +191,8 @@ The tables sit in a private schema that the app cannot reach, with row level sec
 - **Same-moment solves:** repeat against the test project, because the embedded Postgres handles one request at a time.
 
 ## Build order
+
+The build plan for private rooms is [2026-12-30-private-duel-rooms.md](../plans/2026-12-30-private-duel-rooms.md). It runs entirely on this computer. Connecting Supabase gets its own plan.
 
 1. **Finish solo first:** commit it, check the secret word list, put it online, and try it on a real phone.
 2. **Private rooms:** home screen, code, rounds, reconnecting, result and review. Play it with a friend before going on.
