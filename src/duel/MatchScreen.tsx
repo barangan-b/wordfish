@@ -118,7 +118,12 @@ export function MatchScreen({ duel, them, round, onLeave }: MatchScreenProps) {
             {phase.kind === 'reveal' || phase.kind === 'spent' ? (
               <RoundMessage phase={phase} name={them.name} />
             ) : (
-              <Keyboard states={keyStates(rows)} {...keys} />
+              <Keyboard
+                vibration={duel.vibration && phase.kind === 'playing'}
+                states={keyStates(rows)}
+                {...keys}
+                onEnter={() => keys.onEnter(true)}
+              />
             )}
           </div>
         </div>

@@ -16,6 +16,7 @@ export interface GameRecord {
 
 export interface SettingsRecord {
   key: 'preferences';
+  vibration?: boolean;
   highContrast: boolean;
   /** Missing in settings saved before hard mode existed. */
   hardMode?: boolean;

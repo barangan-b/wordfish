@@ -75,14 +75,16 @@ describe('settings', () => {
   test('start with classic colors and normal mode', async () => {
     expect(await loadSettings()).toEqual({
       highContrast: false,
+      vibration: false,
       hardMode: false,
       duelName: '',
     });
   });
   test('are remembered', async () => {
-    await saveSettings({ highContrast: true, hardMode: true, duelName: 'Alex' });
+    await saveSettings({ vibration: true, highContrast: true, hardMode: true, duelName: 'Alex' });
     expect(await loadSettings()).toEqual({
       highContrast: true,
+      vibration: true,
       hardMode: true,
       duelName: 'Alex',
     });
@@ -91,6 +93,7 @@ describe('settings', () => {
     await db.table('settings').put({ key: 'preferences', highContrast: true });
     expect(await loadSettings()).toEqual({
       highContrast: true,
+      vibration: false,
       hardMode: false,
       duelName: '',
     });

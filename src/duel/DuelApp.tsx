@@ -102,6 +102,7 @@ export default function DuelApp(props: DuelAppProps) {
 
   return (
     <DuelMatch
+      vibration={settings.vibration}
       // Each match starts with a clean slate.
       key={match.id}
       api={api}

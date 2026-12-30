@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
 import { refusalFor } from '../game/refusal.ts';
 import { rowFromColors } from '../game/tiles.ts';
+import { vibrate } from '../vibration.ts';
 import type { DuelApi } from './api.ts';
 import { addSample, type Phase, phaseOf, type ServerClock, serverTime } from './clock.ts';
 import { type DuelState, duelReducer, startDuel } from './duelReducer.ts';
@@ -19,13 +20,14 @@ export interface Duel extends DuelState {
   isGone: boolean;
   type(letter: string): void;
   erase(): void;
-  submit(): void;
+  vibration: boolean;
+  submit(onScreen?: boolean): void;
   leave(): Promise<void>;
   rematch(): void;
 }
 
 /** Follows one match live, and sends what the player does. */
-export function useDuel(api: DuelApi, initial: DuelView): Duel {
+export function useDuel(api: DuelApi, initial: DuelView, vibration: boolean): Duel {
   const [state, dispatch] = useReducer(duelReducer, initial, startDuel);
   const { view, draft, isConnected, refusal, rejections } = state;
   const { id, status } = view;
@@ -135,13 +137,34 @@ export function useDuel(api: DuelApi, initial: DuelView): Duel {
   // biome-ignore lint/correctness/useExhaustiveDependencies: a second refusal starts the wait again
   useEffect(() => {
     if (!refusal) return;
+    vibrate(vibration, 'refusal');
     const timer = setTimeout(() => dispatch({ type: 'forgive' }), REFUSAL_TIME);
     return () => clearTimeout(timer);
-  }, [refusal, rejections]);
+  }, [refusal, rejections, vibration]);
 
   const phase = phaseOf(view, now);
 
-  const submit = async () => {
+  // A live update can settle the turn before its request returns.
+  const pendingKey = useRef<{ round: number; turn: number } | null>(null);
+  const latest = view.rounds.at(-1);
+  useEffect(() => {
+    const key = pendingKey.current;
+    if (!key || state.sent) return;
+    pendingKey.current = null;
+    if (latest?.number === key.round && latest.mine.length >= key.turn && status !== 'finished') {
+      vibrate(vibration, 'key');
+    }
+  }, [state.sent, latest, status, vibration]);
+
+  const won = phase.kind === 'result' && view.result?.winner === 'me';
+  const celebrated = useRef(initial.status === 'finished');
+  useEffect(() => {
+    if (!won || celebrated.current) return;
+    celebrated.current = true;
+    vibrate(vibration, 'win');
+  }, [won, vibration]);
+
+  const submit = async (onScreen = false) => {
     const round = view.rounds.at(-1);
     if (phase.kind !== 'playing' || !round) return;
     const turn = { round: round.number, turn: round.mine.length + 1 };
@@ -154,6 +177,7 @@ export function useDuel(api: DuelApi, initial: DuelView): Duel {
       return;
     }
 
+    pendingKey.current = onScreen ? turn : null;
     sentTurn.current = key;
     dispatch({ type: 'send', ...turn });
     // Sent again with the same turn number until it gets through, so it can only count once.
@@ -175,6 +199,7 @@ export function useDuel(api: DuelApi, initial: DuelView): Duel {
     isGone,
     type: (letter) => isTyping && dispatch({ type: 'letter', letter }),
     erase: () => isTyping && dispatch({ type: 'delete' }),
+    vibration,
     submit,
     leave: () => update(() => api.leave(id)),
     rematch: () => update(() => api.rematch(id)),

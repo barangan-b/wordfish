@@ -1,6 +1,7 @@
 import { expect, type Page } from '@playwright/test';
 import {
   createRoom,
+  joinRoom,
   missesFor,
   openDuel,
   PHONE,
@@ -270,4 +271,48 @@ test('a match can be played with only a keyboard', async ({ browser }) => {
     await page.keyboard.press('Enter');
   }
   await Promise.all([roundIsOpen(alex, 1), roundIsOpen(maya, 1)]);
+});
+
+test('a delayed Enter reply stays silent after a new round opens', async ({ browser }) => {
+  const alex = await browser.newPage();
+  await alex.addInitScript(() =>
+    Object.defineProperty(navigator, 'vibrate', {
+      value: () => {
+        document.title = 'Buzz';
+        return true;
+      },
+    }),
+  );
+  await alex.goto('/');
+  await button(alex, 'Settings').click();
+  await alex.getByRole('checkbox', { name: 'Vibration' }).check();
+  await button(alex, 'Close').click();
+  await button(alex, 'Duel').click();
+  const maya = await openDuel(browser);
+  await joinRoom(maya, await createRoom(alex));
+  await roundIsOpen(alex, 1);
+  const answer = await secretWord(alex);
+  let release = () => {};
+  const hold = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await alex.route('**/duel-api/call/duel_submit_guess', async (route) => {
+    const response = await route.fetch();
+    await hold;
+    await route.fulfill({ response });
+  });
+  await alex.keyboard.type(missesFor(answer)[0]);
+  await button(alex, 'Enter').click();
+  await expect(side(maya, 'Alex')).toContainText('1 of 6 guesses');
+  await guess(maya, answer);
+  await roundIsOpen(alex, 2);
+  await alex.evaluate(() => {
+    document.title = 'Next';
+  });
+  const reply = alex.waitForResponse('**/duel-api/call/duel_submit_guess');
+  release();
+  await (await reply).finished();
+  await alex.keyboard.type('a');
+  await expect.poll(async () => (await tiles(alex, 1))[0]).toBe('A');
+  await expect(alex).toHaveTitle('Next');
 });

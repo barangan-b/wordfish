@@ -7,6 +7,7 @@ import { useTyping } from '../game/useTyping.ts';
 import { pickAnswer } from '../game/words.ts';
 import { saveGame } from '../storage/games.ts';
 import type { Settings } from '../storage/settings.ts';
+import { vibrate } from '../vibration.ts';
 import { useReviews } from '../worker/useReviews.ts';
 import { Board } from './Board.tsx';
 import { HomeTitle } from './HomeTitle.tsx';
@@ -60,15 +61,18 @@ export function SoloGame({
     dispatch(action);
   };
 
-  const submit = () => {
+  const submit = (onScreen = false) => {
     const problem = refusalFor({ rows, draft: game.draft, isHard });
     const action: GameAction = { type: 'submit', isAllowed: problem === null, now: Date.now() };
     const next = gameReducer(game, action);
     dispatch(action);
     if (next.guesses.length > game.guesses.length) {
+      if (next.status === 'won') vibrate(settings.vibration, 'win');
+      else if (onScreen) vibrate(settings.vibration, 'key');
       setRevealedRow(game.guesses.length);
       saveGame(next).catch(onSaveFailed);
     } else if (next !== game) {
+      vibrate(settings.vibration, 'refusal');
       setRefusal(problem ?? '');
     }
   };
@@ -135,7 +139,8 @@ export function SoloGame({
               states={keyStates(rows)}
               onLetter={(letter) => edit({ type: 'letter', letter })}
               onDelete={() => edit({ type: 'delete' })}
-              onEnter={submit}
+              vibration={settings.vibration}
+              onEnter={() => submit(true)}
             />
           ) : (
             <ResultPanel

@@ -69,6 +69,17 @@ export function SettingsDialog({ settings, onChange, onClose }: SettingsDialogPr
           </label>
         ))}
       </fieldset>
+      {typeof navigator.vibrate === 'function' && (
+        <label className="flex items-center gap-3 mb-4 min-h-11 text-xl cursor-pointer">
+          <input
+            type="checkbox"
+            className="size-6"
+            checked={settings.vibration}
+            onChange={(e) => onChange({ ...settings, vibration: e.currentTarget.checked })}
+          />
+          Vibration
+        </label>
+      )}
       <Credits />
       <button type="button" className="action mt-5" onClick={close}>
         Close

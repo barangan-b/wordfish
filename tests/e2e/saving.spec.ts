@@ -88,3 +88,35 @@ test('credits are short, with the full license one click away', async ({ page })
   await expect(license).toContainText('provided that the above copyright notice appears in all');
   await expect(license).toContainText('Copyright 1993, Geoff Kuenning');
 });
+
+test('underwater vibration is opt-in and replaces Enter feedback', async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'vibrate', {
+      value: (pattern: number | number[]) => {
+        document.title = JSON.stringify(pattern);
+        return false;
+      },
+    });
+  });
+  await openGame(page, 'light');
+  await button(page, 'Settings').click();
+  const toggle = page.getByRole('checkbox', { name: 'Vibration' });
+  await expect(toggle).not.toBeChecked();
+  await toggle.check();
+  await button(page, 'Close').click();
+  await reloadGame(page);
+  await button(page, 'l').click();
+  await expect(page).toHaveTitle('10');
+  await button(page, 'Enter').click();
+  await expect(page).toHaveTitle('[20,45,20]');
+  await guess(page, 'ight');
+  await expect(page).toHaveTitle('[40,60,80]');
+});
+
+test('unsupported devices omit the vibration preference', async ({ page }) => {
+  await page.addInitScript(() => Object.defineProperty(navigator, 'vibrate', { value: undefined }));
+  await openGame(page, 'light');
+  await button(page, 'Settings').click();
+  await expect(page.getByRole('dialog')).toBeVisible();
+  await expect(page.getByRole('checkbox', { name: 'Vibration' })).toHaveCount(0);
+});

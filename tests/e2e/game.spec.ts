@@ -118,3 +118,29 @@ test('underwater draft accepts edits during a flip', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await expect(row(page, 2).locator('[data-state=draft]')).toHaveCSS('animation-name', 'none');
 });
+
+for (const theme of ['Green and yellow', 'White and blue']) {
+  test(`the ${theme} keyboard waits for the last flip`, async ({ page }) => {
+    await openGame(page, 'light');
+    await button(page, 'Settings').click();
+    await page.getByRole('radio', { name: theme }).check();
+    await button(page, 'Close').click();
+    await page.keyboard.type('stare');
+    const key = page.locator('.key').filter({ hasText: /^t$/ });
+    const colors = () =>
+      key.evaluate((el) => [
+        getComputedStyle(el).backgroundColor,
+        getComputedStyle(el).borderColor,
+      ]);
+    const before = await colors();
+    await page.keyboard.press('Enter');
+    expect(await colors()).toEqual(before);
+    await expect.poll(colors).not.toEqual(before);
+    expect(
+      await row(page, 1)
+        .locator('.tile')
+        .last()
+        .evaluate((el) => el.getAnimations().length),
+    ).toBe(0);
+  });
+}

@@ -14,6 +14,7 @@ import { WaitingRoom } from './WaitingRoom.tsx';
 const RETRY_EVERY = 1_000;
 
 interface DuelMatchProps {
+  vibration: boolean;
   api: DuelApi;
   initial: DuelView;
   /** Another match takes this one's place. */
@@ -26,8 +27,8 @@ interface DuelMatchProps {
 const DUEL_OVER = 'That duel is over';
 
 /** One match, from the waiting room to the result. */
-export function DuelMatch({ api, initial, onMatch, onExit, onHome }: DuelMatchProps) {
-  const duel = useDuel(api, initial);
+export function DuelMatch({ vibration, api, initial, onMatch, onExit, onHome }: DuelMatchProps) {
+  const duel = useDuel(api, initial, vibration);
   const { view, phase } = duel;
   // Rounds are analyzed as they end, so the review is usually ready when the match is over.
   const reviews = useReviews(useMemo(() => duelGames(view), [view]));

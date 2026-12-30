@@ -1,7 +1,9 @@
 import type { TileState } from '../game/tiles.ts';
+import { vibrate } from '../vibration.ts';
 import { STATE_LABELS } from './Tile.tsx';
 
 interface KeyboardProps {
+  vibration: boolean;
   states: Map<string, TileState>;
   onLetter: (letter: string) => void;
   onDelete: () => void;
@@ -10,7 +12,7 @@ interface KeyboardProps {
 
 const LETTER_ROWS = ['qwertyuiop', 'asdfghjkl', 'zxcvbnm'];
 
-export function Keyboard({ states, onLetter, onDelete, onEnter }: KeyboardProps) {
+export function Keyboard({ vibration, states, onLetter, onDelete, onEnter }: KeyboardProps) {
   return (
     <section aria-label="Keyboard" className="flex w-full max-w-lg flex-col gap-1.5">
       {LETTER_ROWS.map((letters, i) => (
@@ -21,10 +23,22 @@ export function Keyboard({ states, onLetter, onDelete, onEnter }: KeyboardProps)
               key={letter}
               label={letter}
               state={states.get(letter)}
-              onPress={() => onLetter(letter)}
+              onPress={() => {
+                vibrate(vibration, 'key');
+                onLetter(letter);
+              }}
             />
           ))}
-          {i === 2 && <Key label="Delete" onPress={onDelete} isWide />}
+          {i === 2 && (
+            <Key
+              label="Delete"
+              onPress={() => {
+                vibrate(vibration, 'key');
+                onDelete();
+              }}
+              isWide
+            />
+          )}
         </div>
       ))}
     </section>
