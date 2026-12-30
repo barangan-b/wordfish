@@ -144,9 +144,8 @@ The tables sit in a private schema that the app cannot reach, with row level sec
 | `find_match(mode)` / `cancel_search()` | Joins the longest-waiting player, or waits |
 | `get_match(id)` | The match as this player may see it: their own letters, the other player's colors, and words from finished rounds only |
 | `submit_guess(id, round, turn, word)` | Locks the match, checks the word, mode, turn and clock, stores the colors, and ends the round if needed |
-| `check_clock(id)` | Ends a round or match whose time is up. Either app may call it, but only the server's clock counts |
-| `heartbeat(id)` | Shows the player is still there, every 10 seconds |
-| `leave_match(id)` / `rematch(id)` | As named |
+| `heartbeat(id)` | Shows the player is still there, every 10 seconds. It also ends a round whose time is up. Only the server's clock counts |
+| `leave_match(id)` / `rematch(id)` | As named. Going home, or into another duel, takes a player out of the running for a rematch |
 | `current_match()` | Finds the match to return to after the app was closed |
 
 - A guess sent before the round starts is refused, so opening the board early gains nothing.

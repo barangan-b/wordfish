@@ -57,6 +57,8 @@ create table duel.players (
   score int not null default 0,
   seen_at timestamptz not null,
   wants_rematch boolean not null default false,
+  -- Went home or to another duel after this one.
+  has_left boolean not null default false,
   primary key (match_id, seat),
   unique (match_id, user_id)
 );
@@ -167,7 +169,8 @@ as $$
     'name', p.name,
     'score', p.score,
     'isAway', p.seen_at < duel.clock() - s.away_after,
-    'wantsRematch', p.wants_rematch
+    'wantsRematch', p.wants_rematch,
+    'hasLeft', p.has_left
   )
   from duel.players p, duel.settings s
   where p.match_id = p_match and p.seat = p_seat
@@ -249,10 +252,15 @@ $$;
 
 -- Rooms ------------------------------------------------------------------------------------------
 
+/* Ends a match. An open round is revealed without a winner, or dropped if it hadn't started. */
 create function duel.finish(p_match uuid, p_winner smallint, p_reason text) returns void
 language plpgsql set search_path = ''
 as $$
 begin
+  delete from duel.rounds r
+  where r.match_id = p_match and r.ended_at is null and r.starts_at > duel.clock();
+  update duel.rounds r set ended_at = duel.clock()
+  where r.match_id = p_match and r.ended_at is null;
   update duel.matches m
   set status = 'finished', winner_seat = p_winner, end_reason = p_reason, finished_at = duel.clock()
   where m.id = p_match;
@@ -304,9 +312,62 @@ as $$
   from generate_series(1, 5)
 $$;
 
+create function duel.add_match(p_is_hard boolean) returns uuid
+language plpgsql set search_path = ''
+as $$
+declare
+  v_match uuid;
+begin
+  -- Tries again in the rare case that another open room has the same code.
+  while v_match is null loop
+    insert into duel.matches (code, is_hard, created_at)
+    values (duel.new_code(), p_is_hard, duel.clock())
+    on conflict (code) where status = 'waiting' do nothing
+    returning id into v_match;
+  end loop;
+  return v_match;
+end
+$$;
+
 create function duel.seat_of(p_match uuid, p_user uuid) returns smallint
 language sql stable set search_path = ''
 as $$ select p.seat from duel.players p where p.match_id = p_match and p.user_id = p_user $$;
+
+/* Where a guest is now, after closing a match they were away from for too long. */
+create function duel.settle_open_match(p_user uuid) returns uuid
+language plpgsql set search_path = ''
+as $$
+declare
+  v_open uuid := duel.open_match(p_user);
+begin
+  perform 1 from duel.matches m where m.id = v_open for update;
+  perform duel.advance(v_open);
+  return duel.open_match(p_user);
+end
+$$;
+
+/* Takes a guest out of their finished matches, so nobody waits for them to want a rematch. */
+create function duel.leave_finished(p_user uuid) returns void
+language plpgsql set search_path = ''
+as $$
+declare
+  v_match uuid;
+begin
+  -- In a fixed order, so two old opponents starting new duels at once can't block each other.
+  perform 1 from duel.matches m
+  where m.id in (select p.match_id from duel.players p where p.user_id = p_user and not p.has_left)
+    and m.status = 'finished'
+  order by m.id for update;
+  for v_match in
+    update duel.players p set has_left = true, wants_rematch = false
+    from duel.matches m
+    where p.user_id = p_user and not p.has_left and m.id = p.match_id and m.status = 'finished'
+    returning p.match_id
+  loop
+    perform duel.changed(v_match);
+  end loop;
+end
+$$;
 
 create function duel.create_room(p_name text, p_is_hard boolean, p_list_version text) returns jsonb
 language plpgsql security definer set search_path = ''
@@ -323,23 +384,18 @@ begin
   end if;
   perform duel.lock_guest(v_user);
 
-  v_open := duel.open_match(v_user);
+  v_open := duel.settle_open_match(v_user);
   if v_open is not null then
-    select m.status into v_status from duel.matches m where m.id = v_open for update;
+    select m.status into v_status from duel.matches m where m.id = v_open;
     if v_status = 'playing' then
       return duel.reply(v_open, duel.seat_of(v_open, v_user), 'already-playing');
     elsif v_status = 'waiting' then
       perform duel.finish(v_open, null, 'cancelled');
     end if;
   end if;
+  perform duel.leave_finished(v_user);
 
-  -- Tries again in the rare case that another open room has the same code.
-  while v_match is null loop
-    insert into duel.matches (code, is_hard, created_at)
-    values (duel.new_code(), coalesce(p_is_hard, false), duel.clock())
-    on conflict (code) where status = 'waiting' do nothing
-    returning id into v_match;
-  end loop;
+  v_match := duel.add_match(coalesce(p_is_hard, false));
   insert into duel.players (match_id, seat, user_id, name, seen_at)
   values (v_match, 1, v_user, p_name, duel.clock());
   return duel.reply(v_match, 1::smallint);
@@ -369,6 +425,7 @@ begin
 
   -- Always in the same order, so two friends joining each other's rooms can't block each other.
   perform 1 from duel.matches m where m.id in (v_open, v_target) order by m.id for update;
+  perform duel.advance(v_open);
 
   if exists (select 1 from duel.matches m where m.id = v_open and m.status = 'playing') then
     return duel.reply(v_open, duel.seat_of(v_open, v_user), 'already-playing');
@@ -389,10 +446,10 @@ begin
   if exists (select 1 from duel.matches m where m.id = v_open and m.status = 'waiting') then
     perform duel.finish(v_open, null, 'cancelled');
   end if;
+  perform duel.leave_finished(v_user);
   insert into duel.players (match_id, seat, user_id, name, seen_at)
   values (v_target, 2, v_user, p_name, duel.clock());
-  update duel.matches m set status = 'playing' where m.id = v_target;
-  perform duel.add_round(v_target, 1, duel.clock() + (select s.countdown from duel.settings s));
+  perform duel.begin_if_ready(v_target);
   perform duel.changed(v_target);
   return duel.reply(v_target, 2::smallint);
 end
@@ -408,7 +465,7 @@ language plpgsql security definer set search_path = ''
 as $$
 declare
   v_user uuid := duel.caller();
-  v_open uuid := duel.open_match(v_user);
+  v_open uuid := duel.settle_open_match(v_user);
 begin
   return duel.reply(v_open, duel.seat_of(v_open, v_user));
 end
@@ -520,20 +577,66 @@ begin
 end
 $$;
 
-/* Ends a round whose time ran out. The caller must hold the match's row lock. */
+/* Ends whatever ran out of time: a player's absence, a round or an unused room. The caller must hold
+   the match's row lock. */
 create function duel.advance(p_match uuid) returns void
 language plpgsql set search_path = ''
 as $$
 declare
   v_now timestamptz := duel.clock();
-  v_number int;
+  v_settings duel.settings;
+  v_match duel.matches;
+  v_here smallint[];
+  v_round int;
 begin
-  select r.number into v_number
-  from duel.rounds r join duel.matches m on m.id = r.match_id
-  where r.match_id = p_match and m.status = 'playing' and r.ended_at is null and r.ends_at <= v_now;
-  if v_number is not null then
-    perform duel.end_round(p_match, v_number, null, v_now);
+  select * into v_settings from duel.settings;
+  select * into v_match from duel.matches m where m.id = p_match;
+  select coalesce(array_agg(p.seat), '{}') into v_here
+  from duel.players p
+  where p.match_id = p_match and p.seen_at > v_now - v_settings.gone_after;
+
+  if v_match.status = 'waiting' then
+    if cardinality(v_here) = 0 and v_match.created_at + v_settings.code_expires <= v_now then
+      perform duel.finish(p_match, null, 'cancelled');
+    end if;
+  elsif v_match.status = 'playing' then
+    if cardinality(v_here) = 0 then
+      perform duel.finish(p_match, null, 'abandoned');
+    elsif cardinality(v_here) = 1 then
+      perform duel.finish(p_match, v_here[1], 'disconnected');
+    else
+      select r.number into v_round from duel.rounds r
+      where r.match_id = p_match and r.ended_at is null and r.ends_at <= v_now;
+      if v_round is not null then
+        perform duel.end_round(p_match, v_round, null, v_now);
+      end if;
+    end if;
   end if;
+end
+$$;
+
+/* Starts a waiting match once both players are here. Someone who shared the code from another app
+   may be away when their friend joins. */
+create function duel.begin_if_ready(p_match uuid) returns boolean
+language plpgsql set search_path = ''
+as $$
+declare
+  v_now timestamptz := duel.clock();
+  v_settings duel.settings;
+begin
+  select * into v_settings from duel.settings;
+  if (
+    select count(*) from duel.players p
+    where p.match_id = p_match and p.seen_at >= v_now - v_settings.away_after
+  ) < 2 then
+    return false;
+  end if;
+  update duel.matches m set status = 'playing' where m.id = p_match and m.status = 'waiting';
+  if not found then
+    return false;
+  end if;
+  perform duel.add_round(p_match, 1, v_now + v_settings.countdown);
+  return true;
 end
 $$;
 
@@ -547,6 +650,23 @@ begin
   perform 1 from duel.matches m where m.id = p_match for update;
   perform duel.advance(p_match);
   return v_seat;
+end
+$$;
+
+/* Notes that a player is here, and tells the other one if they were thought to be away. Comes after
+   duel.enter, so someone who was gone for too long can't undo their own loss. */
+create function duel.arrive(p_match uuid, p_seat smallint) returns void
+language plpgsql set search_path = ''
+as $$
+declare
+  v_was_away boolean;
+begin
+  select p.seen_at < duel.clock() - s.away_after into v_was_away
+  from duel.players p, duel.settings s where p.match_id = p_match and p.seat = p_seat;
+  update duel.players p set seen_at = duel.clock() where p.match_id = p_match and p.seat = p_seat;
+  if duel.begin_if_ready(p_match) or v_was_away then
+    perform duel.changed(p_match);
+  end if;
 end
 $$;
 
@@ -619,8 +739,10 @@ language plpgsql security definer set search_path = ''
 as $$
 declare
   v_seat smallint := duel.enter(p_match);
-  v_problem text := duel.judge_guess(p_match, v_seat, p_round, p_turn, p_guess);
+  v_problem text;
 begin
+  perform duel.arrive(p_match, v_seat);
+  v_problem := duel.judge_guess(p_match, v_seat, p_round, p_turn, p_guess);
   return duel.reply(p_match, v_seat, v_problem);
 end
 $$;
@@ -632,8 +754,87 @@ as $$
 declare
   v_seat smallint := duel.enter(p_match);
 begin
-  update duel.players p set seen_at = duel.clock() where p.match_id = p_match and p.seat = v_seat;
+  perform duel.arrive(p_match, v_seat);
   return duel.reply(p_match, v_seat);
+end
+$$;
+
+-- Leaving and rematches --------------------------------------------------------------------------
+
+/* Ends the match for both, closes a waiting room, or goes home after the result. */
+create function duel.leave(p_match uuid) returns jsonb
+language plpgsql security definer set search_path = ''
+as $$
+declare
+  v_seat smallint := duel.enter(p_match);
+  v_status text;
+begin
+  update duel.players p set has_left = true, wants_rematch = false
+  where p.match_id = p_match and p.seat = v_seat;
+  select m.status into v_status from duel.matches m where m.id = p_match;
+  if v_status = 'playing' then
+    perform duel.finish(p_match, (3 - v_seat)::smallint, 'left');
+  elsif v_status = 'waiting' then
+    perform duel.finish(p_match, null, 'cancelled');
+  else
+    perform duel.changed(p_match);
+  end if;
+  return duel.reply(p_match, v_seat);
+end
+$$;
+
+/* Asks for a rematch. The second player to ask creates the new match. */
+create function duel.rematch(p_match uuid) returns jsonb
+language plpgsql security definer set search_path = ''
+as $$
+declare
+  v_seat smallint := duel.require_seat(p_match);
+  v_match duel.matches;
+  v_next uuid;
+begin
+  -- Guests before matches, like every other function, so nothing can wait in a circle.
+  perform duel.lock_guest(u.user_id)
+  from (select p.user_id from duel.players p where p.match_id = p_match order by p.user_id) u;
+  perform duel.enter(p_match);
+  perform duel.arrive(p_match, v_seat);
+
+  select * into v_match from duel.matches m where m.id = p_match;
+  if v_match.status <> 'finished' or v_match.next_match_id is not null
+    or exists (select 1 from duel.players p where p.match_id = p_match and p.has_left) then
+    return duel.reply(p_match, v_seat);
+  end if;
+
+  update duel.players p set wants_rematch = true where p.match_id = p_match and p.seat = v_seat;
+  if (select bool_and(p.wants_rematch) and count(*) = 2 from duel.players p where p.match_id = p_match)
+  then
+    v_next := duel.add_match(v_match.is_hard);
+    insert into duel.players (match_id, seat, user_id, name, seen_at)
+    select v_next, p.seat, p.user_id, p.name, p.seen_at
+    from duel.players p where p.match_id = p_match;
+    perform duel.begin_if_ready(v_next);
+    update duel.matches m set next_match_id = v_next where m.id = p_match;
+  end if;
+  perform duel.changed(p_match);
+  return duel.reply(p_match, v_seat);
+end
+$$;
+
+-- Clean-up ---------------------------------------------------------------------------------------
+
+/* Closes matches that both players walked away from, and deletes old ones. Runs on a schedule. */
+create function duel.sweep() returns void
+language plpgsql set search_path = ''
+as $$
+declare
+  v_match uuid;
+begin
+  for v_match in
+    select m.id from duel.matches m where m.status <> 'finished' for update skip locked
+  loop
+    perform duel.advance(v_match);
+  end loop;
+  delete from duel.matches m using duel.settings s
+  where m.finished_at < duel.clock() - s.keep_for;
 end
 $$;
 
@@ -666,6 +867,14 @@ as $$ select duel.submit_guess(match_id, round_number, turn_number, guess) $$;
 create function public.duel_heartbeat(match_id uuid) returns jsonb
 language sql security invoker set search_path = ''
 as $$ select duel.heartbeat(match_id) $$;
+
+create function public.duel_leave(match_id uuid) returns jsonb
+language sql security invoker set search_path = ''
+as $$ select duel.leave(match_id) $$;
+
+create function public.duel_rematch(match_id uuid) returns jsonb
+language sql security invoker set search_path = ''
+as $$ select duel.rematch(match_id) $$;
 
 -- Permissions ------------------------------------------------------------------------------------
 

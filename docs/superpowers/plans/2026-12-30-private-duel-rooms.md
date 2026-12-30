@@ -104,7 +104,7 @@ interface DuelView {
   result: { winner: 'me' | 'them' | null; reason: string } | null;
   nextMatchId: string | null;
 }
-interface DuelPlayer { name: string; score: number; isAway: boolean; wantsRematch: boolean }
+interface DuelPlayer { name: string; score: number; isAway: boolean; wantsRematch: boolean; hasLeft: boolean }
 interface DuelRound {
   number: number; startsAt: number; endsAt: number; endedAt: number | null;
   winner: 'me' | 'them' | null; word: string | null;
@@ -139,7 +139,7 @@ interface DuelGuess { word: string | null; colors: string }
 - Consumes: Task 1.
 - Produces:
   - `public.duel_submit_guess(match_id uuid, round_number int, turn_number int, guess text)`
-  - `public.duel_check_clock(match_id uuid)`
+  - `public.duel_heartbeat(match_id uuid)`, which says the player is still here and ends a round whose time ran out
   - `duel.score(guess text, answer text) returns text` and `duel.breaks_hard_mode(guess text, earlier text[], colors text[]) returns boolean`
   - `duel.advance(match_id uuid)`, which ends whatever has run out of time. Every changing function locks the match row and calls it first
   - `duel.changed(match_id uuid)`, which adds 1 to `version` and sends `{"version": n}` to `duel:<match id>`
@@ -156,7 +156,7 @@ interface DuelGuess { word: string | null; colors: string }
   - problems: `not-started`, `not-a-word`, `breaks-hard-mode` (Hard matches only), `no-guesses-left`, `wrong-turn`. None of them uses a turn
   - sending the same round, turn and word twice stores one guess and returns no problem
   - six misses by one player leave the round open with the word still `null`. Six by both end it with no winner
-  - `duel_check_clock` ends a round after 3 minutes with no winner, and does nothing before that
+  - `duel_heartbeat` ends a round after 3 minutes with no winner, and does nothing before that
   - the fifth point finishes the match with reason `points` and creates no more rounds
   - after 15 rounds the higher score wins with reason `rounds`, and equal scores give winner `null`
   - no word repeats across 15 rounds
@@ -172,7 +172,7 @@ interface DuelGuess { word: string | null; colors: string }
 
 **Interfaces**
 - Consumes: Tasks 1 and 2.
-- Produces: `public.duel_heartbeat(match_id uuid)`, `public.duel_leave(match_id uuid)`, `public.duel_rematch(match_id uuid)`, and `duel.sweep()`, which players cannot run.
+- Produces: `public.duel_leave(match_id uuid)`, `public.duel_rematch(match_id uuid)`, and `duel.sweep()`, which players cannot run.
 
 - [ ] **Step 1: Failing tests**
   - a host last seen 25 seconds ago (this replaces Task 2's start as soon as someone joins, for this case only): joining gives status `waiting` with both names. The host's next heartbeat starts round 1 for both
@@ -207,7 +207,6 @@ interface DuelGuess { word: string | null; colors: string }
       current(): Promise<DuelReply>;
       getMatch(id: string): Promise<DuelReply>;
       submitGuess(id: string, round: number, turn: number, word: string): Promise<DuelReply>;
-      checkClock(id: string): Promise<DuelReply>;
       heartbeat(id: string): Promise<DuelReply>;
       leave(id: string): Promise<DuelReply>;
       rematch(id: string): Promise<DuelReply>;
@@ -294,7 +293,7 @@ A duel player's app has colors but no answer, so these pieces must work from col
   - a refused guess keeps the draft and adds a rejection. An accepted one clears the draft
   - submitting while a guess is being sent does nothing
 - [ ] **Step 2:** Run `bun run test src/duel`. Expected: FAIL.
-- [ ] **Step 3:** Write them. `useDuel` fetches the match when a message brings a newer version, when the connection returns and when the page becomes visible. It sends heartbeats at the interval in `timing`, and calls `checkClock` just after `endsAt`. A guess that fails to send is tried again with the same turn number.
+- [ ] **Step 3:** Write them. `useDuel` fetches the match when a message brings a newer version, when the connection returns and when the page becomes visible. It sends heartbeats at the interval in `timing`, and one more just after `endsAt`. A guess that fails to send is tried again with the same turn number.
 - [ ] **Step 4:** Run `bun run check`. Expected: PASS.
 - [ ] **Step 5:** Commit `Follow a live match in the app`.
 

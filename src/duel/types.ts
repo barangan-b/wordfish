@@ -47,6 +47,8 @@ export interface DuelPlayer {
   score: number;
   isAway: boolean;
   wantsRematch: boolean;
+  /** Went home or to another duel, so there can't be a rematch. */
+  hasLeft: boolean;
 }
 
 export interface DuelRound {

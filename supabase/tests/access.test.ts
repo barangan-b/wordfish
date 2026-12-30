@@ -91,6 +91,20 @@ test('a guest can only reach the inner functions that the public ones call', asy
   expect(reachable).toEqual([...wrapped, 'is_member'].sort());
 });
 
+test('only the two players count as members, who may hear live messages', async () => {
+  const { alex, maya, id } = await startMatch(db);
+  const isMember = (player: string) =>
+    db.as('authenticated', player, async (tx) => {
+      const { rows } = await tx.query<{ yes: boolean }>('select duel.is_member($1) as yes', [id]);
+      return rows[0].yes;
+    });
+  expect([await isMember(alex), await isMember(maya), await isMember(guest())]).toEqual([
+    true,
+    true,
+    false,
+  ]);
+});
+
 test('every function pins its search path, and public ones run as the caller', () => {
   for (const fn of [...publicFunctions, ...privateFunctions]) {
     expect(fn.config, fn.name).toContain('search_path=""');
