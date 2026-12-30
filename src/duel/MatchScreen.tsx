@@ -9,6 +9,7 @@ import type { Phase } from './clock.ts';
 import { HoldButton } from './HoldButton.tsx';
 import { LeaveDialog } from './LeaveDialog.tsx';
 import { NOT_PEEKING, peekReducer } from './peek.ts';
+import { roundWinnerText } from './resultText.ts';
 import { ScoreBar } from './ScoreBar.tsx';
 import type { DuelPlayer, DuelRound } from './types.ts';
 import type { Duel } from './useDuel.ts';
@@ -132,7 +133,7 @@ function RoundMessage({ phase, name }: { phase: Phase; name: string }) {
       className="flex h-full w-full max-w-lg flex-col items-center justify-center border-2 border-line bg-panel px-4 text-center"
     >
       <h2 className="text-3xl font-semibold">
-        {isReveal ? winnerText(phase.round, name) : 'Out of guesses'}
+        {isReveal ? roundWinnerText(phase.round, name) : 'Out of guesses'}
       </h2>
       <p className="text-xl text-muted">
         {isReveal ? (
@@ -147,16 +148,11 @@ function RoundMessage({ phase, name }: { phase: Phase; name: string }) {
   );
 }
 
-function winnerText({ winner }: DuelRound, name: string): string {
-  if (winner === 'me') return 'You got it first';
-  return winner === 'them' ? `${name} got it first` : 'Nobody got it';
-}
-
 /** Reads your latest guess, and how the round went, to screen readers. */
 function announcement(phase: Phase, rows: PlayedRow[], round: number, name: string): string {
   if (phase.kind === 'countdown') return `Round ${round} is about to start`;
   if (phase.kind === 'reveal') {
-    return `${winnerText(phase.round, name)}. The word was ${phase.round.word?.toUpperCase()}.`;
+    return `${roundWinnerText(phase.round, name)}. The word was ${phase.round.word?.toUpperCase()}.`;
   }
   const row = rows.at(-1);
   const letters = row ? describeRow(row) : `Round ${round} has started`;

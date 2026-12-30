@@ -1,9 +1,15 @@
-import { useEffect } from 'react';
+import { useEffect, useMemo } from 'react';
+import { useReviews } from '../worker/useReviews.ts';
 import type { DuelApi } from './api.ts';
+import { duelGames } from './duelGames.ts';
 import { MatchScreen } from './MatchScreen.tsx';
+import { ResultScreen } from './ResultScreen.tsx';
 import type { DuelView } from './types.ts';
 import { useDuel } from './useDuel.ts';
 import { WaitingRoom } from './WaitingRoom.tsx';
+
+/** How often to try again to open a rematch. */
+const RETRY_EVERY = 1_000;
 
 interface DuelMatchProps {
   api: DuelApi;
@@ -19,6 +25,27 @@ interface DuelMatchProps {
 export function DuelMatch({ api, initial, onMatch, onExit, onHome }: DuelMatchProps) {
   const duel = useDuel(api, initial);
   const { view, phase } = duel;
+  // Rounds are analyzed as they end, so the review is usually ready when the match is over.
+  const reviews = useReviews(useMemo(() => duelGames(view), [view]));
+
+  const { nextMatchId } = view;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: only when there is a rematch
+  useEffect(() => {
+    if (!nextMatchId) return;
+    let timer: ReturnType<typeof setTimeout>;
+    let isGone = false;
+    const open = async () => {
+      const reply = await api.getMatch(nextMatchId).catch(() => null);
+      if (isGone) return;
+      if (reply?.match) onMatch(reply.match);
+      else timer = setTimeout(open, RETRY_EVERY);
+    };
+    open();
+    return () => {
+      isGone = true;
+      clearTimeout(timer);
+    };
+  }, [nextMatchId]);
 
   const isClosed = view.result?.reason === 'cancelled';
   // biome-ignore lint/correctness/useExhaustiveDependencies: only when the room closes
@@ -33,6 +60,11 @@ export function DuelMatch({ api, initial, onMatch, onExit, onHome }: DuelMatchPr
     onExit();
   };
 
+  const goHome = () => {
+    duel.leave();
+    onHome();
+  };
+
   if (phase.kind === 'waiting') {
     return (
       <WaitingRoom
@@ -43,15 +75,24 @@ export function DuelMatch({ api, initial, onMatch, onExit, onHome }: DuelMatchPr
           if (reply?.match) onMatch(reply.match);
         }}
         onCancel={leave}
-        onHome={() => {
-          duel.leave();
-          onHome();
-        }}
+        onHome={goHome}
       />
     );
   }
 
+  if (!view.them) return null;
   const round = phase.kind === 'reveal' ? phase.round : view.rounds.at(-1);
-  if (phase.kind === 'result' || !round || !view.them) return <p>The duel is over</p>;
+  if (phase.kind === 'result' || !round) {
+    return (
+      <ResultScreen
+        view={view}
+        them={view.them}
+        isConnected={duel.isConnected}
+        reviews={reviews}
+        onRematch={duel.rematch}
+        onHome={goHome}
+      />
+    );
+  }
   return <MatchScreen duel={duel} them={view.them} round={round} onLeave={leave} />;
 }

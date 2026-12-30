@@ -358,7 +358,7 @@ A duel player's app has colors but no answer, so these pieces must work from col
 **Interfaces**
 - Produces: `matchAccuracy(rounds: ReviewState[][]): number | 'pending' | null`, the average over every guess in the match, or `null` when there are none.
 
-- [ ] **Step 1: Failing tests**
+- [x] **Step 1: Failing tests**
   - `matchAccuracy([])` and `matchAccuracy([[], []])` are `null`. It equals `gameAccuracy` for one round, and weighs each guess the same across rounds of different lengths
   - winning 5 rounds shows "You win" to one player and "Maya wins" to the other, with the score
   - a draw, "Maya left" and "Maya lost connection" each have their own text
@@ -366,10 +366,10 @@ A duel player's app has colors but no answer, so these pieces must work from col
   - a player with no guesses shows "No guesses" instead of a number
   - rematch: the first click shows "Waiting for Maya". The second starts a new match for both, at 0 to 0
   - **Home** returns to the home screen, and the other player sees that a rematch isn't possible
-- [ ] **Step 2:** Run both. Expected: FAIL.
-- [ ] **Step 3:** Build them from `MoveCard` and `useReviews`. Rounds are analyzed as they end, so the review is usually ready when the match is over.
-- [ ] **Step 4:** Run `bun run check` and `bun run test:e2e duel-result`. Expected: PASS.
-- [ ] **Step 5:** Commit `Add duel results, rematches and reviews`.
+- [x] **Step 2:** Run both. Expected: FAIL.
+- [x] **Step 3:** Build them from `MoveCard` and `useReviews`. Rounds are analyzed as they end, so the review is usually ready when the match is over.
+- [x] **Step 4:** Run `bun run check` and `bun run test:e2e duel-result`. Expected: PASS.
+- [x] **Step 5:** Commit `Add duel results, rematches and reviews`.
 
 ### Task 11: When things go wrong, and a real try
 

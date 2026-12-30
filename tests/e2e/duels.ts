@@ -1,7 +1,24 @@
-import { type Browser, type BrowserContextOptions, expect, type Page } from '@playwright/test';
+import {
+  type Browser,
+  type BrowserContextOptions,
+  test as base,
+  expect,
+  type Page,
+} from '@playwright/test';
 import { button } from './helpers.ts';
 
 // Helpers for tests with two players, each in their own browser.
+
+/** Closes the players' browsers after each test. Open matches would keep the server busy. */
+export const test = base.extend<{ closePlayers: undefined }>({
+  closePlayers: [
+    async ({ browser }, use) => {
+      await use(undefined);
+      await Promise.all(browser.contexts().map((context) => context.close()));
+    },
+    { auto: true },
+  ],
+});
 
 export async function openDuel(browser: Browser, options?: BrowserContextOptions): Promise<Page> {
   const context = await browser.newContext(options);

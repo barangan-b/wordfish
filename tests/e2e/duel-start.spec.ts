@@ -1,5 +1,5 @@
-import { expect, type Page, test } from '@playwright/test';
-import { codeField, createRoom, joinRoom, nameField, openDuel } from './duels.ts';
+import { expect, type Page } from '@playwright/test';
+import { codeField, createRoom, joinRoom, nameField, openDuel, test } from './duels.ts';
 import { button } from './helpers.ts';
 
 const inRoundOne = (page: Page) => expect(page.getByText('Round 1', { exact: true })).toBeVisible();
@@ -110,19 +110,25 @@ test('reopening the app returns to the room, and to home once it is closed', asy
 
 test('an expired code can be replaced', async ({ browser }) => {
   const page = await openDuel(browser);
+  // Only the first room is out of date.
+  let expiredRoom: string | undefined;
   await page.route('**/duel-api/call/**', async (route) => {
     const response = await route.fetch();
     const reply = await response.json();
-    if (reply.match) reply.match.expiresAt = reply.match.serverNow;
+    expiredRoom ??= reply.match?.id;
+    if (reply.match?.id === expiredRoom && reply.match) {
+      reply.match.expiresAt = reply.match.serverNow;
+    }
     await route.fulfill({ response, json: reply });
   });
   const code = await createRoom(page);
   await expect(page.getByText('That code has expired')).toBeVisible();
   await expect(button(page, 'Copy')).toHaveCount(0);
-  await page.unroute('**/duel-api/call/**');
   await button(page, 'Get a new code').click();
   await expect(page.getByText('Waiting for your friend')).toBeVisible();
   await expect(page.getByTestId('room-code')).not.toHaveText(code);
+  // Heartbeats go on until the end, so one may still be on its way.
+  await page.unrouteAll({ behavior: 'ignoreErrors' });
 });
 
 test('a friend who joins while the host is away waits for them', async ({ browser }) => {

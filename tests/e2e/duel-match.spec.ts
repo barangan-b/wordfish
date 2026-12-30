@@ -1,4 +1,4 @@
-import { expect, type Page, test } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 import allowed from '../../src/data/allowed_guesses.json' with { type: 'json' };
 import {
   board,
@@ -6,6 +6,7 @@ import {
   roundIsOpen,
   secretWord,
   startMatch,
+  test,
   theirBoard,
   WIDE,
 } from './duels.ts';

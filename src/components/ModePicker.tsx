@@ -1,6 +1,8 @@
+import { Choices } from './Choices.tsx';
+
 const MODES = [
-  { name: 'Normal', isHard: false },
-  { name: 'Hard', isHard: true },
+  { label: 'Normal', value: false },
+  { label: 'Hard', value: true },
 ];
 
 interface ModePickerProps {
@@ -12,21 +14,5 @@ interface ModePickerProps {
 
 export function ModePicker({ isHard, isLocked, onPick }: ModePickerProps) {
   if (isLocked) return <p className="text-lg text-muted">{isHard ? 'Hard' : 'Normal'} mode</p>;
-  return (
-    <fieldset className="flex border-2 border-line text-lg">
-      <legend className="sr-only">Game mode</legend>
-      {MODES.map((mode) => (
-        <label key={mode.name} className="mode">
-          <input
-            type="radio"
-            name="game-mode"
-            className="absolute inset-0 cursor-pointer appearance-none"
-            checked={isHard === mode.isHard}
-            onChange={() => onPick(mode.isHard)}
-          />
-          {mode.name}
-        </label>
-      ))}
-    </fieldset>
-  );
+  return <Choices legend="Game mode" options={MODES} value={isHard} onPick={onPick} />;
 }
