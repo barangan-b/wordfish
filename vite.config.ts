@@ -3,8 +3,16 @@ import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
 import { defineConfig } from 'vitest/config';
 
-export default defineConfig({
+/** Modes that play duels against a server on this computer. */
+const DUEL_MODES = ['duels', 'duels-test'];
+
+export default defineConfig(async ({ mode }) => ({
   plugins: [
+    // Loaded only when needed, because it starts a database.
+    DUEL_MODES.includes(mode) &&
+      (await import('./supabase/local/duelServer.ts')).duelServer({
+        isTest: mode === 'duels-test',
+      }),
     react(),
     tailwindcss(),
     VitePWA({
@@ -33,4 +41,4 @@ export default defineConfig({
     }),
   ],
   test: { include: ['{src,scripts,supabase}/**/*.test.ts'] },
-});
+}));

@@ -81,7 +81,7 @@ export async function createDuelDatabase(
   return {
     sql,
     as,
-    call(guest, name, args = {}) {
+    async call(guest, name, args = {}) {
       const names = Object.keys(args);
       if (![name, ...names].every((part) => IDENTIFIER.test(part))) throw new Error('Bad call');
       const list = names.map((arg, i) => `${arg} => $${i + 1}`).join(', ');

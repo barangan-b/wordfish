@@ -9,6 +9,16 @@ beforeAll(async () => {
 }, 30_000);
 afterAll(() => db.close());
 
+/** Every piece of text in a reply. Leaves out field names, such as the "start" in startsAt, and
+    random IDs, which can spell a word by chance. */
+function textsIn(value: unknown): string[] {
+  if (typeof value === 'string') return [value];
+  if (typeof value !== 'object' || value === null) return [];
+  return Object.entries(value)
+    .filter(([name]) => name !== 'id' && name !== 'nextMatchId')
+    .flatMap(([, inner]) => textsIn(inner));
+}
+
 /** Fails if a reply gives away anything about a round that hasn't ended. */
 function expectNoSecrets(reply: DuelReply, answer: string) {
   const open = reply.match?.rounds.filter(({ endedAt }) => endedAt === null) ?? [];
@@ -18,7 +28,7 @@ function expectNoSecrets(reply: DuelReply, answer: string) {
   }
   // Earlier rounds may hold the same word as a guess, which gives nothing away.
   const rest = { ...reply, match: reply.match && { ...reply.match, rounds: open } };
-  expect(JSON.stringify(rest)).not.toContain(answer);
+  for (const text of textsIn(rest)) expect(text).not.toContain(answer);
 }
 
 test('nothing sent to a player gives away an open round', async () => {

@@ -222,7 +222,7 @@ interface DuelGuess { word: string | null; colors: string }
 - [ ] **Step 1: Failing tests:** two guests create and join over HTTP; a change reaches both through server-sent events; a third guest's subscription gets status 403; an unknown function name gets 404; the word address gets 404 unless `isTest`.
 - [ ] **Step 2:** Run `bun run test supabase/tests/duelServer.test.ts`. Expected: FAIL.
 - [ ] **Step 3:** Write the plugin and `localApi.ts`. Import PGlite only when the plugin is on. Reject request bodies over 10 KB.
-- [ ] **Step 4:** Add scripts `"dev:duels": "vite --mode duels"` and `"build:duels": "vite build --mode duels-test --outDir dist-duels"`. Serve that build with `vite preview --mode duels-test --outDir dist-duels`. In Playwright, add a second web server on port 4174 for that build, and a project `duels` that runs `duel*.spec.ts` against it. The `chrome` project keeps testing the normal build. Ignore `dist-duels/`.
+- [ ] **Step 4:** Add scripts `"dev:duels": "vite --mode duels"` and `"build:duels": "vite build --mode duels-test --outDir dist-duels"`. Serve that build with `"preview:duels": "vite preview --mode duels-test --outDir dist-duels"`. In Playwright, add a second web server on port 4174 for that build, and a project `duels` that runs `duel*.spec.ts` against it. The `chrome` project keeps testing the normal build. Ignore `dist-duels/`.
 - [ ] **Step 5:** Run `bun run check` and `bun run build`, then search `dist/` for `duel-api` and `pglite`. Expected: PASS, and no matches.
 - [ ] **Step 6:** Commit `Run duels on a local server`.
 

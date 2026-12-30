@@ -1,6 +1,11 @@
 import { defineConfig, devices } from '@playwright/test';
 
 const PORT = 4173;
+/** A build that plays duels against a server on this computer, with short countdowns. */
+const DUELS_PORT = 4174;
+const DUEL_TESTS = /duel.*\.spec\.ts/;
+
+const chrome = { ...devices['Desktop Chrome'], channel: 'chrome' };
 
 // Runs against the production build, so tests see what players get.
 export default defineConfig({
@@ -8,11 +13,29 @@ export default defineConfig({
   fullyParallel: true,
   workers: 4,
   reporter: 'list',
-  use: { baseURL: `http://localhost:${PORT}`, trace: 'retain-on-failure' },
-  projects: [{ name: 'chrome', use: { ...devices['Desktop Chrome'], channel: 'chrome' } }],
-  webServer: {
-    command: `bun run build && bun run preview --port ${PORT} --strictPort`,
-    url: `http://localhost:${PORT}`,
-    reuseExistingServer: false,
-  },
+  use: { trace: 'retain-on-failure' },
+  projects: [
+    {
+      name: 'chrome',
+      testIgnore: DUEL_TESTS,
+      use: { ...chrome, baseURL: `http://localhost:${PORT}` },
+    },
+    {
+      name: 'duels',
+      testMatch: DUEL_TESTS,
+      use: { ...chrome, baseURL: `http://localhost:${DUELS_PORT}` },
+    },
+  ],
+  webServer: [
+    {
+      command: `bun run build && bun run preview --port ${PORT} --strictPort`,
+      url: `http://localhost:${PORT}`,
+      reuseExistingServer: false,
+    },
+    {
+      command: `bun run build:duels && bun run preview:duels --port ${DUELS_PORT} --strictPort`,
+      url: `http://localhost:${DUELS_PORT}`,
+      reuseExistingServer: false,
+    },
+  ],
 });

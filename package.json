@@ -5,8 +5,11 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "dev:duels": "vite --mode duels",
     "build": "vite build",
+    "build:duels": "vite build --mode duels-test --outDir dist-duels",
     "preview": "vite preview",
+    "preview:duels": "vite preview --mode duels-test --outDir dist-duels",
     "test": "vitest run",
     "test:watch": "vitest",
     "typecheck": "tsc --noEmit",
