@@ -20,6 +20,7 @@
     "build:turn1": "bun scripts/build-turn1.ts",
     "build:data": "bun run build:words && bun run build:turn1",
     "test:e2e": "playwright test",
+    "test:live:server": "vitest run --config vitest.live.config.ts",
     "build:icons": "node scripts/build-icons.ts"
   },
   "devDependencies": {

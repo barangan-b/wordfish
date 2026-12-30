@@ -1,0 +1,45 @@
+import type { SupabaseClient } from '@supabase/supabase-js';
+import type { DuelApi } from '../../src/duel/api.ts';
+import { createSupabaseApi } from '../../src/duel/supabaseApi.ts';
+import { connect } from '../../src/duel/supabaseClient.ts';
+import type { DuelReply, DuelView } from '../../src/duel/types.ts';
+
+/** Alex and Maya play each other. Noah is a stranger to their matches. */
+export const GUESTS = ['Alex', 'Maya', 'Noah'];
+
+export interface LiveGuest {
+  client: SupabaseClient;
+  api: DuelApi;
+}
+
+/** A guest with their own connection, as if in their own browser. Without a session, a visitor. */
+export function liveGuest(session?: string): LiveGuest {
+  const client = connect(memoryStorage(session));
+  return { client, api: createSupabaseApi(async () => client) };
+}
+
+export function memoryStorage(session?: string): Storage {
+  const items = new Map(session ? [['wordfish-guest', session]] : []);
+  return {
+    getItem: (key: string) => items.get(key) ?? null,
+    setItem: (key: string, value: string) => void items.set(key, value),
+    removeItem: (key: string) => void items.delete(key),
+  } as Storage;
+}
+
+/** The match in a reply that should have worked. */
+export function matchOf({ match, problem }: DuelReply): DuelView {
+  if (!match || problem) throw new Error(`Problem: ${problem}`);
+  return match;
+}
+
+/** Puts two guests in a new match, and returns its ID. */
+export async function startMatch(host: LiveGuest, friend: LiveGuest): Promise<string> {
+  const room = matchOf(await host.api.createRoom('Alex', false));
+  matchOf(await friend.api.joinRoom(room.code ?? '', 'Maya'));
+  const match = matchOf(await host.api.heartbeat(room.id));
+  if (match.status !== 'playing') throw new Error(`The match is ${match.status}`);
+  return match.id;
+}
+
+export const wait = (ms: number) => new Promise((done) => setTimeout(done, ms));

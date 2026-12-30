@@ -238,7 +238,7 @@ The library's `channel()` returns the old channel while it is still closing, and
   - `liveGuest(): Promise<{ client: SupabaseClient; api: DuelApi }>`, signed in, with its own storage in memory. Both files share three guests, made in a global setup
   - `nextGuess(clues: Clue[]): { word: string; isCertain: boolean }`, the answer that splits the remaining ones into the most groups. `isCertain` means only one is left
 
-- [ ] **Step 1:** Write `access.live.ts`
+- [x] **Step 1:** Write `access.live.ts`
   - without signing in, all eight functions give code `42501`
   - for a third guest, every function that takes a match gives `42501`, and `api.getMatch` gives `no-match`
   - the schemas `duel` and `realtime` can't be reached: reading `duel.matches`, `duel.rounds`, `duel.words` and `realtime.messages`, and calling `duel.sweep`, each give an error and no data
@@ -246,15 +246,15 @@ The library's `channel()` returns the old channel while it is still closing, and
   - a channel without `private: true` is refused for everyone. If this fails, "Allow public access" is still on: ask the owner to turn it off
   - a message sent by a player or the third guest, over the channel or over the web, reaches nobody within 3 seconds
   - a real message holds only `version` and `id`
-- [ ] **Step 2:** Write `match.live.ts`: one match, played to 5 points
+- [x] **Step 2:** Write `match.live.ts`: one match, played to 5 points
   - in each round, Alex guesses with `nextGuess` until it is certain, and doesn't send that word yet. Then both players send it at the same moment, each over their own connection
   - each time, exactly one reply has no problem and the other says `round-over`. Both players see the same winner, and the two scores together went up by exactly 1
   - at least 3 rounds were decided this way. If Alex is still unsure after 5 guesses, both play on until the round ends
   - until a round has ended, its `word` and the other player's words are `null` in every reply
   - the match ends for both with reason `points` and the same winner
-- [ ] **Step 3:** Run `bun run test:live:server`. Expected: PASS. A failure here is a finding about the real server: fix the cause, and add a local test for it where PGlite can show it.
-- [ ] **Step 4:** If a fix changes the rules, change `duels.sql` and add a **new** migration. Compare the fingerprints again.
-- [ ] **Step 5:** Run `bun run check`. Expected: PASS, and the live tests didn't run. Commit `Test duels against the real server`.
+- [x] **Step 3:** Run `bun run test:live:server`. Expected: PASS. A failure here is a finding about the real server: fix the cause, and add a local test for it where PGlite can show it.
+- [x] **Step 4:** If a fix changes the rules, change `duels.sql` and add a **new** migration. Compare the fingerprints again.
+- [x] **Step 5:** Run `bun run check`. Expected: PASS, and the live tests didn't run. Commit `Test duels against the real server`.
 
 ### Task 6: A whole match between two browsers
 
