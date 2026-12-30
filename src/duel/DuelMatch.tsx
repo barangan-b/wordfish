@@ -103,6 +103,7 @@ export function DuelMatch({ api, initial, onMatch, onExit, onHome }: DuelMatchPr
   if (phase.kind === 'result' || !round) {
     return (
       <ResultScreen
+        celebrate={initial.status !== 'finished' && view.result?.winner === 'me'}
         view={view}
         them={view.them}
         isConnected={duel.isConnected}

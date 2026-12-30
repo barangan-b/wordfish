@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
+import { Swordfish } from '../components/Swordfish.tsx';
 import type { ReviewState } from '../worker/useReviews.ts';
 import { DuelReview } from './DuelReview.tsx';
 import { resultText } from './resultText.ts';
 import type { DuelPlayer, DuelView } from './types.ts';
 
 interface ResultScreenProps {
+  celebrate: boolean;
   view: DuelView;
   them: DuelPlayer;
   isConnected: boolean;
@@ -30,11 +32,14 @@ export function ResultScreen(props: ResultScreenProps) {
   return (
     <main className="mx-auto flex max-w-lg flex-col gap-5 px-3 pt-6 pb-8">
       <section aria-label="Result" className="flex flex-col items-center gap-4 text-center">
-        <div>
-          <h1 ref={heading} tabIndex={-1} className="text-4xl font-semibold outline-none">
-            {title}
-          </h1>
-          <p className="text-xl text-muted">{detail}</p>
+        <div className="flex items-center gap-3">
+          {props.celebrate && !isReviewing && <Swordfish pose="win" />}
+          <div>
+            <h1 ref={heading} tabIndex={-1} className="text-4xl font-semibold outline-none">
+              {title}
+            </h1>
+            <p className="text-xl text-muted">{detail}</p>
+          </div>
         </div>
         {/* biome-ignore lint/a11y/useSemanticElements: a fieldset is for form controls */}
         <div role="group" aria-label="Score" className="score">

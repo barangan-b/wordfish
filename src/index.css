@@ -697,3 +697,38 @@
     }
   }
 }
+
+.duel-countdown {
+  background: radial-gradient(ellipse, #020b23dd, transparent 80%);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .duel-countdown {
+    animation: count 0.32s ease-out;
+  }
+  @keyframes count {
+    from {
+      transform: scale(0.76);
+      opacity: 0.7;
+    }
+    70% {
+      transform: scale(1.04);
+    }
+  }
+  .dot[data-new="true"] {
+    position: relative;
+  }
+  .dot[data-new="true"]::after {
+    content: "";
+    position: absolute;
+    inset: -2px;
+    border: 1px solid white;
+    border-radius: 50%;
+    animation: ring 0.55s ease-out forwards;
+  }
+  @keyframes ring {
+    to {
+      transform: scale(2.5);
+      opacity: 0;
+    }
+  }
+}

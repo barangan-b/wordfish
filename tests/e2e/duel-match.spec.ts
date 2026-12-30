@@ -189,14 +189,15 @@ test('Hard duels refuse a word that ignores a clue', async ({ browser }) => {
 });
 
 /** Counts the animations that the browser plays from now on, by name. */
-async function countAnimations(page: Page) {
-  await page.evaluate(() => {
+async function countAnimations(page: Page, names?: string[]) {
+  await page.evaluate((include) => {
     const counts: Record<string, number> = {};
     Object.assign(window, { animationCounts: counts });
     document.addEventListener('animationstart', ({ animationName }) => {
+      if (include && !include.includes(animationName)) return;
       counts[animationName] = (counts[animationName] ?? 0) + 1;
     });
-  });
+  }, names);
   return () =>
     page.evaluate(() => ({ ...(window as never as { animationCounts: object }).animationCounts }));
 }
@@ -204,7 +205,7 @@ async function countAnimations(page: Page) {
 test('a refused word shakes its row once, and never a later row', async ({ browser }) => {
   const { alex, maya } = await startMatch(browser);
   const answer = await secretWord(maya);
-  const animations = await countAnimations(maya);
+  const animations = await countAnimations(maya, ['refuse', 'reveal']);
   await guess(maya, 'zzzzz');
   await expect.poll(animations).toEqual({ refuse: 1 });
   for (let i = 0; i < 5; i++) await maya.keyboard.press('Backspace');
@@ -328,3 +329,12 @@ for (const [width, height] of [
     expect(await fits()).toBe(true);
   });
 }
+
+test('underwater score ring marks only the new point', async ({ browser }) => {
+  const { alex, maya } = await startMatch(browser);
+  await guess(alex, await secretWord(alex));
+  for (const page of [alex, maya]) {
+    await expect(page.locator('.dot[data-new=true]')).toHaveCount(1);
+    await expect(page.locator('.victory')).toHaveCount(0);
+  }
+});

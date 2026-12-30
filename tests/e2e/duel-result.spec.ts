@@ -33,6 +33,8 @@ async function finishMatch(browser: Browser, { alexSize = PHONE, misses = 0 } = 
 
 test('the fifth point wins, and both see the score', async ({ browser }) => {
   const { alex, maya } = await finishMatch(browser);
+  await expect(alex.locator('.victory')).toHaveCount(1);
+  await expect(maya.locator('.victory')).toHaveCount(0);
   await expect(score(alex)).toHaveText(/You\s*5.*Maya\s*3/);
   await expect(score(maya)).toHaveText(/You\s*3.*Alex\s*5/);
 });

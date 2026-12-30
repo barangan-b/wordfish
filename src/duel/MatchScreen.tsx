@@ -94,7 +94,12 @@ export function MatchScreen({ duel, them, round, onLeave }: MatchScreenProps) {
             <ColorBoard name={them.name} guesses={round.theirs} />
           </div>
           {phase.kind === 'countdown' && (
-            <p aria-hidden="true" data-testid="countdown" className="duel-countdown">
+            <p
+              key={phase.seconds}
+              aria-hidden="true"
+              data-testid="countdown"
+              className="duel-countdown"
+            >
               {phase.seconds}
             </p>
           )}

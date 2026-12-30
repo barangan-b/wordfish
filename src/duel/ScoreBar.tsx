@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { type ReactNode, useState } from 'react';
 import { MAX_GUESSES } from '../game/gameReducer.ts';
 
 /** Points that win a match. */
@@ -42,6 +42,9 @@ export function ScoreBar({ mine, theirs, secondsLeft, round, children }: ScoreBa
 
 function Side({ side, isTheirs = false }: { side: ScoreSide; isTheirs?: boolean }) {
   const { name, score, guessCount, status } = side;
+  const [shown, setShown] = useState({ score, newDot: -1 });
+  if (shown.score !== score)
+    setShown({ score, newDot: score === shown.score + 1 ? score - 1 : -1 });
   return (
     // biome-ignore lint/a11y/useSemanticElements: a fieldset is for form controls, not a score
     <div
@@ -57,7 +60,7 @@ function Side({ side, isTheirs = false }: { side: ScoreSide; isTheirs?: boolean 
         className={`flex h-6 items-center gap-1.5 ${isTheirs ? 'flex-row-reverse' : ''}`}
       >
         {DOTS.map((i) => (
-          <span key={i} className="dot" data-filled={i < score} />
+          <span key={i} className="dot" data-new={i === shown.newDot} data-filled={i < score} />
         ))}
       </div>
       <p className="leading-7 whitespace-nowrap text-muted">

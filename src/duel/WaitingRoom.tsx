@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { HomeTitle } from '../components/HomeTitle.tsx';
+import { Water } from '../components/Water.tsx';
 import type { DuelView } from './types.ts';
 
 interface WaitingRoomProps {
@@ -34,6 +35,7 @@ export function WaitingRoom(props: WaitingRoomProps) {
 
   return (
     <div className="mx-auto min-h-dvh max-w-[26rem] px-4 pb-4">
+      <Water scene="quiet" />
       <header className="-ml-2 py-2">
         <HomeTitle onHome={onHome} />
       </header>
