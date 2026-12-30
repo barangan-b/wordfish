@@ -138,16 +138,16 @@ This is the first task that changes Supabase.
 - Consumes: `duels.sql` and `fingerprint.sql` from Task 1.
 - Produces: a project where the eight `public.duel_*` functions work for signed-in guests.
 
-- [ ] **Step 1:** Look again with `list_migrations` and `list_tables`. Expected: still empty. If not, stop and ask the owner.
-- [ ] **Step 2:** Run `duels.sql` with `apply_migration`, named `duels`. Read the version from `list_migrations`, and save the same text as `supabase/migrations/<version>_duels.sql`.
-- [ ] **Step 3:** Run `fingerprint.sql` on Supabase and in PGlite. Expected: the same rows. If they differ, the copy went wrong: undo it as described below, and start this task again.
-- [ ] **Step 4:** Write `words.sql` and run it with `execute_sql`. In one transaction, it:
+- [x] **Step 1:** Look again with `list_migrations` and `list_tables`. Expected: still empty. If not, stop and ask the owner.
+- [x] **Step 2:** Run `duels.sql` with `apply_migration`, named `duels`. Read the version from `list_migrations`, and save the same text as `supabase/migrations/<version>_duels.sql`.
+- [x] **Step 3:** Run `fingerprint.sql` on Supabase and in PGlite. Expected: the same rows. If they differ, the copy went wrong: undo it as described below, and start this task again.
+- [x] **Step 4:** Write `words.sql` and run it with `execute_sql`. In one transaction, it:
   - installs `http` in the schema `extensions` and sets a 20 second limit
   - reads both files from `https://raw.githubusercontent.com/barangan-b/wordfish/4b7aa43421544dec69ae4363825feb6cc79c6bd9/src/data/`: `allowed_guesses.json` and `answers.json`
   - makes `duel.words` match them, and sets `list_version` to `b595696e`
   - raises an error, which undoes everything, unless `md5(string_agg(word, ',' order by word collate "C"))` is `ba9b238830ad3ec339fb9376f9694a23` for all 8,844 words and `e719fca99a2eb5933d05267c1ab329e2` for the 2,000 answers
   - drops `http`
-- [ ] **Step 5:** Write `jobs.sql` and run it: `create extension if not exists pg_cron with schema pg_catalog`, then three `cron.schedule` calls. Using the same name again replaces a job.
+- [x] **Step 5:** Write `jobs.sql` and run it: `create extension if not exists pg_cron with schema pg_catalog`, then three `cron.schedule` calls. Using the same name again replaces a job.
 
   | Job | When (UTC) | Does |
   | :--- | :--- | :--- |
@@ -155,10 +155,10 @@ This is the first task that changes Supabase.
   | `duel-forget-guests` | `17 4 * * *` | `select duel.forget_guests()` |
   | `duel-forget-job-runs` | `27 4 * * *` | deletes rows of `cron.job_run_details` that ended over 7 days ago |
 
-- [ ] **Step 6:** After 5 minutes, read `cron.job_run_details`. Expected: `duel-sweep` with status `succeeded`.
-- [ ] **Step 7:** Run the security and performance advisors. Expected: no warning about anything named `duel`, apart from notes that its tables have row level security and no policies, which is intended.
-- [ ] **Step 8:** Call `duel_current` over the web with only the publishable key. Expected: status 401 and code `42501`.
-- [ ] **Step 9:** Run `bun run check`. Expected: PASS, now including `migrations.test.ts`. Commit `Set up duels on Supabase`.
+- [x] **Step 6:** After 5 minutes, read `cron.job_run_details`. Expected: `duel-sweep` with status `succeeded`.
+- [x] **Step 7:** Run the security and performance advisors. Expected: no warning about anything named `duel`, apart from notes that its tables have row level security and no policies, which is intended.
+- [x] **Step 8:** Call `duel_current` over the web with only the publishable key. Expected: status 401 and code `42501`.
+- [x] **Step 9:** Run `bun run check`. Expected: PASS, now including `migrations.test.ts`. Commit `Set up duels on Supabase`.
 
 **If the connection doesn't work:** the owner pastes the same three files, in the same order, into Supabase's SQL Editor. Nothing else changes.
 
