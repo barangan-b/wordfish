@@ -54,7 +54,14 @@ const MARKS: Record<Badge, ReactNode> = {
 /** Decorative: always show the badge's name next to it. */
 export function BadgeIcon({ badge, size }: { badge: Badge; size: number }) {
   return (
-    <svg width={size} height={size} viewBox="0 0 32 32" aria-hidden="true" className="shrink-0">
+    <svg
+      data-badge={badge}
+      width={size}
+      height={size}
+      viewBox="0 0 32 32"
+      aria-hidden="true"
+      className="shrink-0"
+    >
       <circle cx="16" cy="16" r="16" fill={COLORS[badge]} />
       {MARKS[badge]}
     </svg>

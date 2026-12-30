@@ -115,3 +115,12 @@ test('a broken analyzer says so instead of loading forever', async ({ page }) =>
   await expect(card(page, 1).getByText("Couldn't analyze this guess")).toBeVisible();
   await expect(page.getByText('Analyzing')).toHaveCount(0);
 });
+
+test('underwater victory appears only on a fresh win', async ({ page }) => {
+  await openGame(page, 'light');
+  await guess(page, 'stare', 'night', 'might', 'right', 'fight', 'light');
+  await expect(page.locator('.victory')).toHaveCount(1);
+  await button(page, 'See review').click();
+  await expect(page.locator('.victory')).toHaveCount(0);
+  await expect(page.locator('.rating').first()).toBeVisible();
+});

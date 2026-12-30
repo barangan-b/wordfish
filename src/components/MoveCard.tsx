@@ -15,7 +15,7 @@ interface MoveCardProps {
 
 export function MoveCard({ number, row, isSolved, review, isTheirs }: MoveCardProps) {
   return (
-    <li className="flex flex-col gap-3 border-2 border-line bg-panel p-4">
+    <li className="rating flex flex-col gap-3 border-2 border-line bg-panel p-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <WordRow
           label={`Guess ${number}`}

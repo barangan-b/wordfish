@@ -114,7 +114,10 @@ export function SoloGame({
           <ReviewScreen game={game} reviews={reviews} onPlayAgain={playAgain} />
         </main>
       ) : (
-        <main className="game flex grow flex-col items-center justify-between gap-3">
+        <main
+          data-win={game.status === 'won' && revealedRow >= 0}
+          className="game flex grow flex-col items-center justify-between gap-3"
+        >
           <div className="flex grow flex-col items-center justify-center gap-2">
             <Board
               rows={rows}
@@ -136,8 +139,12 @@ export function SoloGame({
             />
           ) : (
             <ResultPanel
+              celebrate={game.status === 'won' && revealedRow >= 0}
               game={game}
-              onReview={() => setIsReviewing(true)}
+              onReview={() => {
+                setRevealedRow(-1);
+                setIsReviewing(true);
+              }}
               onPlayAgain={playAgain}
             />
           )}
