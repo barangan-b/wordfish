@@ -424,6 +424,24 @@ describe('a saved guest', () => {
     expect(storage.getItem(KEY)).toContain('r1');
   });
 
+  test('is not renewed again and again when the clock of the device is ahead', async () => {
+    // Supabase counts renewals, and the library drops the guest once there were too many.
+    const twoHoursAgo = () => {
+      const session = guest(3600 - 7200);
+      return json({ ...session, refresh_token: 'r2' });
+    };
+    const paths = serve((path) => (path.includes('/auth/') ? twoHoursAgo() : json(REPLY)));
+    const api = createSupabaseApi(async () => connect(memory()));
+    await api.createRoom('Ana', false);
+    for (let i = 0; i < 5; i++) await api.heartbeat('m1');
+    expect(paths.filter((path) => path.includes('/auth/'))).toEqual(['/auth/v1/signup']);
+
+    // An hour later it is, once.
+    await vi.advanceTimersByTimeAsync(3_600_000);
+    for (let i = 0; i < 5; i++) await api.heartbeat('m1');
+    expect(paths.filter((path) => path.includes('/auth/'))).toHaveLength(2);
+  });
+
   test('is renewed when the clock of the device is behind', async () => {
     let isRenewed = false;
     const paths = serve((path) => {

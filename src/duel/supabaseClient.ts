@@ -8,9 +8,25 @@ const TIMEOUT = 8_000;
 export function connect(storage?: Storage): SupabaseClient {
   return createClient(DUEL_PROJECT.url, DUEL_PROJECT.key, {
     auth: { storage, storageKey: 'wordfish-guest', detectSessionInUrl: false },
-    global: {
-      fetch: (input, init) =>
-        fetch(input, { ...init, signal: init?.signal ?? AbortSignal.timeout(TIMEOUT) }),
-    },
+    global: { fetch: request },
   });
+}
+
+const request: typeof fetch = async (input, init) => {
+  const signal = init?.signal ?? AbortSignal.timeout(TIMEOUT);
+  const response = await fetch(input, { ...init, signal });
+  const url = input instanceof Request ? input.url : String(input);
+  return response.ok && /\/auth\/v1\/(signup|token)\b/.test(url)
+    ? byLocalClock(response)
+    : response;
+};
+
+/**
+ * Leaves out when a sign-in ends by the server's clock, so the library works it out from how long it
+ * lasts. On a device whose clock is ahead, each one would otherwise look expired already. The app
+ * would renew it on every request, until Supabase refuses and the library drops the guest.
+ */
+async function byLocalClock(response: Response): Promise<Response> {
+  const { expires_at: _, ...session } = await response.json();
+  return Response.json(session, { status: response.status });
 }
