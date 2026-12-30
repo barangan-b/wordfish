@@ -19,7 +19,7 @@ for (const [name, size] of Object.entries(SIZES)) {
   const page = await browser.newPage({ viewport: { width: size, height: size } });
   // Inset the mark to protect the bill in a circular crop.
   await page.setContent(
-    `<style>body{margin:0;background:#02062a;overflow:hidden}img{display:block;width:174%;clip-path:inset(0 50% 0 0);margin:6.5%}</style><img src="data:image/png;base64,${pair}">`,
+    `<style>body{margin:0;background:#02062a;overflow:hidden}img{display:block;width:168%;clip-path:inset(0 50% 0 0);margin:8%}</style><img src="data:image/png;base64,${pair}">`,
   );
   await page.screenshot({ path: fileURLToPath(new URL(name, folder)) });
   await page.close();
