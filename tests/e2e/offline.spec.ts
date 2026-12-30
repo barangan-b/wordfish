@@ -7,6 +7,9 @@ test('after one visit, a whole game and its review work offline', async ({ page,
     await navigator.serviceWorker.ready;
   });
   await context.setOffline(true);
+  await page.reload();
+  const mascot = page.locator('.mascot img');
+  await mascot.evaluate((img: HTMLImageElement) => img.decode());
   await reloadGame(page);
   await expect(row(page, 1)).toBeVisible();
   await guess(page, 'stare', 'humid', 'light');

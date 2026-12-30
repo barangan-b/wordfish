@@ -106,3 +106,15 @@ for (const [name, width, height] of [
     await expect(button(page, 'Delete')).toBeInViewport({ ratio: 1 });
   });
 }
+
+test('underwater draft accepts edits during a flip', async ({ page }) => {
+  await openGame(page, 'light');
+  await guess(page, 'stare');
+  await page.keyboard.type('li');
+  await page.keyboard.press('Backspace');
+  expect((await tiles(page, 2))[0]).toBe('L');
+  await expect(row(page, 2).locator('[data-state=draft]')).toHaveCSS('animation-name', 'pop');
+  await expect(button(page, 't, wrong spot')).toHaveCSS('transition-delay', /1.1s/);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await expect(row(page, 2).locator('[data-state=draft]')).toHaveCSS('animation-name', 'none');
+});

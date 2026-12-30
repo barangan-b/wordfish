@@ -350,9 +350,24 @@
   .key[data-state] {
     transition:
       background-color 150ms,
+      border-color 150ms,
       color 150ms;
     /* Waits for the tiles, so the keyboard doesn't give the result away. */
     transition-delay: 1.1s;
+  }
+  .key:active {
+    transform: translateY(2px) scale(0.96);
+  }
+  .tile[data-state="draft"] {
+    animation: pop 130ms ease-out;
+  }
+  @keyframes pop {
+    from {
+      transform: scale(0.88);
+    }
+    60% {
+      transform: scale(1.06);
+    }
   }
   .row-reveal .tile {
     animation: reveal 420ms ease-in-out backwards;
@@ -494,10 +509,7 @@
   background: #081e42;
 }
 .home p {
-  min-height: 0;
-}
-.home p:empty {
-  display: none;
+  margin-block: -7px;
 }
 .home .action:disabled {
   border-color: #627b9d;
@@ -538,6 +550,9 @@
   .home p,
   .home > button:not(.mascot) {
     grid-column: 2;
+  }
+  .home p {
+    margin-block: 0;
   }
   .home .action-big {
     min-height: 50px;
