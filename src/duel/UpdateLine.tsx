@@ -12,7 +12,7 @@ interface UpdateLineProps {
 const TEXTS = {
   updating: 'Updating',
   busy: 'Finish your game in the other window first',
-  failed: "Couldn't update. Check your connection.",
+  failed: "Couldn't update. Check your internet.",
 };
 
 /** Offers a new version of the app. */

@@ -62,8 +62,8 @@ export function DuelMatch(props: DuelMatchProps) {
   useEffect(() => {
     if (!isClosed) return;
     if (!view.isPublic) onExit('The room was closed');
-    else if (view.them?.hasLeft) onSearch(view.isHard, 'Your opponent left');
-    else if (view.me.isReady) onSearch(view.isHard, "Your opponent wasn't ready");
+    else if (view.them?.hasLeft) onSearch(view.isHard, 'The other player left');
+    else if (view.me.isReady) onSearch(view.isHard, "The other player wasn't ready");
     else onExit("You weren't ready in time");
   }, [isClosed]);
 

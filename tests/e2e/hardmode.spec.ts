@@ -9,7 +9,7 @@ test('a new game starts in normal mode, and hard mode is one click away', async 
   await openGame(page, 'light');
   await expect(mode(page, 'Normal')).toBeChecked();
   await mode(page, 'Hard').check();
-  await expect(page.getByText('You must use every clue you find')).toBeVisible();
+  await expect(page.getByText('Reuse every letter you find')).toBeVisible();
 
   await guess(page, 'night', 'thing');
   await expect(page.getByText('2nd letter must be I')).toBeVisible();
@@ -63,7 +63,7 @@ test('the mode survives a reload, before and during a game', async ({ page }) =>
   await expect(row(page, 1)).toBeVisible();
   await expect(modes(page)).toHaveCount(0);
   await guess(page, 'cloud');
-  await expect(page.getByText('Guess must contain T')).toBeVisible();
+  await expect(page.getByText('You must use the letter T')).toBeVisible();
 });
 
 test('the switch fits beside the title on a small phone', async ({ page }) => {

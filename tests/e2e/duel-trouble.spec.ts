@@ -157,7 +157,9 @@ test('looking for the match ends once it must be lost', async ({ browser }) => {
   await maya.route('**/duel-api/**', (route) => route.abort());
   await maya.reload();
   await expect(maya.getByText('Connecting')).toBeVisible();
-  await expect(maya.getByText('Duels are unavailable right now')).toBeVisible({ timeout: 8_000 });
+  await expect(maya.getByText("Duels aren't working right now. Try again later.")).toBeVisible({
+    timeout: 8_000,
+  });
   await maya.reload();
   await expect(button(maya, 'Play solo')).toBeVisible();
 });
@@ -195,7 +197,7 @@ test('a failed download of the duel screens leaves solo play working', async ({ 
   await page.route('**/assets/DuelApp-*.js', (route) => route.abort());
   await page.goto('/');
   await button(page, 'Duel').click();
-  await expect(page.getByText('Duels are unavailable right now')).toBeVisible();
+  await expect(page.getByText("Duels aren't working right now. Try again later.")).toBeVisible();
   await button(page, 'Back to home').click();
   await button(page, 'Play solo').click();
   await expect(page.getByRole('group', { name: 'Guess 1', exact: true })).toBeVisible();

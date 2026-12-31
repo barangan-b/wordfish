@@ -73,7 +73,7 @@ test('without storage the game plays and says so', async ({ page }) => {
     };
   });
   await openGame(page, 'light');
-  await expect(page.getByText("Progress won't be saved in this browser")).toBeVisible();
+  await expect(page.getByText("This browser can't save your game")).toBeVisible();
   await guess(page, 'light');
   await expect(page.getByRole('heading', { name: 'Solved in 1' })).toBeVisible();
 });
@@ -127,8 +127,8 @@ test('Settings closes outside and keeps Close visible while scrolling', async ({
   await expect(dialog).toBeHidden();
   await expect(settings).toBeFocused();
   await settings.click();
-  await page.getByText('Word lists and grading').click();
-  await page.getByText('How to get each badge').click();
+  await page.getByText('Words and badges').click();
+  await page.getByText('What the badges mean').click();
   await page.getByText('See example for Blunder').click();
   await dialog.evaluate((element) => {
     element.scrollTop = element.scrollHeight;
@@ -144,11 +144,11 @@ test('Settings closes outside and keeps Close visible while scrolling', async ({
 test('settings distinguishes accepted guesses from secret words', async ({ page }) => {
   await openGame(page, 'light');
   await button(page, 'Settings').click();
-  await page.getByText('Word lists and grading').click();
-  const guide = page.getByText('How to get each badge');
+  await page.getByText('Words and badges').click();
+  const guide = page.getByText('What the badges mean');
   await guide.click();
   await expect(page.getByRole('term')).toHaveCount(8);
-  await expect(page.getByText(/Either answer in a 50\/50 counts/)).toBeVisible();
+  await expect(page.getByText(/If only two words are left, either one counts/)).toBeVisible();
   await page.setViewportSize({ width: 320, height: 568 });
   const midst = page.getByRole('group', { name: 'Guess 3: MIDST' });
   await expect(midst).toBeHidden();
@@ -160,12 +160,16 @@ test('settings distinguishes accepted guesses from secret words', async ({ page 
   await expect(page.getByRole('group', { name: 'Guess 2: HUMID' })).toBeVisible();
   await guide.click();
   await page.getByRole('searchbox').fill('BLOAT');
-  await page.getByText('Accepted guesses (1)').click();
-  await expect(page.getByRole('region', { name: 'Accepted guesses' })).toHaveText('BLOAT');
-  await page.getByText('Secret words (0)').click();
-  await expect(page.getByRole('region', { name: 'Secret words' })).toHaveText('No matches');
+  await page.getByText('Words you can guess (1)').click();
+  await expect(page.getByRole('region', { name: 'Words you can guess' })).toHaveText('BLOAT');
+  await page.getByText('Words that can be the answer (0)').click();
+  await expect(page.getByRole('region', { name: 'Words that can be the answer' })).toHaveText(
+    'No matches',
+  );
   await page.getByRole('searchbox').fill('float');
-  await expect(page.getByRole('region', { name: 'Secret words' })).toHaveText('FLOAT');
+  await expect(page.getByRole('region', { name: 'Words that can be the answer' })).toHaveText(
+    'FLOAT',
+  );
 });
 
 test('credits are short, with the full license one click away', async ({ page }) => {

@@ -2,7 +2,8 @@ import { expect, type Page, test } from '@playwright/test';
 import { button, openSolo } from './helpers.ts';
 
 const SCRIPT = 'https://challenges.cloudflare.com/turnstile/v0/api.js*';
-const FAILED = "Couldn't check that you're human. An ad blocker may be in the way.";
+const FAILED =
+  "Couldn't check that you're human. If you use an ad blocker, turn it off and try again.";
 
 type Outcome = 'pass' | 'error' | 'unsupported' | 'puzzle' | 'late-puzzle' | 'silence';
 
@@ -208,7 +209,7 @@ test('a search that can make no guest gives up instead of checking again', async
   });
   await openDuel(page);
   await button(page, 'Find a match, 1 against 1').click();
-  await expect(page.getByText('Duels are unavailable right now')).toBeVisible();
+  await expect(page.getByText("Duels aren't working right now. Try again later.")).toBeVisible();
   await expect(button(page, 'Find a match, 1 against 1')).toBeVisible();
   await page.waitForTimeout(1_500);
   expect(signUps).toBe(1);

@@ -158,7 +158,7 @@ export function SoloGame({
           Reset this game?
         </h2>
         <p id="reset-note" className="pt-1 pb-5 text-xl text-muted">
-          Clear the board and start with a new word. This won't count as a loss.
+          You'll start over with a new word. This won't count as a loss.
         </p>
         <div className="flex flex-wrap gap-3">
           <button type="button" className="action" onClick={() => resetDialog.current?.close()}>
@@ -170,7 +170,7 @@ export function SoloGame({
         </div>
       </dialog>
       {!canSave && (
-        <p className="bg-panel px-3 py-2 text-center">Progress won't be saved in this browser</p>
+        <p className="bg-panel px-3 py-2 text-center">This browser can't save your game</p>
       )}
       {isReviewing ? (
         <main className="flex flex-col items-center py-3">
@@ -189,7 +189,7 @@ export function SoloGame({
               revealedRow={revealedRow}
             />
             <p aria-live="polite" className="min-h-7 text-xl">
-              {refusal || (game.isHard && !isStarted && 'You must use every clue you find')}
+              {refusal || (game.isHard && !isStarted && 'Reuse every letter you find')}
               <span className="sr-only">{!refusal && announcement(game, rows)}</span>
             </p>
           </div>

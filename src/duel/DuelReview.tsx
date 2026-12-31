@@ -94,8 +94,8 @@ export function Accuracy({
   value: ReturnType<typeof matchAccuracy>;
 }) {
   let text = 'No guesses';
-  if (value === 'pending') text = 'Analyzing';
-  else if (value === 'failed') text = 'Unavailable';
+  if (value === 'pending') text = 'Checking';
+  else if (value === 'failed') text = "Couldn't rate";
   else if (value !== null) text = `${value.toFixed(1)}%`;
   return (
     <div className="min-w-0 border-2 border-line bg-panel px-4 py-3">

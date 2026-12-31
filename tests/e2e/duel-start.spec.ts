@@ -156,7 +156,7 @@ test('problems show next to their field and go away when you type', async ({ bro
   await button(alex, 'Start').click();
   await inRoundOne(maya);
   await joinRoom(noah, code, 'Noah');
-  await expect(codeField(noah)).toHaveAccessibleDescription('That room has already started');
+  await expect(codeField(noah)).toHaveAccessibleDescription('That game has already started');
 });
 
 test('an app that cannot reach the server says so', async ({ browser }) => {
@@ -164,7 +164,7 @@ test('an app that cannot reach the server says so', async ({ browser }) => {
   await page.route('**/duel-api/**', (route) => route.abort());
   await nameField(page).fill('Alex');
   await button(page, 'Create a room').click();
-  await expect(page.getByText('Duels are unavailable right now')).toBeVisible();
+  await expect(page.getByText("Duels aren't working right now. Try again later.")).toBeVisible();
 });
 
 test('the name is remembered', async ({ browser }) => {

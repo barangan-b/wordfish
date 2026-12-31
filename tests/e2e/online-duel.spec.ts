@@ -4,7 +4,8 @@ import { button, guess, openSolo, tiles } from './helpers.ts';
 
 // The normal build, which plays through Supabase. playwright.config.ts keeps it out of reach.
 
-const unavailable = (page: Page) => page.getByText('Duels are unavailable right now');
+const unavailable = (page: Page) =>
+  page.getByText("Duels aren't working right now. Try again later.");
 const FILE = /supabaseClient-[^/]*\.js$/;
 
 async function openDuel(page: Page) {

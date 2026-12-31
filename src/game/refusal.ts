@@ -27,6 +27,6 @@ export function refusalFor({ rows, draft, isHard }: Attempt): string | null {
   if (!missed) return null;
   const letter = missed.letter.toUpperCase();
   return missed.spot === undefined
-    ? `Guess must contain ${letter}`
+    ? `You must use the letter ${letter}`
     : `${PLACES[missed.spot]} letter must be ${letter}`;
 }

@@ -145,7 +145,7 @@ test('the host removes a player after a question', async ({ browser }) => {
   await joinRoom(leo, code, 'Leo');
   const question = alex.getByRole('dialog', { name: 'Remove Leo?' });
   await button(alex, 'Remove Leo').click();
-  await question.getByRole('button', { name: 'Stay' }).click();
+  await question.getByRole('button', { name: 'Cancel' }).click();
   await expect(question).toHaveCount(0);
   await expect(button(alex, 'Remove Leo')).toBeFocused();
 
@@ -236,7 +236,7 @@ test('a new code that cannot be made says so', async ({ browser }) => {
   await createRoom(page);
   await page.route('**/duel_new_code', (route) => route.abort());
   await button(page, 'New code').click();
-  await expect(page.getByText('Duels are unavailable right now')).toBeVisible();
+  await expect(page.getByText("Duels aren't working right now. Try again later.")).toBeVisible();
 });
 
 test('the code can be copied', async ({ browser }) => {

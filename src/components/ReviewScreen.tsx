@@ -45,7 +45,7 @@ function Accuracy({ reviews }: { reviews: ReviewState[] }) {
   const done = reviews.filter((review): review is MoveReview => typeof review === 'object');
   const isComplete = done.length === reviews.length;
   if (!isComplete) {
-    return reviews.includes('failed') ? null : <p className="text-xl text-muted">Analyzing</p>;
+    return reviews.includes('failed') ? null : <p className="text-xl text-muted">Checking</p>;
   }
   return (
     <p className="text-right">

@@ -121,7 +121,7 @@ export function SearchScreen(props: SearchScreenProps) {
 
   let status = 'Looking for another player';
   if (!isConnected) status = 'Reconnecting';
-  else if (isQuiet) status = "It's quiet right now. A private room with a friend may be faster.";
+  else if (isQuiet) status = 'Nobody yet. Keep waiting, or play a friend in a room.';
 
   return (
     <div className="mx-auto min-h-dvh max-w-[26rem] px-4 pb-4">

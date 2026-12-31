@@ -140,8 +140,8 @@ test('running out of guesses gives the other player the round', async ({ browser
   }
   await Promise.all(
     [
-      [alex, 'You ran out, so Maya gets the point'] as const,
-      [maya, 'Alex ran out, so you get the point'] as const,
+      [alex, 'You are out of guesses, so Maya gets the point'] as const,
+      [maya, 'Alex is out of guesses, so you get the point'] as const,
     ].map(async ([page, text]) => {
       await expect(page.getByRole('heading', { name: text })).toBeInViewport({ ratio: 1 });
       await expect(
@@ -281,7 +281,7 @@ test('leaving asks first', async ({ browser }) => {
   const { alex, maya } = await startMatch(browser);
   await button(alex, 'Leave').click();
   const dialog = alex.getByRole('dialog', { name: 'Leave the duel?' });
-  await expect(dialog).toContainText('Maya gets the win');
+  await expect(dialog).toContainText('Maya will win');
   await alex.keyboard.type('crane');
   await dialog.getByRole('button', { name: 'Keep playing' }).click();
   expect(await tiles(alex, 1)).toEqual(Array(5).fill('Empty'));

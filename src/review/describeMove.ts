@@ -41,47 +41,48 @@ export function explainRating(move: MoveReview): string {
   const word = played.word.toUpperCase();
   const result =
     after === 0
-      ? `${word} solved it with ${before} possible answers left.`
+      ? `${word} was right. There were ${before} possible answers.`
       : after === before
-        ? `${word} ruled out no possible answers.`
-        : `${word} narrowed the list from ${before} to ${after}.`;
+        ? `${word} didn’t rule out any answers.`
+        : `${word} cut the possible answers from ${before} to ${after}.`;
   if (badge === 'book')
-    return `${word} is a strong opener because it usually rules out many answers, whatever the secret word is.`;
+    return `${word} is a strong first word. It usually rules out a lot of answers.`;
   if (badge === 'great')
-    return `${result} Going from at least ${THRESHOLDS.greatFrom} choices to a win or a single answer with a turn left earns Great.`;
+    return `${result} That earns Great, because there were ${THRESHOLDS.greatFrom} or more to start with.`;
   if (badge === 'brilliant')
-    return `${word} couldn’t win this turn, but testing those letters was much stronger than trying any of the ${before} possible answers. It left ${after}.`;
+    return `${word} couldn’t be the answer, but it tested letters that helped far more than trying to win. It cut the possible answers from ${before} to ${after}.`;
   if (finalPair?.includes(played.word)) {
-    return `Only ${finalPair[0].toUpperCase()} and ${finalPair[1].toUpperCase()} fit. Either had a 50/50 chance to win, so both earn Best.`;
+    return `Only ${finalPair[0].toUpperCase()} and ${finalPair[1].toUpperCase()} still fit. It was a coin flip, so either one gets Best.`;
   }
   if (badge === 'best') {
-    if (before === 1 && after === 0) return `${word} was the only answer that fit every clue.`;
-    if (after === 0)
-      return `${result} Solving earns full credit, even if other guesses looked stronger beforehand.`;
+    if (before === 1 && after === 0) return `${word} was the only word that still fit.`;
+    if (after === 0) return `${result} Finding the word always gets full marks.`;
     return move.quality >= THRESHOLDS.best
-      ? `${word} was one of the strongest choices based on the clues so far. It left ${after} possible ${after === 1 ? 'answer' : 'answers'}.`
-      : `${result} That result alone earned full credit.`;
+      ? `${word} was one of the strongest guesses here. It left ${after} possible ${after === 1 ? 'answer' : 'answers'}.`
+      : `${result} That is such a good result that it gets Best.`;
   }
-  if (guessesLeft === 1)
-    return `${word} couldn’t be the answer. On the last turn, there’s no chance to use new clues.`;
+  if (guessesLeft === 1) return `${word} couldn’t be the answer, and it was the last guess.`;
   if (badge === 'good') {
     if (move.quality >= THRESHOLDS.good)
-      return `${result} It was a strong choice, though other guesses offered better odds of solving or narrowing the list.`;
+      return `${result} It was a strong guess, but not the strongest.`;
     if (after === before && move.learned.kind === 'found')
-      return `${result} It still found a new clue with enough turns to try every remaining answer.`;
-    return `${result} The clues it gave earned extra credit toward Good.`;
+      return `${result} But it found a new clue, and there were enough guesses to try every answer left.`;
+    return `${result} That helped enough to get Good.`;
   }
   if (move.isUnlikelyAnswer)
-    return `${result} It fits the clues, so it gets partial credit even though it’s outside the secret word list.`;
+    return `${result} It fits the clues, so it gets some credit. But this game never uses it as the answer.`;
+  if (finalPair && after === 2)
+    return `Only ${finalPair[0].toUpperCase()} and ${finalPair[1].toUpperCase()} still fit. ${word} didn’t show which one was right.`;
   if (before === 1)
-    return `Only ${move.best.word.toUpperCase()} fit all the clues. Playing ${word} used a turn without solving it.`;
-  const alternative = move.best.word.toUpperCase();
+    return `Only ${move.best.word.toUpperCase()} still fit. ${word} used up a guess.`;
+  const better = strongerWord(move) ?? move.best;
+  const alternative = better.word.toUpperCase();
   if (guessesLeft === 2)
-    return `With two turns left, ${word} gave a ${chanceToWin(played, before)}% chance to win with the right follow-up. ${alternative} gave ${chanceToWin(move.best, before)}%.`;
+    return `There were two guesses left. ${word} gave a ${chanceToWin(played, before)}% chance to win. ${alternative} would have given ${chanceToWin(better, before)}%.`;
   const typical = (guess: Suggestion) => Math.max(1, Math.round(before / 2 ** guess.entropy));
-  if (typical(played) > typical(move.best))
-    return `${result} From those clues, ${word} usually leaves about ${typical(played)} choices. ${alternative} usually leaves about ${typical(move.best)}.`;
-  return `${result} ${alternative} offered a stronger chance to solve or narrow the list.`;
+  if (typical(played) > typical(better))
+    return `${result} Here, ${word} usually leaves about ${typical(played)} answers. ${alternative} usually leaves about ${typical(better)}.`;
+  return `${result} ${alternative} would have been stronger.`;
 }
 
 /**
@@ -99,7 +100,7 @@ export function describeMove(
       headline: 'Solved',
       isSolved,
       rows: [
-        { label: 'Rated as a move', value: badgeName, badge: move.badge },
+        { label: 'Rating', value: badgeName, badge: move.badge },
         move.badge === 'great'
           ? { label: GREAT_REASON, value: `Solved from ${move.candidateCount} answers` }
           : { label: 'Possible answers', value: `${move.candidateCount} before this guess` },
@@ -119,13 +120,13 @@ export function describeMove(
   if (move.isUnlikelyAnswer) {
     rows.push({
       label: isTheirs ? 'About their guess' : 'About your guess',
-      value: 'Accepted guess only. Outside the secret word list.',
+      value: 'Real word, but never the answer',
     });
   }
   const better = betterGuess(move);
   if (move.finalPair && move.remainingCount === 2) {
     rows.push({
-      label: '50/50 before this guess',
+      label: 'It had to be',
       value: move.finalPair.map((word) => word.toUpperCase()).join(' or '),
     });
   } else if (better) rows.push({ label: 'Better guess', value: better });
@@ -135,42 +136,45 @@ export function describeMove(
 function answersLeft({ candidateCount, remainingCount, best }: MoveReview): string {
   return candidateCount === 1
     ? `Only ${best.word.toUpperCase()} was left`
-    : `${candidateCount} to ${remainingCount}`;
+    : `${candidateCount} before, ${remainingCount} after`;
 }
 
 function guessResult(move: MoveReview): string {
   const { played, learned, candidateCount, guessesLeft } = move;
   if (guessesLeft === 1) return played.value === 1 ? 'Could have won' : 'Could not win';
   if (guessesLeft === 2 && candidateCount > 1) {
-    return `${chanceToWin(played, candidateCount)}% chance to win from here`;
+    return `${chanceToWin(played, candidateCount)}% chance to win`;
   }
   return whatItTaught(learned);
 }
 
 function whatItTaught({ kind, lettersRuledOut }: Learned): string {
   if (kind === 'found') return 'Found a new clue';
-  if (kind === 'nothing') return 'Nothing new';
+  if (kind === 'nothing') return 'No new clue';
   if (lettersRuledOut === 0) return 'Ruled out a spot';
   return `Ruled out ${lettersRuledOut} ${lettersRuledOut === 1 ? 'letter' : 'letters'}`;
 }
 
 const TOP_BADGES: Badge[] = ['book', 'brilliant', 'great', 'best'];
 
+/** A stronger guess, if there is one. Prefers a word the player is likely to know. */
+const strongerWord = ({ played, best, everyday }: MoveReview): Suggestion | undefined =>
+  [everyday, best].find(({ value }) => value > played.value);
+
 /** One stronger word, or null when there is nothing useful to suggest. */
 function betterGuess(move: MoveReview): string | null {
-  const { played, best, everyday, candidateCount, remainingCount, guessesLeft } = move;
+  const { candidateCount, remainingCount, guessesLeft } = move;
   // With one answer left, the card has already named it.
   if (TOP_BADGES.includes(move.badge) || candidateCount === 1) return null;
 
-  // Prefer a word the player is likely to know.
-  const better = [everyday, best].find(({ value }) => value > played.value);
+  const better = strongerWord(move);
   if (!better) return null;
 
   const word = better.word.toUpperCase();
   if (guessesLeft === 1) return `${word}, could have won`;
-  if (guessesLeft === 2) return `${word}, ${chanceToWin(better, candidateCount)}% chance`;
+  if (guessesLeft === 2) return `${word}, ${chanceToWin(better, candidateCount)}% chance to win`;
   const typical = Math.max(1, Math.round(candidateCount / 2 ** better.entropy));
-  return typical < remainingCount ? `${word}, usually leaves about ${typical}` : null;
+  return typical < remainingCount ? `${word}, would leave about ${typical}` : null;
 }
 
 function chanceToWin({ buckets }: Suggestion, candidateCount: number): number {

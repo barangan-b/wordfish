@@ -15,7 +15,7 @@ test('says why a word is refused', () => {
 });
 test('hard mode names the clue that was missed', () => {
   expect(refusalFor(attempt(true, ['night'], 'thing'))).toBe('2nd letter must be I');
-  expect(refusalFor(attempt(true, ['stare'], 'cloud'))).toBe('Guess must contain T');
+  expect(refusalFor(attempt(true, ['stare'], 'cloud'))).toBe('You must use the letter T');
   expect(refusalFor(attempt(true, ['stare'], 'light'))).toBeNull();
 });
 test('hard mode needs only the colors, as in a duel', () => {

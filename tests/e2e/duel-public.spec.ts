@@ -72,7 +72,7 @@ test('two strangers find each other and play', async ({ browser }) => {
 
 test('no name is needed, and a typed one is still there afterwards', async ({ browser }) => {
   const page = await openDuel(browser);
-  await expect(page.getByText('Strangers see a made-up name')).toBeVisible();
+  await expect(page.getByText("Strangers won't see this name")).toBeVisible();
   await findMatch(page);
   await expect(looking(page)).toBeVisible();
   await button(page, 'Cancel').click();
@@ -158,7 +158,7 @@ test('a server that is down from the start is not searched forever', async ({ br
   const page = await openDuel(browser);
   await page.route('**/duel_find_match', (route) => route.abort());
   await findMatch(page);
-  await expect(page.getByText('Duels are unavailable right now')).toBeVisible();
+  await expect(page.getByText("Duels aren't working right now. Try again later.")).toBeVisible();
   await expect(startScreen(page)).toBeVisible();
 });
 
@@ -243,7 +243,7 @@ test('after a while the search suggests a private room', async ({ browser }) => 
   await expect(looking(page)).toBeVisible();
   await page.clock.runFor(2_000);
   await expect(
-    page.getByText("It's quiet right now. A private room with a friend may be faster."),
+    page.getByText('Nobody yet. Keep waiting, or play a friend in a room.'),
   ).toBeVisible();
 });
 
@@ -253,7 +253,7 @@ test('an app with other word lists is told to update', async ({ browser }) => {
     route.fulfill({ json: { match: null, problem: 'old-version' } }),
   );
   await findMatch(page);
-  await expect(page.getByText('This version is too old for duels')).toBeVisible();
+  await expect(page.getByText('Update the app to play duels')).toBeVisible();
   await expect(button(page, 'Update')).toBeVisible();
   await expect(startScreen(page)).toBeVisible();
 });
@@ -262,7 +262,7 @@ test('the ready player searches on when the other is not ready in time', async (
   const { alex, maya } = await pair(browser);
   await typeReady(alex);
   await expect(searching(alex)).toBeVisible({ timeout: 10_000 });
-  await expect(alex.getByText("Your opponent wasn't ready")).toBeVisible();
+  await expect(alex.getByText("The other player wasn't ready")).toBeVisible();
   await expect(startScreen(maya)).toBeVisible();
   await expect(maya.getByText("You weren't ready in time")).toBeVisible();
 });
@@ -272,7 +272,7 @@ test('a stranger who cancels sends you back to searching', async ({ browser }) =
   await button(maya, 'Cancel').click();
   await expect(startScreen(maya)).toBeVisible();
   await expect(searching(alex)).toBeVisible();
-  await expect(alex.getByText('Your opponent left')).toBeVisible();
+  await expect(alex.getByText('The other player left')).toBeVisible();
   // Straight on to the next stranger.
   await findMatch(maya);
   await expect(gettingReady(alex)).toBeVisible();

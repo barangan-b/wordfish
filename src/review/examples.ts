@@ -19,7 +19,7 @@ export const examples: Record<Badge, Example> = {
     turn: 1,
     before: 2000,
     after: 216,
-    why: 'Even with five gray tiles, CRANE rules out most of the list in one go.',
+    why: 'No letter is in the word, but that still rules out most of the answers.',
   },
   brilliant: {
     answer: 'dusky',
@@ -29,7 +29,7 @@ export const examples: Record<Badge, Example> = {
     turn: 3,
     before: 8,
     after: 1,
-    why: 'Hard mode requires S. MIDST keeps it and reuses I, which you know is out. Testing D, M and T this way leaves only DUSKY.',
+    why: 'MIDST can’t be the answer, because I is already out. But it tests D, M and T in one go. Now only DUSKY fits.',
   },
   great: {
     answer: 'plate',
@@ -38,7 +38,7 @@ export const examples: Record<Badge, Example> = {
     turn: 2,
     before: 39,
     after: 1,
-    why: 'SLATE locks in the last four letters. Only PLATE fits all the clues.',
+    why: 'SLATE gets the last four letters right. Now only PLATE fits.',
   },
   best: {
     answer: 'light',
@@ -47,7 +47,7 @@ export const examples: Record<Badge, Example> = {
     turn: 2,
     before: 86,
     after: 6,
-    why: 'STARE found T. POINT puts it in the right spot and tests four new letters. Only six answers fit.',
+    why: 'POINT moves the T to the right spot and tests four new letters. Now only 6 words fit.',
   },
   good: {
     answer: 'light',
@@ -56,7 +56,7 @@ export const examples: Record<Badge, Example> = {
     turn: 2,
     before: 86,
     after: 14,
-    why: 'HUMID finds H and I, but skips the T from STARE. Trying POINT here would also test where T goes and leave just six answers.',
+    why: 'HUMID finds H and I, but it doesn’t use the T you found. POINT does, and would have left only 6 words.',
   },
   inaccuracy: {
     answer: 'light',
@@ -65,7 +65,7 @@ export const examples: Record<Badge, Example> = {
     turn: 2,
     before: 86,
     after: 40,
-    why: 'FUZZY cuts the list in half, but it skips the T you found and tests Z twice.',
+    why: 'FUZZY rules out about half of the words. But it doesn’t use the T you found, and it has Z twice.',
   },
   mistake: {
     answer: 'float',
@@ -74,7 +74,7 @@ export const examples: Record<Badge, Example> = {
     turn: 3,
     before: 2,
     after: 2,
-    why: 'ALONE repeats letters you already tested. It tells you nothing new about FLOAT or GLOAT.',
+    why: 'The word was FLOAT or GLOAT. ALONE can’t tell you which one.',
   },
   blunder: {
     answer: 'light',
@@ -83,6 +83,6 @@ export const examples: Record<Badge, Example> = {
     turn: 2,
     before: 216,
     after: 202,
-    why: 'CRANE ruled out C, R and E. CREEK spends four tiles on those letters and tests only K.',
+    why: 'You already knew that C, R and E are not in the word. CREEK uses them again and tests only one new letter, K.',
   },
 };

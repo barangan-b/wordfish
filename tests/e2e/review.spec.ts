@@ -36,20 +36,22 @@ test('a win is reviewed guess by guess', async ({ page }) => {
 
   await expect(card(page, 1).getByRole('heading')).toHaveAccessibleName('Book');
   await expect(card(page, 2).getByRole('heading')).toHaveAccessibleName('Good');
-  await expectRow(page, 2, 'Possible answers', '86 to 14');
+  await expectRow(page, 2, 'Possible answers', '86 before, 14 after');
   await expectRow(page, 2, 'Your guess', 'Found a new clue');
-  await expectRow(page, 2, 'Better guess', 'POINT, usually leaves about 3');
+  await expectRow(page, 2, 'Better guess', 'POINT, would leave about 3');
   await expect(card(page, 1).getByText('Better guess')).toHaveCount(0);
   await expect(page.getByText(/\bbits\b/i)).toHaveCount(0);
   await expect(card(page, 3).getByRole('heading')).toHaveAccessibleName('Solved');
   await expect(card(page, 3).getByRole('definition').first()).toContainText('Great');
   const good = card(page, 2).getByRole('button', { name: 'Good' });
   await good.click();
-  await expect(card(page, 2).getByText(/HUMID narrowed the list from 86 to 14/)).toBeVisible();
+  await expect(
+    card(page, 2).getByText(/HUMID cut the possible answers from 86 to 14/),
+  ).toBeVisible();
   await good.press('Enter');
   await expect(good).toHaveAttribute('aria-expanded', 'false');
   await card(page, 3).getByRole('button', { name: 'Great' }).click();
-  await expect(card(page, 3).getByText(/LIGHT solved it with 14/)).toBeVisible();
+  await expect(card(page, 3).getByText(/LIGHT was right. There were 14/)).toBeVisible();
 });
 
 test('rare badges say why, and still fit on a small phone', async ({ page }) => {
@@ -95,10 +97,10 @@ test('playing never waits for the analysis', async ({ page }) => {
   await openGame(page, 'light');
   await guess(page, 'stare', 'humid', 'light');
   await button(page, 'See review').click();
-  await expect(card(page, 1).getByText('Analyzing')).toBeVisible();
+  await expect(card(page, 1).getByText('Checking')).toBeVisible();
   release();
   await expect(page.getByText('96.0%')).toBeVisible();
-  await expect(page.getByText('Analyzing')).toHaveCount(0);
+  await expect(page.getByText('Checking')).toHaveCount(0);
 });
 
 test('a late analysis never lands in the next game', async ({ page }) => {
@@ -119,8 +121,8 @@ test('a broken analyzer says so instead of loading forever', async ({ page }) =>
   await openGame(page, 'light');
   await guess(page, 'light');
   await button(page, 'See review').click();
-  await expect(card(page, 1).getByText("Couldn't analyze this guess")).toBeVisible();
-  await expect(page.getByText('Analyzing')).toHaveCount(0);
+  await expect(card(page, 1).getByText("Couldn't rate this guess")).toBeVisible();
+  await expect(page.getByText('Checking')).toHaveCount(0);
 });
 
 test('underwater victory appears only on a fresh win', async ({ page }) => {

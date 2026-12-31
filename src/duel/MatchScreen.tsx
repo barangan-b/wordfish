@@ -131,7 +131,7 @@ export function MatchScreen({ duel, them, round, onLeave }: MatchScreenProps) {
           onStay={() => setIsLeaving(false)}
           onAct={onLeave}
         >
-          {them.name} gets the win.
+          {them.name} will win.
         </QuestionDialog>
       )}
     </div>

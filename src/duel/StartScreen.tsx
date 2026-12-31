@@ -109,7 +109,7 @@ export function StartScreen({
           <Field
             id="duel-name"
             label="Name"
-            hint={inviteCode ? undefined : 'Strangers see a made-up name'}
+            hint={inviteCode ? undefined : "Strangers won't see this name"}
             value={name}
             error={errorIn('name')}
             input={nameInput}

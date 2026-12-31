@@ -27,8 +27,8 @@ const MATCH_OVER = 'That match is over';
 
 /** Why Play again led to an empty room and not to the others. */
 const APART: Partial<Record<ProblemCode, string>> = {
-  started: 'The others have already started, so this is a new room',
-  'room-full': "The others' room is full, so this is a new one",
+  started: 'The others started without you. This is a new room.',
+  'room-full': "The others' room is full. This is a new room.",
 };
 
 /** One group, from the room to the result. */

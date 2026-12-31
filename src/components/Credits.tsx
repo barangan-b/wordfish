@@ -14,7 +14,7 @@ export function Credits() {
         <div>
           <h3 className="text-xl text-ink">SCOWL</h3>
           <p>
-            The common words that secret words come from. By Kevin Atkinson, with help from Alan
+            The common words that the answers come from. By Kevin Atkinson, with help from Alan
             Beale and others. Copyright 2000-2016 Kevin Atkinson.
           </p>
         </div>

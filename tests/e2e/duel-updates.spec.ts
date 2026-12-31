@@ -211,7 +211,7 @@ test('a refused old version can update at once', async ({ context, site }) => {
   );
   await openDuelScreen(page);
   await findMatch(page);
-  await expect(page.getByText('This version is too old for duels')).toBeVisible();
+  await expect(page.getByText('Update the app to play duels')).toBeVisible();
   site.release();
   await button(page, 'Update').click();
   await expect(page).toHaveTitle('Version 2');
@@ -261,7 +261,7 @@ test('an update that fails says so, and the app goes on', async ({ context, site
   await expect(button(page, 'Update')).toBeVisible();
   site.goOffline();
   await button(page, 'Update').click();
-  await expect(page.getByText("Couldn't update. Check your connection.")).toBeVisible();
+  await expect(page.getByText("Couldn't update. Check your internet.")).toBeVisible();
   await button(page, 'Back to home').click();
   await openSolo(page);
 });

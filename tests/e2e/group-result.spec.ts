@@ -113,7 +113,7 @@ test('the review rates your own guesses in every round', async ({ browser }) => 
   await expect(review.getByText(`The word was ${last.toUpperCase()}`)).toBeVisible();
   const card = review.getByRole('listitem');
   await expect(card).toHaveCount(1);
-  await expect(card).toContainText('Rated as');
+  await expect(card).toContainText('Rating');
 
   const solo = await host.context().newPage();
   await openGame(solo, last);
@@ -121,7 +121,7 @@ test('the review rates your own guesses in every round', async ({ browser }) => 
   await solo.keyboard.press('Enter');
   await button(solo, 'See review').click();
   const soloCard = solo.getByRole('region', { name: 'Review' }).getByRole('listitem');
-  await expect(soloCard).toContainText('Rated as');
+  await expect(soloCard).toContainText('Rating');
   expect(await card.innerText()).toBe(await soloCard.innerText());
 });
 
@@ -188,7 +188,7 @@ test('a host who comes back too late hears why the new room is empty', async ({ 
   await expect(playerList(maya)).toHaveCount(0);
 
   await button(alex, 'Play again').click();
-  const why = alex.getByText('The others have already started, so this is a new room');
+  const why = alex.getByText('The others started without you. This is a new room.');
   await expect(why).toBeVisible();
   // It has nothing to say to someone who isn't alone any more.
   await addPlayers(alex, await alex.getByTestId('room-code').innerText(), ['Ana']);
@@ -203,7 +203,7 @@ test('Play again says when the server is out of reach, and works afterwards', as
   for (const other of others) await other.leave();
   await host.route('**/duel_play_again', (route) => route.abort());
   await button(host, 'Play again').click();
-  await expect(host.getByText('Duels are unavailable right now')).toBeVisible();
+  await expect(host.getByText("Duels aren't working right now. Try again later.")).toBeVisible();
   await host.unroute('**/duel_play_again');
   await button(host, 'Play again').click();
   await expect(host.getByTestId('room-code')).toBeVisible();

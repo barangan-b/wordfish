@@ -12,7 +12,7 @@ export function resultText({ winner, reason }: Result, name: string) {
   const loser = winner === 'me' ? name : 'You';
   const details: Record<EndReason, string> = {
     points: 'First to 5 points',
-    rounds: winner ? 'Ahead after the last round' : 'Level after the last round',
+    rounds: winner ? 'Most points after the last round' : 'Same points after the last round',
     left: `${loser} left`,
     disconnected: `${loser} lost connection`,
     abandoned: 'Both players lost connection',
@@ -28,6 +28,6 @@ export function roundWinnerText({ winner, mine, theirs }: DuelRound, name: strin
   const isSolved = (isMine ? mine : theirs).at(-1)?.colors === SOLVED;
   if (isSolved) return `${isMine ? 'You' : name} got it first`;
   return isMine
-    ? `${name} ran out, so you get the point`
-    : `You ran out, so ${name} gets the point`;
+    ? `${name} is out of guesses, so you get the point`
+    : `You are out of guesses, so ${name} gets the point`;
 }

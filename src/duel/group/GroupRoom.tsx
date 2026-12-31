@@ -124,7 +124,7 @@ export function GroupRoom({ vibration, group, isExpired, notice, onLeave }: Grou
       {asked && isAsking && (
         <QuestionDialog
           title={`Remove ${asked.name}?`}
-          stay="Stay"
+          stay="Cancel"
           act="Remove"
           onStay={() => setAsked(null)}
           onAct={() => run(group.remove(asked))}

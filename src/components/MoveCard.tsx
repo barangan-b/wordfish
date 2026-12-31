@@ -48,9 +48,9 @@ export function MoveCard({ number, row, isSolved, review, isTheirs }: MoveCardPr
           className="[--tile:min(11vw,42px)]"
         />
         {review === 'pending' ? (
-          <p className="text-xl text-muted">Analyzing</p>
+          <p className="text-xl text-muted">Checking</p>
         ) : review === 'failed' ? (
-          <p className="text-xl">Couldn't analyze this guess</p>
+          <p className="text-xl">Couldn't rate this guess</p>
         ) : (
           <h3 className="text-2xl font-semibold">{isSolved ? 'Solved' : rating}</h3>
         )}

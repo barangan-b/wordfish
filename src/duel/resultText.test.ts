@@ -6,9 +6,9 @@ import type { EndReason } from './types.ts';
 test.each<['me' | 'them' | null, EndReason, string, string]>([
   ['me', 'points', 'You win', 'First to 5 points'],
   ['them', 'points', 'Maya wins', 'First to 5 points'],
-  ['me', 'rounds', 'You win', 'Ahead after the last round'],
-  ['them', 'rounds', 'Maya wins', 'Ahead after the last round'],
-  [null, 'rounds', 'Draw', 'Level after the last round'],
+  ['me', 'rounds', 'You win', 'Most points after the last round'],
+  ['them', 'rounds', 'Maya wins', 'Most points after the last round'],
+  [null, 'rounds', 'Draw', 'Same points after the last round'],
   ['me', 'left', 'You win', 'Maya left'],
   ['them', 'left', 'Maya wins', 'You left'],
   ['me', 'disconnected', 'You win', 'Maya lost connection'],
@@ -25,7 +25,11 @@ test('a round names the winner, and why they got the point', () => {
     roundWinnerText(roundView(changes), 'Maya');
   expect(text({ winner: 'me', mine: solve })).toBe('You got it first');
   expect(text({ winner: 'them', theirs: solve })).toBe('Maya got it first');
-  expect(text({ winner: 'me', theirs: misses })).toBe('Maya ran out, so you get the point');
-  expect(text({ winner: 'them', mine: misses })).toBe('You ran out, so Maya gets the point');
+  expect(text({ winner: 'me', theirs: misses })).toBe(
+    'Maya is out of guesses, so you get the point',
+  );
+  expect(text({ winner: 'them', mine: misses })).toBe(
+    'You are out of guesses, so Maya gets the point',
+  );
   expect(text({ winner: null })).toBe('Nobody got it');
 });

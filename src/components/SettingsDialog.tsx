@@ -110,15 +110,15 @@ export function SettingsDialog({ settings, onChange, onClose }: SettingsDialogPr
 }
 
 const MOVE_GUIDE = {
-  book: 'Start with a word that usually rules out lots of answers.',
+  book: 'A strong first word.',
   brilliant:
-    'With 4+ answers left, use a turn to test letters. This must help far more than trying any possible answer.',
-  great: 'Go from 10 or more answers to a win, or leave just one with a turn to spare.',
-  best: 'Make one of the strongest guesses. Either answer in a 50/50 counts.',
-  good: 'Find a new clue while you still have time to try every answer left.',
-  inaccuracy: 'You made some progress, but another guess could have helped more.',
-  mistake: 'Your guess did little to narrow down the answers or help you win.',
-  blunder: 'You wasted a turn, like repeating a wrong guess on your last try.',
+    'With 4 or more possible answers, you played a word that couldn’t win. But it helped far more than trying to win.',
+  great: 'There were 10 or more possible answers. You won, or left just one with a guess to spare.',
+  best: 'One of the strongest guesses, or the winning word. If only two words are left, either one counts.',
+  good: 'A helpful guess, but not the strongest.',
+  inaccuracy: 'It helped a little. Another word would have helped more.',
+  mistake: 'It barely helped.',
+  blunder: 'A wasted guess, like playing the same wrong word again on your last try.',
 } satisfies Record<Badge, string>;
 
 function GameExample({ badge }: { badge: Badge }) {
@@ -130,7 +130,7 @@ function GameExample({ badge }: { badge: Badge }) {
       </summary>
       <div className="mb-2 border-l-2 border-line pl-2">
         <p>
-          {hard ? 'Hard' : 'Normal'} mode · Secret word{' '}
+          {hard ? 'Hard' : 'Normal'} mode · The answer is{' '}
           <strong className="text-ink">{answer.toUpperCase()}</strong>
         </p>
         <ol className="my-3 space-y-1.5">
@@ -154,8 +154,8 @@ function GameExample({ badge }: { badge: Badge }) {
           ))}
         </ol>
         <p className="text-ink">
-          {guesses[turn - 1].toUpperCase()} · Possible answers {before.toLocaleString('en-US')} →{' '}
-          {after}
+          {guesses[turn - 1].toUpperCase()} · Possible answers: {before.toLocaleString('en-US')}{' '}
+          before, {after} after
         </p>
         <p className="mt-1">{why}</p>
       </div>
@@ -168,14 +168,14 @@ function WordLists() {
   const [open, setOpen] = useState(false);
   return (
     <details onToggle={(event) => setOpen(event.currentTarget.open)}>
-      <summary className="cursor-pointer py-2 text-xl">Word lists and grading</summary>
+      <summary className="cursor-pointer py-2 text-xl">Words and badges</summary>
       <p className="text-muted">
-        Accepted guesses are words you can play. Only words on the secret list can be the answer.
+        The answer is always a common word. You can guess rare words too.
       </p>
       <details className="my-3 border-y border-line">
-        <summary className="cursor-pointer py-3 text-xl">How to get each badge</summary>
+        <summary className="cursor-pointer py-3 text-xl">What the badges mean</summary>
         <p className="text-muted">
-          You get credit for a smart guess or a helpful result, whichever scores higher.
+          Every guess gets a badge. Smart guesses score well, and so do lucky ones.
         </p>
         <dl className="py-3 space-y-3">
           {(Object.keys(MOVE_GUIDE) as Badge[]).map((badge) => (
@@ -193,19 +193,19 @@ function WordLists() {
         </dl>
       </details>
       <label className="block">
-        Search both lists
+        Find a word
         <input
           type="search"
           value={query}
           onChange={(event) => setQuery(event.target.value)}
           className="block w-full min-h-11 border border-line bg-panel px-3 my-2"
-          placeholder="Enter a word or part of one"
+          placeholder="Type a word or part of one"
         />
       </label>
       {open && (
         <>
-          <WordList title="Accepted guesses" words={allowed} query={query} />
-          <WordList title="Secret words" words={answers} query={query} />
+          <WordList title="Words you can guess" words={allowed} query={query} />
+          <WordList title="Words that can be the answer" words={answers} query={query} />
         </>
       )}
     </details>

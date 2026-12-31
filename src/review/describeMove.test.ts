@@ -20,9 +20,9 @@ describe('a normal turn', () => {
       headline: 'Good',
       isSolved: false,
       rows: [
-        { label: 'Possible answers', value: '86 to 14' },
+        { label: 'Possible answers', value: '86 before, 14 after' },
         { label: 'Your guess', value: 'Found a new clue' },
-        { label: 'Better guess', value: 'POINT, usually leaves about 3' },
+        { label: 'Better guess', value: 'POINT, would leave about 3' },
       ],
     });
   });
@@ -37,7 +37,7 @@ describe('a normal turn', () => {
 
   test('still suggests a better start after a weak opener', () => {
     const [fuzzy] = movesOf('light', 'fuzzy');
-    expect(rowsOf(fuzzy, false)['Better guess']).toBe('RAISE, usually leaves about 34');
+    expect(rowsOf(fuzzy, false)['Better guess']).toBe('RAISE, would leave about 34');
   });
 
   test('suggests nothing that would usually have left as many answers', () => {
@@ -56,7 +56,7 @@ describe('a normal turn', () => {
       headline: 'Solved',
       isSolved: true,
       rows: [
-        { label: 'Rated as a move', value: 'Best', badge: 'best' },
+        { label: 'Rating', value: 'Best', badge: 'best' },
         { label: 'Possible answers', value: '4 before this guess' },
       ],
     });
@@ -79,7 +79,7 @@ describe('the rare badges say why', () => {
   test('Great on a winning guess shows how many answers it was solved from', () => {
     const [, light] = movesOf('light', 'stare', 'light');
     expect(describeMove(light, true).rows).toEqual([
-      { label: 'Rated as a move', value: 'Great', badge: 'great' },
+      { label: 'Rating', value: 'Great', badge: 'great' },
       { label: 'Why it’s Great', value: 'Solved from 86 answers' },
     ]);
   });
@@ -91,7 +91,7 @@ describe('the rare badges say why', () => {
       isSolved: false,
       rows: [
         { label: 'Why it’s Brilliant', value: 'Gave up a win now to learn more' },
-        { label: 'Possible answers', value: '8 to 1' },
+        { label: 'Possible answers', value: '8 before, 1 after' },
         { label: 'Your guess', value: 'Found a new clue' },
       ],
     });
@@ -119,30 +119,36 @@ describe('what the guess taught', () => {
     expect(lesson('ruledOut', 5)).toBe('Ruled out 5 letters');
     expect(lesson('ruledOut', 1)).toBe('Ruled out 1 letter');
     expect(lesson('ruledOut', 0)).toBe('Ruled out a spot');
-    expect(lesson('nothing', 0)).toBe('Nothing new');
+    expect(lesson('nothing', 0)).toBe('No new clue');
   });
 });
 
 test('explains a word that fits every clue but is not a likely answer', () => {
   const [, dight, light] = movesOf('light', 'bight', 'dight', 'light');
-  expect(rowsOf(dight, false)['About your guess']).toBe(
-    'Accepted guess only. Outside the secret word list.',
-  );
+  expect(rowsOf(dight, false)['About your guess']).toBe('Real word, but never the answer');
   expect(rowsOf(light, true)).not.toHaveProperty('About your guess');
 });
 
 test('explains why a clue earned Good and either 50/50 choice earns Best', () => {
   const moves = movesOf('float', 'cloud', 'atone', 'bloat', 'gloat', 'float');
-  expect(explainRating(moves[2])).toContain('enough turns to try every remaining answer');
-  expect(explainRating(moves[3])).toContain('Either had a 50/50 chance');
-  expect(explainRating(moves[4])).toContain('only answer');
+  expect(explainRating(moves[2])).toContain('enough guesses to try every answer left');
+  expect(explainRating(moves[3])).toContain('either one gets Best');
+  expect(explainRating(moves[4])).toContain('only word that still fit');
+});
+
+test('says when a guess did not settle which of two words is right', () => {
+  const [, , alone] = movesOf('float', 'cloud', 'atone', 'alone');
+  expect(alone.badge).toBe('mistake');
+  expect(explainRating(alone)).toBe(
+    'Only FLOAT and GLOAT still fit. ALONE didn’t show which one was right.',
+  );
 });
 
 test('shows both equally strong choices when BLOAT leaves both answers', () => {
   const move = movesOf('float', 'cloud', 'atone', 'bloat', 'float')[2];
   expect(move.badge).toBe('good');
   const rows = rowsOf(move, false);
-  expect(rows['50/50 before this guess']).toBe('FLOAT or GLOAT');
+  expect(rows['It had to be']).toBe('FLOAT or GLOAT');
   expect(rows).not.toHaveProperty('Better guess');
 });
 
@@ -151,13 +157,20 @@ describe('when guesses run out', () => {
 
   test('shows the chance to win with two guesses left', () => {
     // Five answers left, and NIGHT only separates itself from the rest: 2 of 5.
-    expect(rowsOf(trap[4], false)['Your guess']).toBe('40% chance to win from here');
-    expect(rowsOf(trap[4], false)['Better guess']).toMatch(/^[A-Z]{5}, 100% chance$/);
+    expect(rowsOf(trap[4], false)['Your guess']).toBe('40% chance to win');
+    expect(rowsOf(trap[4], false)['Better guess']).toMatch(/^[A-Z]{5}, 100% chance to win$/);
+  });
+
+  test('names the same better word on the card and in the explanation', () => {
+    for (const move of trap.slice(1, 5)) {
+      const word = rowsOf(move, false)['Better guess'].slice(0, 5);
+      expect(explainRating(move)).toContain(`${word} `);
+    }
   });
 
   test('says only whether the word could win on the last guess', () => {
     const rows = rowsOf(trap[5], false);
-    expect(rows['Possible answers']).toBe('4 to 3');
+    expect(rows['Possible answers']).toBe('4 before, 3 after');
     expect(rows['Your guess']).toBe('Could have won');
     expect(rows).not.toHaveProperty('Better guess');
   });
@@ -178,7 +191,7 @@ describe('when only one likely answer is left', () => {
       { label: 'Your guess', value: 'Ruled out 5 letters' },
     ]);
     expect(rowsOf(moves[3], false)['Your guess']).toBe('Found a new clue');
-    expect(rowsOf(moves[4], false)['Your guess']).toBe('Nothing new');
+    expect(rowsOf(moves[4], false)['Your guess']).toBe('No new clue');
   });
   test('says a wasted last guess could not win', () => {
     expect(rowsOf(moves[5], false)['Your guess']).toBe('Could not win');
