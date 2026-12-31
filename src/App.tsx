@@ -9,6 +9,7 @@ import { wasInDuel } from './duel/resume.ts';
 import { gameReducer } from './game/gameReducer.ts';
 import { loadLatestGame } from './storage/games.ts';
 import { DEFAULT_SETTINGS, loadSettings, type Settings, saveSettings } from './storage/settings.ts';
+import { afterUpdate, lookForUpdate, useHoldUpdates, useUpdates } from './updates.ts';
 import { useIsOnline } from './useIsOnline.ts';
 
 const backend = duelBackend();
@@ -37,7 +38,7 @@ export function App() {
   /** The app was closed during a duel, and opened there again by itself. */
   const [isReopened, setIsReopened] = useState(() => !readInvite() && wasInDuel());
   const [screen, setScreen] = useState<'home' | 'solo' | 'duel'>(
-    isReopened || readInvite() ? 'duel' : 'home',
+    isReopened || readInvite() ? 'duel' : (afterUpdate?.screen ?? 'home'),
   );
   const [isReady, setIsReady] = useState(false);
   const [canSave, setCanSave] = useState(true);
@@ -65,6 +66,12 @@ export function App() {
     document.documentElement.dataset.contrast = settings.highContrast ? 'high' : 'normal';
   }, [settings.highContrast]);
 
+  /** A solo game has been started and isn't over. */
+  const canContinue = game.status === 'playing' && game.guesses.length > 0;
+  const isGameSafe = canSave || !canContinue;
+  useUpdates(screen, isReady && screen === 'home' && !isSettingsOpen && isGameSafe);
+  useHoldUpdates(screen === 'solo');
+
   const changeSettings = (next: Settings) => {
     setSettings(next);
     saveSettings(next).catch(() => setCanSave(false));
@@ -88,10 +95,13 @@ export function App() {
       {screen !== 'home' && <Water scene="play" />}
       {screen === 'home' && (
         <HomeScreen
-          canContinue={game.status === 'playing' && game.guesses.length > 0}
+          canContinue={canContinue}
           duel={isOnline ? 'ready' : 'offline'}
           onSolo={openSolo}
-          onDuel={() => setScreen('duel')}
+          onDuel={() => {
+            lookForUpdate();
+            setScreen('duel');
+          }}
           onSettings={openSettings}
         />
       )}

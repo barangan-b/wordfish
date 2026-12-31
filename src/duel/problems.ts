@@ -3,6 +3,8 @@ import type { ProblemCode } from './types.ts';
 /** Shown when the server can't be reached. */
 export const NO_ANSWER = 'Duels are unavailable right now';
 
+export const TOO_OLD = 'This version is too old for duels';
+
 /** What to tell the player. Codes without a text need none, because the screen shows what is new. */
 const TEXTS: Partial<Record<ProblemCode, string>> = {
   'bad-name': 'Use 2 to 12 letters or numbers',
@@ -11,7 +13,7 @@ const TEXTS: Partial<Record<ProblemCode, string>> = {
   'room-full': 'That room is full',
   'own-room': "That's your own room",
   'already-playing': "You're already in a duel",
-  'old-version': 'To update Wordfish, close it everywhere and open it again',
+  'old-version': TOO_OLD,
   started: 'That room has already started',
   'not-ready': 'Type READY first',
   'not-enough-players': 'Wait for another player to get ready',

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { HomeTitle } from '../components/HomeTitle.tsx';
 import type { Settings } from '../storage/settings.ts';
+import { afterUpdate, forgetTyped, useHoldUpdates } from '../updates.ts';
 import type { DuelApi } from './api.ts';
 import { DuelMatch } from './DuelMatch.tsx';
 import { GroupMatch } from './group/GroupMatch.tsx';
@@ -37,10 +38,15 @@ export default function DuelApp(props: DuelAppProps) {
   /** Set while looking for a stranger. */
   const [search, setSearch] = useState<{ isHard: boolean; notice: string } | null>(null);
   /** A name that was typed, but not used yet. */
-  const [typedName, setTypedName] = useState<string | null>(null);
+  const [typedName, setTypedName] = useState<string | null>(afterUpdate?.name || null);
+  /** A code that was typed before an update. */
+  const [typedCode, setTypedCode] = useState(afterUpdate?.code ?? '');
   const [isLooking, setIsLooking] = useState(true);
   /** Something to say on the start screen or in a new room. */
   const [notice, setNotice] = useState('');
+
+  useEffect(forgetTyped, []);
+  useHoldUpdates(isLooking || search !== null || match !== null);
 
   const open = useCallback(
     (found: DuelView | GroupView | null) => {
@@ -53,6 +59,7 @@ export default function DuelApp(props: DuelAppProps) {
       }
       if (next) {
         setInvite('');
+        setTypedCode('');
         onInviteHandled();
       }
       rememberDuel(next);
@@ -166,6 +173,7 @@ export default function DuelApp(props: DuelAppProps) {
         api={api}
         inviteCode={invite}
         name={typedName ?? settings.duelName}
+        code={typedCode}
         notice={notice}
         onMatch={(next, name) => {
           setNotice('');

@@ -16,8 +16,9 @@ export default defineConfig(async ({ mode }) => ({
     react(),
     tailwindcss(),
     VitePWA({
-      // A new version waits until the app is fully closed, so it never reloads mid-game.
+      // A new version waits until `src/updates.ts` lets it start, so it never reloads mid-game.
       registerType: 'prompt',
+      injectRegister: false,
       workbox: { globPatterns: ['**/*.{js,css,html,json,woff2,png,svg,webp}'] },
       manifest: {
         id: '/',

@@ -240,7 +240,7 @@ Rules:
 ### Service Worker & Updates
 
 * The default precache covers only `js`, `css`, and `html`. Explicitly include every other file type shipped separately (`json`, `woff2`, `png`, `svg`).
-* **Never reload mid-game.** A new version downloads in the background and activates once the app is fully closed and reopened. Phase 2 adds an update prompt.
+* **Never reload mid-game.** A new version downloads in the background and takes over on the home screen, or when the player presses **Update** on the Duel screen. See [the design](docs/superpowers/specs/2027-01-01-app-updates-design.md).
 
 ### Known Limits
 

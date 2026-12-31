@@ -2,7 +2,7 @@ import { type FormEvent, useEffect, useRef, useState } from 'react';
 import { HomeTitle } from '../components/HomeTitle.tsx';
 import { ModePicker } from '../components/ModePicker.tsx';
 import type { DuelApi } from './api.ts';
-import { NO_ANSWER, problemText } from './problems.ts';
+import { NO_ANSWER, problemText, TOO_OLD } from './problems.ts';
 import {
   type DuelReply,
   type DuelView,
@@ -10,12 +10,15 @@ import {
   matchIn,
   type ProblemCode,
 } from './types.ts';
+import { UpdateLine } from './UpdateLine.tsx';
 
 interface StartScreenProps {
   api: DuelApi;
   inviteCode: string;
   /** The name used last time, or empty. */
   name: string;
+  /** What to fill in when there is no invite. */
+  code: string;
   notice: string;
   onMatch: (match: DuelView | GroupView, name: string) => void;
   /** Looks for a stranger. The name isn't used, but stays in its field for later. */
@@ -34,13 +37,14 @@ export function StartScreen({
   api,
   inviteCode,
   name: lastName,
+  code: lastCode,
   notice,
   onMatch,
   onSearch,
   onHome,
 }: StartScreenProps) {
   const [name, setName] = useState(lastName);
-  const [code, setCode] = useState(inviteCode);
+  const [code, setCode] = useState(inviteCode || lastCode);
   const [isHard, setIsHard] = useState(false);
   const [problem, setProblem] = useState<Problem>({ field: 'none', text: notice });
   const [isBusy, setIsBusy] = useState(false);
@@ -86,6 +90,8 @@ export function StartScreen({
     setProblem({ field: 'none', text: '' });
     change();
   };
+  const isTooOld = problem.text === TOO_OLD;
+  const updateLine = <UpdateLine isTooOld={isTooOld} name={name} code={code} />;
   const errorIn = (field: Problem['field']) => (problem.field === field ? problem.text : '');
 
   return (
@@ -96,8 +102,9 @@ export function StartScreen({
       <main className="flex flex-col">
         <h2 className="pb-2 text-3xl font-semibold">{inviteCode ? 'Join a room' : 'Duel'}</h2>
         <p role="status" className="pb-2 empty:hidden">
-          {errorIn('none')}
+          {!isTooOld && errorIn('none')}
         </p>
+        {isTooOld && updateLine}
         <div className="grid grid-cols-1 gap-x-3 min-[360px]:grid-cols-[minmax(0,1fr)_auto]">
           <Field
             id="duel-name"
@@ -154,6 +161,8 @@ export function StartScreen({
             Join
           </button>
         </form>
+        {/* Below the rest, so nothing moves under a finger. */}
+        {!isTooOld && updateLine}
       </main>
     </div>
   );
