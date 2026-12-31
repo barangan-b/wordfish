@@ -210,7 +210,8 @@ export function createSupabaseApi(
     leave: (id) => call('duel_leave', { match_id: id }),
     rematch: (id) => call('duel_rematch', { match_id: id }),
     start: (id) => call('duel_start', { match_id: id }),
-    removePlayer: (id, seat) => call('duel_remove_player', { match_id: id, seat }),
+    removePlayer: (id, seat, name) =>
+      call('duel_remove_player', { match_id: id, seat, player_name: name }),
     newCode: (id) => call('duel_new_code', { match_id: id }),
     playAgain: (id) => call('duel_play_again', { match_id: id }),
 

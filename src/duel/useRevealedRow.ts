@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 /** How long a row takes to flip, and what waited for it to appear. As in `index.css`. */
 const FLIP_TIME = 1_400;
@@ -20,4 +20,13 @@ export function useIsFlipping(revealedRow: number): boolean {
     return () => clearTimeout(timer);
   }, [revealedRow]);
   return revealedRow >= 0 && doneRow !== revealedRow;
+}
+
+/** What to show meanwhile: the value from before the row began to flip. */
+export function useSettled<T>(value: T, isFlipping: boolean): T {
+  const settled = useRef(value);
+  useEffect(() => {
+    if (!isFlipping) settled.current = value;
+  });
+  return isFlipping ? settled.current : value;
 }

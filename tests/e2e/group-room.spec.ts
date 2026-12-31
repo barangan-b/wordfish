@@ -225,6 +225,20 @@ test('a saved name joins directly from an invitation', async ({ browser }) => {
   await expect(friend).toHaveURL('/');
 });
 
+test('an invitation goes before a room of your own', async ({ browser }) => {
+  const [alex, maya] = await Promise.all([openDuel(browser), openDuel(browser)]);
+  const old = await createRoom(alex, 'Alex');
+  const code = await createRoom(maya, 'Maya');
+  await alex.goto(`/?join=${code}`);
+  await expect(alex.getByText('Waiting for the host to start')).toBeVisible();
+  await expect(playerList(maya).getByRole('listitem')).toHaveCount(2);
+
+  // One that can't be joined leaves the player where they are.
+  await alex.goto(`/?join=${old}`);
+  await expect(alex.getByText('Waiting for the host to start')).toBeVisible();
+  await expect(playerList(alex).getByRole('listitem')).toHaveCount(2);
+});
+
 test('a reload returns to the room, and to home once it is closed', async ({ browser }) => {
   const page = await openDuel(browser);
   const code = await createRoom(page);

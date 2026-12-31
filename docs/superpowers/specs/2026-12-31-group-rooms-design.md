@@ -102,7 +102,7 @@ An invite link still opens the shorter page with only a name and the code.
 - The code always works, whether the switch is on or off, until the room is full or has started.
 - Strangers don't see the code. With it they could come back as a friend and read typed names.
 - **The code lasts 10 minutes, counted from the last player who joined (proposed).** After that, or whenever they like, the host can get a new code, and the old one stops working. Nobody is removed, and an open room stays in the list.
-- **Someone away for 2 minutes loses their seat (proposed),** so the host can go to a chat app to send the code. A host who is alone keeps theirs until the code runs out.
+- **Someone away for 2 minutes loses their seat (proposed),** so the host can go to a chat app to send the code. A host who is alone keeps theirs until the code runs out, and has 2 minutes again from the moment someone joins.
 - If the host leaves or loses their seat, the player who has been in the room longest becomes host.
 - A removed player can't come back to the same room.
 - One room, search or match per player, as today.
@@ -179,7 +179,7 @@ An invite link still opens the shorter page with only a name and the code.
 | `join_group(code, name)` | Joins with a code |
 | `open_groups()` | The open rooms list. Holds no codes and no typed names |
 | `join_open_group(id)` | Joins from the list under a made-up name. Refused if the switch has been turned off |
-| `set_open(id, open)`, `remove_player(id, seat)`, `new_code(id)`, `start(id)` | For the host only. The server checks |
+| `set_open(id, open)`, `remove_player(id, seat, name)`, `new_code(id)`, `start(id)` | For the host only. The server checks |
 | `play_again(id)` | Opens the next room, or joins it if it exists |
 
 Guessing, heartbeats, leaving, opening a match and finding the current one use today's functions.

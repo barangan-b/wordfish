@@ -137,7 +137,7 @@ export function GroupRoom({ group, isExpired, onLeave }: GroupRoomProps) {
           stay="Stay"
           act="Remove"
           onStay={() => setAsked(null)}
-          onAct={() => run(group.remove(asked.seat))}
+          onAct={() => run(group.remove(asked))}
         />
       )}
     </div>

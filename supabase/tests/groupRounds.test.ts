@@ -242,11 +242,14 @@ describe('leaving a match', () => {
   });
 
   test('is final, and frees the player for another match', async () => {
-    const { id, guests } = await startGroup(db, 3);
+    const { id, code, guests } = await fillGroup(db, 3);
+    groupOf(await startIt(db, guests[0], id));
     await leave(guests[2], id);
     await expect(get(guests[2], id)).rejects.toThrow('Not in this match');
     await expect(solve(guests[2], id)).rejects.toThrow('Not in this match');
     expect(await current(guests[2])).toEqual({ match: null });
+    // Not even with the code.
+    expect(await joinGroup(db, guests[2], code)).toEqual({ match: null, problem: 'started' });
     const other = await fillGroup(db, 1);
     expect((await joinGroup(db, guests[2], other.code)).problem).toBeUndefined();
   });
@@ -422,7 +425,11 @@ describe('playing again', () => {
     const { id, guests } = await finished();
     const room = groupOf(await again(guests[0], id));
     await again(guests[1], id);
-    await db.call(guests[0], 'duel_remove_player', { match_id: room.id, seat: 2 });
+    await db.call(guests[0], 'duel_remove_player', {
+      match_id: room.id,
+      seat: 2,
+      player_name: 'Player2',
+    });
     expect(groupOf(await again(guests[1], id)).id).not.toBe(room.id);
     // The others still find each other.
     expect(groupOf(await again(guests[2], id)).id).toBe(room.id);

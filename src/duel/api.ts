@@ -27,7 +27,8 @@ export interface DuelApi {
   rematch(id: string): Promise<DuelReply>;
   /** The next three are for the host. With two in the room, the reply to `start` has a duel. */
   start(id: string): Promise<DuelReply>;
-  removePlayer(id: string, seat: number): Promise<DuelReply>;
+  /** Does nothing if someone with another name has the seat by now. */
+  removePlayer(id: string, seat: number, name: string): Promise<DuelReply>;
   newCode(id: string): Promise<DuelReply>;
   /** Opens the group's next room, or joins it if someone else did. */
   playAgain(id: string): Promise<DuelReply>;

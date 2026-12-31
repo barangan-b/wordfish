@@ -482,7 +482,11 @@ begin
   elsif v_match.kind = 'group' and not p_knows_groups then
     return duel.reply(null, null, 'old-version');
   elsif v_match.kind = 'group' then
-    if duel.seat_of(v_target, v_user) is not null then
+    -- Whoever left the match is out for good, although their seat stays for the ranking.
+    if exists (
+      select 1 from duel.players p
+      where p.match_id = v_target and p.user_id = v_user and not p.gave_up
+    ) then
       return duel.reply(v_target, duel.seat_of(v_target, v_user));
     elsif v_match.status = 'playing' then
       return duel.reply(null, null, 'started');
@@ -672,9 +676,10 @@ begin
     where p.match_id = p_match and p.seat <> v_match.host_seat
       and p.seen_at <= v_now - v_settings.seat_for;
     -- A host without company keeps the room, or sharing its code from another app would lose it.
+    -- Someone joining is what brings them back, so they have as long again from then.
     delete from duel.players p
     where p.match_id = p_match and p.seat = v_match.host_seat
-      and p.seen_at <= v_now - v_settings.seat_for
+      and greatest(p.seen_at, v_match.code_from) <= v_now - v_settings.seat_for
       and exists (select 1 from duel.players o where o.match_id = p_match and o.seat <> p.seat);
     if v_match.code_from + v_settings.code_expires <= v_now and not exists (
       select 1 from duel.players p
@@ -933,7 +938,8 @@ as $$
   from duel.matches m where m.id = p_match
 $$;
 
-create function duel.remove_player(p_match uuid, p_seat int) returns jsonb
+/* Takes the name too, because someone else may have taken the seat since the host looked. */
+create function duel.remove_player(p_match uuid, p_seat int, p_name text) returns jsonb
 language plpgsql security definer set search_path = ''
 as $$
 declare
@@ -944,7 +950,7 @@ begin
   perform duel.arrive(p_match, v_seat);
   v_problem := duel.host_problem(p_match, v_seat);
   if v_problem is null and p_seat <> v_seat then
-    delete from duel.players p where p.match_id = p_match and p.seat = p_seat
+    delete from duel.players p where p.match_id = p_match and p.seat = p_seat and p.name = p_name
     returning p.user_id into v_user;
     if found then
       insert into duel.removed_players (match_id, user_id) values (p_match, v_user);
@@ -1218,9 +1224,9 @@ returns jsonb
 language sql security invoker set search_path = ''
 as $$ select duel.join_group(room_code, player_name, list_version) $$;
 
-create function public.duel_remove_player(match_id uuid, seat int) returns jsonb
+create function public.duel_remove_player(match_id uuid, seat int, player_name text) returns jsonb
 language sql security invoker set search_path = ''
-as $$ select duel.remove_player(match_id, seat) $$;
+as $$ select duel.remove_player(match_id, seat, player_name) $$;
 
 create function public.duel_new_code(match_id uuid) returns jsonb
 language sql security invoker set search_path = ''
@@ -1253,14 +1259,14 @@ revoke execute on function
   duel.end_group_round(uuid),
   duel.advance_group(uuid),
   duel.host_problem(uuid, smallint),
-  duel.remove_player(uuid, int),
+  duel.remove_player(uuid, int, text),
   duel.new_code(uuid),
   duel.start(uuid),
   duel.leave_group(uuid, smallint),
   duel.play_again(uuid),
   public.duel_create_group(text, boolean, text),
   public.duel_join_group(text, text, text),
-  public.duel_remove_player(uuid, int),
+  public.duel_remove_player(uuid, int, text),
   public.duel_new_code(uuid),
   public.duel_start(uuid),
   public.duel_play_again(uuid)
@@ -1270,8 +1276,8 @@ grant execute on function
   public.duel_create_group(text, boolean, text),
   duel.join_group(text, text, text),
   public.duel_join_group(text, text, text),
-  duel.remove_player(uuid, int),
-  public.duel_remove_player(uuid, int),
+  duel.remove_player(uuid, int, text),
+  public.duel_remove_player(uuid, int, text),
   duel.new_code(uuid),
   public.duel_new_code(uuid),
   duel.start(uuid),

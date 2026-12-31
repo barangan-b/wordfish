@@ -74,7 +74,9 @@ export default function DuelApp(props: DuelAppProps) {
       if (isGone) return;
       const last = reply && matchIn(reply);
       const isWaste = last !== null && !isGroup(last) && (isSearch(last) || isOldRoom(last));
-      if (reply && invite && (!last || last.status === 'finished' || isWaste)) {
+      /** The server takes the player out of it once they are in the other room. */
+      const oldRoom = last && isGroup(last) && last.status === 'waiting' ? last : null;
+      if (reply && invite && (!last || last.status === 'finished' || isWaste || oldRoom)) {
         // A friend goes before strangers.
         if (isWaste) await api.leave(last.id).catch(() => {});
         if (isGone) return;
@@ -83,6 +85,7 @@ export default function DuelApp(props: DuelAppProps) {
           if (isGone) return;
           const room = joined && matchIn(joined);
           if (room) open(room);
+          else if (oldRoom) open(oldRoom);
           else setNotice(joined?.problem ? problemText(joined.problem) : NO_ANSWER);
         }
       } else if (reply) {

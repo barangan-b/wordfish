@@ -25,8 +25,8 @@ const get = (player: string, id: string) => db.call(player, 'duel_get_match', { 
 const current = (player: string) => db.call(player, 'duel_current');
 const leave = (player: string, id: string) => db.call(player, 'duel_leave', { match_id: id });
 const newCode = (player: string, id: string) => db.call(player, 'duel_new_code', { match_id: id });
-const remove = (player: string, id: string, seat: number) =>
-  db.call(player, 'duel_remove_player', { match_id: id, seat });
+const remove = (player: string, id: string, seat: number, name = `Player${seat}`) =>
+  db.call(player, 'duel_remove_player', { match_id: id, seat, player_name: name });
 const sweep = () => db.sql.query('select duel.sweep()');
 const statusOf = async (id: string) => {
   const { rows } = await db.sql.query<{ status: string }>(
@@ -155,6 +155,16 @@ describe('the host', () => {
     expect(await current(guests[1])).toEqual({ match: null });
   });
 
+  test('removes nobody else when the seat has changed hands', async () => {
+    const { id, code, guests } = await fillGroup(db, 3);
+    await leave(guests[1], id);
+    const late = guest();
+    expect(groupOf(await joinGroup(db, late, code, 'Late')).mySeat).toBe(2);
+    // The host was asked about Player2.
+    await remove(guests[0], id, 2);
+    expect(await namesIn(late, id)).toEqual(['Player1', 'Player3', 'Late']);
+  });
+
   test('is followed by whoever waited longest', async () => {
     const { id, code, guests } = await fillGroup(db, 3);
     expect(await leave(guests[1], id)).toEqual({ match: null });
@@ -202,6 +212,19 @@ describe('leaving', () => {
     await passGroup(db, { id, guests: [guests[1]] }, 121_000);
     expect(groupOf(await get(guests[1], id))).toMatchObject({ hostSeat: 2, mySeat: 2 });
     expect(await namesIn(guests[1], id)).toEqual(['Player2']);
+  });
+
+  test('a host who took long to share the code has 2 minutes from the first friend', async () => {
+    const { id, code, guests } = await fillGroup(db, 1);
+    await db.moveClock(3 * 60_000);
+    const friend = guest();
+    groupOf(await joinGroup(db, friend, code));
+    await passGroup(db, { id, guests: [friend] }, 119_000);
+    expect(groupOf(await get(friend, id)).hostSeat).toBe(1);
+    expect(groupOf(await heartbeat(db, guests[0], id))).toMatchObject({ hostSeat: 1, mySeat: 1 });
+
+    await passGroup(db, { id, guests: [friend] }, 121_000);
+    expect(groupOf(await get(friend, id)).hostSeat).toBe(2);
   });
 
   test('a host alone keeps the room until the code runs out', async () => {

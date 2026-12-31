@@ -208,9 +208,13 @@ test('on a computer the list beside the board has the ranking', async ({ browser
   await others[0].guess(word);
   await play(host, word);
   await expect(message(host, 'The word was')).toBeVisible();
-  await expect.poll(names).toEqual(['Leo', 'Maya', 'You']);
-  await expect(entry(host, 'Leo')).toContainText('3 points (+3)');
   await expect(keyboard(host)).toHaveCount(0);
+  // All at once, because the list changes only after the flip, and the next round follows soon.
+  await expect(playerList(host).getByRole('listitem')).toHaveText([
+    /Leo.*3 points \(\+3\)/,
+    /Maya.*2 points \(\+2\)/,
+    /You.*1 point \(\+1\)/,
+  ]);
 });
 
 test('a player who leaves or loses connection is marked, and the round goes on', async ({
@@ -278,6 +282,33 @@ test('nothing gives the result away before the tiles have flipped', async ({ bro
     });
   expect(await waits()).toBe(0);
   await expect.poll(waits).toBe(1);
+});
+
+test('the list beside the board waits for the tiles too', async ({ browser }) => {
+  const { host, others } = await startGroupMatch(browser, ['Alex', 'Maya', 'Leo'], {
+    viewport: WIDE,
+  });
+  const word = await secretWord(host);
+  await others[0].guess(word);
+  await others[1].guess(word);
+  await expect(entry(host, 'Leo, solved')).toBeVisible();
+  const seen = await host.evaluateHandle(() => {
+    const list = document.querySelector('.group-list') as HTMLElement;
+    const states: { hasPoints: boolean; hasFlipped: boolean }[] = [];
+    new MutationObserver(() => {
+      const row = document.querySelector('[aria-label="Guess 1"]');
+      const isFlipping = row
+        ?.getAnimations({ subtree: true })
+        .some((each) => each.playState === 'running');
+      states.push({ hasPoints: list.textContent.includes('(+'), hasFlipped: !isFlipping });
+    }).observe(document.body, { childList: true, subtree: true, characterData: true });
+    return states;
+  });
+  await guess(host, word);
+  await expect(entry(host, 'Maya')).toContainText('3 points (+3)');
+  const states = await seen.jsonValue();
+  expect(states.some(({ hasFlipped }) => !hasFlipped)).toBe(true);
+  expect(states.filter(({ hasPoints, hasFlipped }) => hasPoints && !hasFlipped)).toEqual([]);
 });
 
 test('with reduced motion nothing moves', async ({ browser }) => {

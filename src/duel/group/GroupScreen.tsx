@@ -9,7 +9,7 @@ import { isDone } from '../duelReducer.ts';
 import { QuestionDialog } from '../QuestionDialog.tsx';
 import { Timer } from '../ScoreBar.tsx';
 import type { GroupRound, GroupView } from '../types.ts';
-import { useIsFlipping, useRevealedRow } from '../useRevealedRow.ts';
+import { useIsFlipping, useRevealedRow, useSettled } from '../useRevealedRow.ts';
 import { PlayerList } from './PlayerList.tsx';
 import { PlayerStrip } from './PlayerStrip.tsx';
 import { Ranking } from './Ranking.tsx';
@@ -44,6 +44,8 @@ export function GroupScreen({ group, round, onLeave }: GroupScreenProps) {
   const gains = isReveal ? gainsIn(round, view.mySeat) : null;
   const message = isReveal || isWaiting ? messageFor(view, round, others, isReveal) : null;
   const lateClass = isFlipping ? 'after-flip' : '';
+  // New points and places would tell how the guess went before its tiles do.
+  const list = useSettled({ players: view.players, others, gains }, isFlipping);
   /** After the last round, the result is only a moment away. */
   const isDecided = view.status === 'finished';
 
@@ -106,7 +108,7 @@ export function GroupScreen({ group, round, onLeave }: GroupScreenProps) {
         )}
       </div>
 
-      <PlayerList players={view.players} mySeat={view.mySeat} others={others} gains={gains} />
+      <PlayerList {...list} mySeat={view.mySeat} />
 
       <p role="status" className="sr-only">
         {useFinishes(round.number, others, isDone(round))}

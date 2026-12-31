@@ -149,12 +149,12 @@ test('a guess reaches the others through the live channel', async () => {
 test("a removed player's requests are refused", async () => {
   const { id, code, players } = await openRoom();
   const seat = players.find(({ name }) => name === 'Maya')?.seat ?? 0;
-  expect(names(groupOf(await alex.api.removePlayer(id, seat)))).toEqual(['Alex', 'Leo']);
+  expect(names(groupOf(await alex.api.removePlayer(id, seat, 'Maya')))).toEqual(['Alex', 'Leo']);
   const requests: (() => Promise<DuelReply>)[] = [
     () => maya.api.getMatch(id),
     () => maya.api.heartbeat(id),
     () => maya.api.start(id),
-    () => maya.api.removePlayer(id, 1),
+    () => maya.api.removePlayer(id, 1, 'Alex'),
     () => maya.api.newCode(id),
   ];
   for (const request of requests) expect((await request()).problem).toBe('no-match');

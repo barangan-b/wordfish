@@ -115,7 +115,7 @@ describe('calls', () => {
     await api.leave('m1');
     await api.rematch('m1');
     await api.start('m1');
-    await api.removePlayer('m1', 3);
+    await api.removePlayer('m1', 3, 'Cleo');
     await api.newCode('m1');
     await api.playAgain('m1');
     const list_version = wordListVersion;
@@ -130,7 +130,7 @@ describe('calls', () => {
       ['duel_leave', { match_id: 'm1' }],
       ['duel_rematch', { match_id: 'm1' }],
       ['duel_start', { match_id: 'm1' }],
-      ['duel_remove_player', { match_id: 'm1', seat: 3 }],
+      ['duel_remove_player', { match_id: 'm1', seat: 3, player_name: 'Cleo' }],
       ['duel_new_code', { match_id: 'm1' }],
       ['duel_play_again', { match_id: 'm1' }],
     ]);
@@ -235,7 +235,7 @@ describe('calls', () => {
     expect(await api.leave('m1')).toEqual(gone);
     expect(await api.rematch('m1')).toEqual(gone);
     expect(await api.start('m1')).toEqual(gone);
-    expect(await api.removePlayer('m1', 3)).toEqual(gone);
+    expect(await api.removePlayer('m1', 3, 'Cleo')).toEqual(gone);
     expect(await api.newCode('m1')).toEqual(gone);
     expect(await api.playAgain('m1')).toEqual(gone);
     expect(client.auth.signInAnonymously).not.toHaveBeenCalled();

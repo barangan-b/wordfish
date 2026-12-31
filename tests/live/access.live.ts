@@ -28,7 +28,7 @@ const aboutMatch = (): [string, object][] => [
   ['duel_leave', { match_id: id }],
   ['duel_rematch', { match_id: id }],
   ['duel_start', { match_id: id }],
-  ['duel_remove_player', { match_id: id, seat: 1 }],
+  ['duel_remove_player', { match_id: id, seat: 1, player_name: 'Alex' }],
   ['duel_new_code', { match_id: id }],
   ['duel_play_again', { match_id: id }],
 ];
