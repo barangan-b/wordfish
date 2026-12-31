@@ -1,0 +1,15 @@
+# Codex settings for this folder only. Codex reads them once the owner trusts the project.
+# There are no secrets here: each server asks for a sign-in, which is stored outside the repo.
+# The names are unique on purpose, so no sign-in is shared with another project.
+
+# wordfish-dev, for developing and tests.
+[mcp_servers.supabase-wordfish]
+url = "https://mcp.supabase.com/mcp?project_ref=nwpjuhkjqyfvzssiqpxb"
+
+# wordfish-prod, with real players. Look, don't touch.
+[mcp_servers.supabase-wordfish-prod]
+url = "https://mcp.supabase.com/mcp?project_ref=vsdzdtbjdiulqtccvoqt&read_only=true"
+
+# Current documentation for libraries.
+[mcp_servers.context7-wordfish]
+url = "https://mcp.context7.com/mcp"
