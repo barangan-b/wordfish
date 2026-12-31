@@ -2,8 +2,8 @@ import { randomUUID } from 'node:crypto';
 import { type Browser, expect, type Page } from '@playwright/test';
 import wordListVersion from '../../src/data/version.json' with { type: 'json' };
 import type { DuelReply, GroupView } from '../../src/duel/types.ts';
-import { createRoom, openDuel } from './duels.ts';
-import { button } from './helpers.ts';
+import { createRoom, openDuel, PHONE } from './duels.ts';
+import { button, guess, tiles } from './helpers.ts';
 
 // Helpers for tests with a whole group. Only the players whose screen matters get a browser.
 
@@ -102,3 +102,41 @@ export async function openRoom(
 export const startGroup = (host: Page) => button(host, 'Start').click();
 
 export const playerList = (page: Page) => page.getByRole('list', { name: 'Players' });
+
+/** Waits until a round takes guesses. */
+export async function groupRoundIsOpen(page: Page, round: number): Promise<void> {
+  await expect(page.getByText(`Round ${round} of 5`)).toBeVisible();
+  // Letters typed during the countdown don't count.
+  await expect(page.getByTestId('countdown')).toHaveCount(0);
+  await expect(page.getByRole('region', { name: 'Keyboard' })).toBeVisible();
+}
+
+/** A group in round 1, seen by its host, on a phone unless told otherwise. */
+export async function startGroupMatch(
+  browser: Browser,
+  names: string[],
+  options: Parameters<typeof openDuel>[1] = {},
+) {
+  const room = await openRoom(browser, names, { viewport: PHONE, ...options });
+  await startGroup(room.host);
+  await groupRoundIsOpen(room.host, 1);
+  return room;
+}
+
+/** Plays six wrong words. */
+export async function runOut(player: Player, misses: string[]): Promise<void> {
+  for (const word of misses.slice(0, 6)) await player.guess(word);
+}
+
+/** Plays words in a browser, each once the one before has its colors. */
+export async function play(page: Page, ...words: string[]): Promise<void> {
+  const played = (turn: number) =>
+    tiles(page, turn).then(([label]) => /^[A-Z], (right|wrong|not)/.test(label ?? ''));
+  let turn = 1;
+  while (turn <= 6 && (await played(turn))) turn++;
+  for (const word of words) {
+    await guess(page, word);
+    await expect.poll(() => played(turn), `${word} is played`).toBe(true);
+    turn++;
+  }
+}

@@ -3,6 +3,8 @@ import type { DuelApi } from '../api.ts';
 import { rememberDuel } from '../resume.ts';
 import type { DuelView, GroupView } from '../types.ts';
 import { GroupRoom } from './GroupRoom.tsx';
+import { GroupScreen } from './GroupScreen.tsx';
+import { Ranking } from './Ranking.tsx';
 import { useGroup } from './useGroup.ts';
 
 interface GroupMatchProps {
@@ -43,9 +45,9 @@ export function GroupMatch({ vibration, api, initial, onDuel, onExit }: GroupMat
   if (phase.kind === 'waiting') {
     return <GroupRoom group={group} isExpired={phase.isExpired} onLeave={leave} />;
   }
-  return (
-    <main className="px-4">
-      Round {view.rounds.length} of {view.roundCount}
-    </main>
-  );
+  const round = phase.kind === 'reveal' ? phase.round : view.rounds.at(-1);
+  if (phase.kind === 'result' || !round) {
+    return <Ranking players={view.players} mySeat={view.mySeat} />;
+  }
+  return <GroupScreen group={group} round={round} onLeave={leave} />;
 }

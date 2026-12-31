@@ -68,3 +68,11 @@ export function playPhase<R extends LiveRound>(
   if (now < open.startsAt) return { kind: 'countdown', seconds: secondsUntil(open.startsAt, now) };
   return { kind: 'playing', secondsLeft: secondsUntil(open.endsAt, now) };
 }
+
+/** The seconds to show for a round. */
+export function roundClock<R extends LiveRound>(phase: Phase<R>, round: LiveRound): number {
+  if (phase.kind === 'countdown') return Math.round((round.endsAt - round.startsAt) / 1000);
+  if (phase.kind === 'playing') return phase.secondsLeft;
+  // Stops where it was when the round ended.
+  return round.endedAt === null ? 0 : secondsUntil(round.endsAt, round.endedAt);
+}

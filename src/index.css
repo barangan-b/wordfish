@@ -245,6 +245,278 @@
   }
 }
 
+/* A round of a group. Everything around the board has a fixed height, so the board stays put
+   whatever is shown there, and the tiles get exactly what is left. */
+.group-match {
+  --top: 2.75rem;
+  --above: 2.75rem;
+  --slot: 1.875rem;
+  --keys: calc(3 * clamp(44px, 7.4dvh, 58px) + 0.75rem);
+  /* Every fixed row, the gaps between the tiles, and a little air around the board. */
+  --rest: calc(var(--top) + var(--above) + var(--slot) + var(--keys) + 1.875rem + 12px);
+  --tile: min(15vw, calc((100dvh - var(--rest)) / 6), 62px);
+  display: grid;
+  grid-template:
+    "top" var(--top)
+    "above" var(--above)
+    "board" minmax(0, 1fr)
+    "slot" var(--slot)
+    "low" var(--keys) / minmax(0, 1fr);
+  justify-items: center;
+  height: 100dvh;
+  max-width: 33rem;
+  margin-inline: auto;
+  padding: 0 8px 8px;
+}
+.group-top {
+  grid-area: top;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  width: 100%;
+  /* Text that shares a line stops growing where the screen ends, also with a large text size. */
+  font-size: min(1.125rem, 5vw);
+  white-space: nowrap;
+}
+.group-board {
+  position: relative;
+  grid-area: board;
+  align-self: center;
+}
+.group-slot {
+  grid-area: slot;
+  align-self: center;
+  font-size: min(1.25rem, 6vw);
+  line-height: 1.2;
+  white-space: nowrap;
+}
+.group-low {
+  grid-area: low;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  place-items: center;
+  width: 100%;
+  min-height: 0;
+}
+.group-message {
+  grid-area: above;
+  align-self: center;
+  font-size: min(1.2rem, 6vw);
+  line-height: 1.15;
+  text-align: center;
+  white-space: nowrap;
+}
+.group-strip {
+  grid-area: above;
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+}
+.group-strip > li {
+  flex: 1 1 0;
+  min-width: 0;
+  max-width: 3rem;
+  font-size: min(1rem, 5vw);
+  line-height: 1.125;
+  text-align: center;
+  color: var(--muted);
+}
+:is(.group-strip, .group-boards) > :is([data-state="solved"], [data-state="out"]) {
+  color: var(--ink);
+}
+.group-strip :is(.mini-board, .long-name),
+.group-boards :is(.short-name, .steps) {
+  display: none;
+}
+.short-name {
+  white-space: nowrap;
+}
+.steps {
+  display: flex;
+  gap: 2px;
+  margin-top: 3px;
+}
+.steps > span {
+  flex: 1;
+  height: 6px;
+  background: var(--key);
+}
+.steps > [data-filled="true"] {
+  background: currentColor;
+}
+.group-boards {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  justify-content: center;
+  width: 100%;
+  max-width: 32rem;
+  font-size: min(0.875rem, 4.4vw);
+  line-height: 1.15;
+  text-align: center;
+  color: var(--muted);
+}
+.group-boards > li {
+  width: calc(20% - 4px);
+}
+.long-name {
+  /* The tick may come from a taller font. */
+  height: 1.15em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.mini-board {
+  /* Two rows with their names, in the place of the keyboard. */
+  height: calc((var(--keys) - 4px) / 2 - 1.2em);
+  margin-inline: auto;
+  fill: #17294a;
+}
+.mini-board [data-state="absent"] {
+  fill: #5a6a82;
+}
+.mini-board [data-state="present"] {
+  fill: var(--present-edge);
+}
+.mini-board [data-state="correct"] {
+  fill: var(--correct);
+}
+.group-list {
+  display: none;
+}
+.ranking {
+  display: grid;
+  gap: 0 0.75rem;
+  align-content: center;
+  width: 100%;
+  max-width: 32rem;
+  height: 100%;
+  overflow-y: auto;
+  font-size: min(1.125rem, 4.9vw);
+}
+.ranking[data-wide="true"] {
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+}
+.ranking > li {
+  display: grid;
+  grid-template-columns: 1.05em minmax(0, 1fr) auto auto;
+  gap: 0.25em;
+  align-items: center;
+  padding-inline: 0.25em;
+  line-height: 1.35;
+}
+.place,
+.gain,
+.group-list .detail {
+  color: var(--muted);
+}
+.place {
+  text-align: right;
+}
+.gain {
+  min-width: 1.6em;
+  text-align: right;
+}
+:is(.ranking, .group-list) > [aria-current] {
+  background: #3854d7;
+}
+:is(.ranking, .group-list) > [aria-current] :is(.place, .gain, .detail) {
+  color: white;
+}
+
+/* A tablet has room for a small board and a name for each player. */
+@media (min-width: 700px) and (min-height: 600px) {
+  .group-match {
+    --top: 3.5rem;
+    --above: 5.25rem;
+    --slot: 2.25rem;
+    max-width: 46rem;
+  }
+  .group-strip > li {
+    max-width: 4.75rem;
+    font-size: 0.95rem;
+  }
+  .group-strip .mini-board {
+    display: block;
+    height: 3.5rem;
+  }
+  .group-strip .long-name {
+    display: block;
+  }
+  .group-strip :is(.short-name, .steps) {
+    display: none;
+  }
+  .group-message {
+    font-size: 1.35rem;
+    line-height: 1.3;
+  }
+}
+
+/* A computer has everyone beside the board, all the time. */
+@media (min-width: 1000px) and (min-height: 600px) {
+  .group-match {
+    --above: 0px;
+    grid-template:
+      "top top" var(--top)
+      "board list" minmax(0, 1fr)
+      "slot list" var(--slot)
+      "low list" var(--keys) / minmax(0, 1fr) 16rem;
+    column-gap: 3rem;
+    max-width: 66rem;
+  }
+  .group-strip,
+  .group-boards,
+  .group-low > .ranking {
+    display: none;
+  }
+  .group-message {
+    grid-area: low;
+  }
+  .group-list {
+    grid-area: list;
+    align-self: center;
+    display: grid;
+    grid-auto-rows: minmax(min-content, 3.375rem);
+    width: 100%;
+    max-height: 100%;
+    overflow-y: auto;
+  }
+  .group-list > li {
+    display: grid;
+    grid-template-columns: 1.5rem minmax(0, 1fr) auto;
+    gap: 0.5rem;
+    align-items: center;
+    padding-inline: 0.5rem;
+  }
+  .group-list > :is([data-state="away"], [data-state="left"]) {
+    color: var(--muted);
+  }
+  .group-list .detail {
+    font-size: 1rem;
+    line-height: 1.25rem;
+  }
+  .group-list .mini-board {
+    height: 2.6rem;
+  }
+}
+
+/* A phone held sideways: the board on the left, the rest on the right. */
+@media (orientation: landscape) and (max-height: 599px) {
+  .group-match {
+    --tile: min(calc((100dvh - var(--top) - 1.875rem - 12px) / 6), 62px);
+    grid-template:
+      "top top" var(--top)
+      "board above" var(--above)
+      "board slot" minmax(var(--slot), 1fr)
+      "board low" var(--keys) / auto minmax(0, 1fr);
+    column-gap: 1.5rem;
+    max-width: 60rem;
+  }
+}
+
 /* A live duel. The phone layout shows one board at a time and always fits the screen. */
 .duel {
   /* What is left for six rows below the score and above the controls. */
@@ -513,7 +785,8 @@
   .row-refused {
     animation: refuse 320ms ease-in-out;
   }
-  .result {
+  .result,
+  .after-flip {
     animation: rise 260ms ease-out 1.1s backwards;
   }
   .game[data-win="true"] .row-reveal .tile {

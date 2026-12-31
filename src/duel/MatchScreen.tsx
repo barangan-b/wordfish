@@ -5,7 +5,7 @@ import { Keyboard } from '../components/Keyboard.tsx';
 import { describeRow } from '../components/Tile.tsx';
 import { keyStates, type PlayedRow, rowFromColors } from '../game/tiles.ts';
 import { useTyping } from '../game/useTyping.ts';
-import type { Phase } from './clock.ts';
+import { type Phase, roundClock } from './clock.ts';
 import { HoldButton } from './HoldButton.tsx';
 import { NOT_PEEKING, peekReducer } from './peek.ts';
 import { QuestionDialog } from './QuestionDialog.tsx';
@@ -13,6 +13,7 @@ import { roundWinnerText } from './resultText.ts';
 import { ScoreBar } from './ScoreBar.tsx';
 import type { DuelPlayer, DuelRound } from './types.ts';
 import type { Duel } from './useDuel.ts';
+import { useRevealedRow } from './useRevealedRow.ts';
 
 interface MatchScreenProps {
   duel: Duel;
@@ -49,15 +50,6 @@ export function MatchScreen({ duel, them, round, onLeave }: MatchScreenProps) {
   /** After the last point, the result is only a moment away. */
   const isDecided = view.status === 'finished';
 
-  const roundSeconds = Math.round((round.endsAt - round.startsAt) / 1000);
-  let secondsLeft = 0;
-  if (phase.kind === 'countdown') secondsLeft = roundSeconds;
-  else if (phase.kind === 'playing') secondsLeft = phase.secondsLeft;
-  else if (round.endedAt !== null) {
-    // Stops where it was when someone got the word.
-    secondsLeft = Math.max(0, Math.ceil((round.endsAt - round.endedAt) / 1000));
-  }
-
   return (
     <div className="duel mx-auto flex min-h-dvh flex-col px-2 pb-2">
       <h1 className="sr-only">Duel with {them.name}</h1>
@@ -74,7 +66,7 @@ export function MatchScreen({ duel, them, round, onLeave }: MatchScreenProps) {
           guessCount: round.theirs.length,
           status: them.isAway ? 'Lost connection' : undefined,
         }}
-        secondsLeft={secondsLeft}
+        secondsLeft={roundClock(phase, round)}
         round={round.number}
       >
         <button
@@ -175,13 +167,4 @@ function announcement(phase: Phase, rows: PlayedRow[], round: number, name: stri
   }
   const row = rows.at(-1);
   return row ? describeRow(row) : `Round ${round} has started`;
-}
-
-/** The row to flip: one that was just played, and not those already there after a reload. */
-function useRevealedRow(round: number, count: number): number {
-  const [seen, setSeen] = useState({ round, count, revealed: -1 });
-  if (seen.round === round && seen.count === count) return seen.revealed;
-  const revealed = seen.round === round && count > seen.count ? count - 1 : -1;
-  setSeen({ round, count, revealed });
-  return revealed;
 }

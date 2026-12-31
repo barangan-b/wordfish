@@ -23,20 +23,25 @@ interface ScoreBarProps {
 }
 
 export function ScoreBar({ mine, theirs, secondsLeft, round, children }: ScoreBarProps) {
-  const seconds = String(secondsLeft % 60).padStart(2, '0');
   return (
     <header className="score-bar">
       <Side side={mine} />
       <div className="flex flex-col items-center">
-        {/* A timer isn't read aloud every second, unlike other live text. */}
-        <p role="timer" className="text-3xl leading-8 font-semibold tabular-nums">
-          {Math.floor(secondsLeft / 60)}:{seconds}
-        </p>
+        <Timer secondsLeft={secondsLeft} />
         <p className="leading-6">Round {round}</p>
         {children}
       </div>
       <Side side={theirs} isTheirs />
     </header>
+  );
+}
+
+export function Timer({ secondsLeft }: { secondsLeft: number }) {
+  return (
+    // A timer isn't read aloud every second, unlike other live text.
+    <p role="timer" className="text-3xl leading-8 font-semibold tabular-nums">
+      {Math.floor(secondsLeft / 60)}:{String(secondsLeft % 60).padStart(2, '0')}
+    </p>
   );
 }
 
