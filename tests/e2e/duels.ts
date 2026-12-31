@@ -138,7 +138,9 @@ export async function slowHeartbeats(page: Page): Promise<void> {
     const response = await route.fetch();
     const reply = await response.json();
     const view = reply.match ?? reply.group;
-    if (view && view.status !== 'playing') view.timing.heartbeat = 60_000;
+    // In a room, a host who is quiet for so long counts as away and can't start.
+    const isInRoom = reply.group?.status === 'waiting';
+    if (view && view.status !== 'playing' && !isInRoom) view.timing.heartbeat = 60_000;
     await route.fulfill({ response, json: reply });
   });
 }
