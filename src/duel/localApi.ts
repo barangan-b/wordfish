@@ -55,11 +55,27 @@ export function createLocalApi({ base = '', guest = tabGuest() }: LocalApiOption
     heartbeat: (id) => call('duel_heartbeat', { match_id: id }),
     leave: (id) => call('duel_leave', { match_id: id }),
     rematch: (id) => call('duel_rematch', { match_id: id }),
+    createGroup: (name, isHard) =>
+      call('duel_create_group', {
+        player_name: name,
+        is_hard: isHard,
+        list_version: wordListVersion,
+      }),
+    joinGroup: (code, name) =>
+      call('duel_join_group', {
+        room_code: code,
+        player_name: name,
+        list_version: wordListVersion,
+      }),
+    start: (id) => call('duel_start', { match_id: id }),
+    removePlayer: (id, seat) => call('duel_remove_player', { match_id: id, seat }),
+    newCode: (id) => call('duel_new_code', { match_id: id }),
+    playAgain: (id) => call('duel_play_again', { match_id: id }),
     subscribe(id, on) {
       const live = new EventSource(`${base}/duel-api/live/${id}?guest=${guest}`);
       live.onopen = () => on.connection(true);
       live.onerror = () => on.connection(false);
-      live.onmessage = ({ data }) => on.change(JSON.parse(data).version);
+      live.onmessage = ({ data }) => on.change(JSON.parse(data));
       return () => live.close();
     },
   };

@@ -1,7 +1,7 @@
 import { createLocalApi } from './localApi.ts';
 import { DUEL_PROJECT } from './project.ts';
 import { createSupabaseApi } from './supabaseApi.ts';
-import type { DuelReply } from './types.ts';
+import type { ChangeMessage, DuelReply } from './types.ts';
 
 /**
  * How the app talks to the server that judges duels. Every call rejects when the server can't be
@@ -23,12 +23,22 @@ export interface DuelApi {
   heartbeat(id: string): Promise<DuelReply>;
   leave(id: string): Promise<DuelReply>;
   rematch(id: string): Promise<DuelReply>;
-  /** Calls back with each new version, and whenever the connection drops or returns. */
+  /** Makes a room for up to ten. Replies about a group have it in `group`, not in `match`. */
+  createGroup(name: string, isHard: boolean, giveUp?: AbortSignal): Promise<DuelReply>;
+  /** Joins any room with this code, also a duel's room that an older app made. */
+  joinGroup(code: string, name: string, giveUp?: AbortSignal): Promise<DuelReply>;
+  /** The next three are for the host. With two in the room, the reply to `start` has a duel. */
+  start(id: string): Promise<DuelReply>;
+  removePlayer(id: string, seat: number): Promise<DuelReply>;
+  newCode(id: string): Promise<DuelReply>;
+  /** Opens the group's next room, or joins it if someone else did. */
+  playAgain(id: string): Promise<DuelReply>;
+  /** Calls back with each change, and whenever the connection drops or returns. */
   subscribe(id: string, on: DuelListener): () => void;
 }
 
 export interface DuelListener {
-  change(version: number): void;
+  change(message: ChangeMessage): void;
   connection(isUp: boolean): void;
 }
 

@@ -1,6 +1,8 @@
-import { WORD_LENGTH } from '../game/gameReducer.ts';
+import { MAX_GUESSES, WORD_LENGTH } from '../game/gameReducer.ts';
 import { problemText } from './problems.ts';
-import type { DuelView, LiveView, ProblemCode } from './types.ts';
+import type { DuelView, LiveRound, LiveView, ProblemCode } from './types.ts';
+
+const SOLVED = '2'.repeat(WORD_LENGTH);
 
 /** Where a guess belongs. */
 export interface Turn {
@@ -81,20 +83,28 @@ export function duelReducer<V extends LiveView = DuelView>(
   }
 }
 
+/** Whether a player has solved the round's word or run out of guesses. */
+export const isDone = (round: LiveRound | undefined): boolean =>
+  round !== undefined && (round.mine.length >= MAX_GUESSES || round.mine.at(-1)?.colors === SOLVED);
+
 const withLetter = (word: string, letter: string) =>
   word.length === WORD_LENGTH ? word : word + letter;
 
 /** Goes on with the next word once a guess was taken. */
 const startNext = <V extends LiveView>(state: DuelState<V>): DuelState<V> => ({
   ...state,
-  draft: state.next,
+  draft: isDone(state.view.rounds.at(-1)) ? '' : state.next,
   next: '',
   sent: null,
   rejections: 0,
 });
 
-function withView<V extends LiveView>(state: DuelState<V>, view: V): DuelState<V> {
-  if (view.version < state.view.version) return state;
+function withView<V extends LiveView>(state: DuelState<V>, reply: V): DuelState<V> {
+  if (reply.version < state.view.version) return state;
+  // Replies during a group match leave out the earlier rounds.
+  const first = reply.rounds[0]?.number ?? 0;
+  const known = state.view.rounds.filter(({ number }) => number < first);
+  const view = known.length === 0 ? reply : { ...reply, rounds: [...known, ...reply.rounds] };
   const before = state.view.rounds.at(-1);
   const after = view.rounds.at(-1);
   const isRoundOver = before?.number !== after?.number || before?.endedAt !== after?.endedAt;

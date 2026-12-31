@@ -209,6 +209,22 @@ export function createSupabaseApi(
     heartbeat: (id) => call('duel_heartbeat', { match_id: id }),
     leave: (id) => call('duel_leave', { match_id: id }),
     rematch: (id) => call('duel_rematch', { match_id: id }),
+    createGroup: (name, isHard, giveUp) =>
+      call(
+        'duel_create_group',
+        { player_name: name, is_hard: isHard, list_version: wordListVersion },
+        giveUp,
+      ),
+    joinGroup: (code, name, giveUp) =>
+      call(
+        'duel_join_group',
+        { room_code: code, player_name: name, list_version: wordListVersion },
+        giveUp,
+      ),
+    start: (id) => call('duel_start', { match_id: id }),
+    removePlayer: (id, seat) => call('duel_remove_player', { match_id: id, seat }),
+    newCode: (id) => call('duel_new_code', { match_id: id }),
+    playAgain: (id) => call('duel_play_again', { match_id: id }),
 
     subscribe(id, on) {
       let isStopped = false;
@@ -240,7 +256,7 @@ export function createSupabaseApi(
         };
         channel
           .on('broadcast', { event: 'changed' }, ({ payload }) => {
-            if (!isStopped) on.change(payload.version);
+            if (!isStopped) on.change({ version: payload.version, guess: payload.guess });
           })
           .subscribe((status) => {
             if (isStopped || isClosed) return;

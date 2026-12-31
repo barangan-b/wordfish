@@ -1,17 +1,22 @@
-import { useEffect, useRef } from 'react';
-import { vibrate } from '../vibration.ts';
+import { useEffect } from 'react';
 import type { DuelApi } from './api.ts';
 import { phaseOf } from './clock.ts';
 import type { DuelView } from './types.ts';
-import { type LiveMatch, type MatchKind, RETRY_EVERY, useLiveMatch } from './useLiveMatch.ts';
+import {
+  type LiveMatch,
+  type MatchKind,
+  RETRY_EVERY,
+  useLiveMatch,
+  useWinVibration,
+} from './useLiveMatch.ts';
 
 export interface Duel extends LiveMatch<DuelView> {
-  leave(): Promise<void>;
-  ready(word: string): Promise<void>;
+  leave(): Promise<unknown>;
+  ready(word: string): Promise<unknown>;
   rematch(): void;
 }
 
-const DUEL: MatchKind<DuelView> = { viewIn: ({ match }) => match, phaseOf };
+const DUEL: MatchKind<DuelView> = { viewIn: ({ match }) => match, phaseOf, startsWhenSeen: true };
 
 /** Follows one duel live, and sends what the player does. */
 export function useDuel(api: DuelApi, initial: DuelView, vibration: boolean): Duel {
@@ -31,13 +36,7 @@ export function useDuel(api: DuelApi, initial: DuelView, vibration: boolean): Du
     return () => clearTimeout(timer);
   }, [api, id, view, serverNow, update]);
 
-  const won = phase.kind === 'result' && view.result?.winner === 'me';
-  const celebrated = useRef(initial.status === 'finished');
-  useEffect(() => {
-    if (!won || celebrated.current) return;
-    celebrated.current = true;
-    vibrate(vibration, 'win');
-  }, [won, vibration]);
+  useWinVibration(phase.kind === 'result' && view.result?.winner === 'me', initial, vibration);
 
   return {
     ...live,

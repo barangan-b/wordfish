@@ -9,7 +9,7 @@ import type { DuelPlayer, DuelView } from './types.ts';
 
 interface WaitingRoomProps {
   vibration: boolean;
-  onReady: (word: string) => Promise<void>;
+  onReady: (word: string) => Promise<unknown>;
   view: DuelView;
   isExpired: boolean;
   /** How long strangers still have to get ready. Null among friends. */

@@ -4,8 +4,8 @@ import { rowFromColors } from '../game/tiles.ts';
 import { vibrate } from '../vibration.ts';
 import type { DuelApi } from './api.ts';
 import { addSample, type Phase, type ServerClock, serverTime } from './clock.ts';
-import { type DuelState, duelReducer, startDuel } from './duelReducer.ts';
-import type { DuelReply, LiveView } from './types.ts';
+import { type DuelState, duelReducer, isDone, startDuel } from './duelReducer.ts';
+import type { ChangeMessage, DuelReply, LiveView } from './types.ts';
 
 /** How often to try again while the server can't be reached. */
 export const RETRY_EVERY = 1_000;
@@ -18,6 +18,10 @@ const REFUSAL_TIME = 2_000;
 export interface MatchKind<V extends LiveView> {
   viewIn(reply: DuelReply): V | null | undefined;
   phaseOf(view: V, now: number): Phase<V['rounds'][number]>;
+  /** Shows a live message without asking the server, or returns null if that takes a request. */
+  apply?(view: V, message: ChangeMessage): V | null;
+  /** The match starts by itself once every app has answered, so nobody answers unseen. */
+  startsWhenSeen?: boolean;
 }
 
 export interface LiveMatch<V extends LiveView> extends DuelState<V> {
@@ -28,8 +32,8 @@ export interface LiveMatch<V extends LiveView> extends DuelState<V> {
   erase(): void;
   vibration: boolean;
   submit(onScreen?: boolean): void;
-  /** Sends a request, and shows the match in its reply. */
-  update(request: () => Promise<DuelReply>): Promise<void>;
+  /** Sends a request, and shows the match in its reply. Null when the server didn't answer. */
+  update(request: () => Promise<DuelReply>): Promise<DuelReply | null>;
   /** The time on the server. */
   serverNow(): number;
 }
@@ -39,6 +43,7 @@ interface LiveMatchOptions<V extends LiveView> {
   initial: V;
   vibration: boolean;
   kind: MatchKind<V>;
+  onReply?: (reply: DuelReply) => void;
 }
 
 /** Follows one match live, and sends the player's guesses. */
@@ -48,11 +53,13 @@ export function useLiveMatch<V extends LiveView>(options: LiveMatchOptions<V>): 
   const { view, draft, isConnected, refusal, rejections } = state;
   const { id, status } = view;
   /** Before round 1, the match must not start while this player is in a chat app with the code. */
-  const isStarting = status === 'waiting';
+  const isStarting = kind.startsWhenSeen === true && status === 'waiting';
   const [now, setNow] = useState(initial.serverNow);
   const clock = useRef<ServerClock | null>(null);
-  const version = useRef(view.version);
-  version.current = view.version;
+  const newest = useRef(view);
+  newest.current = view;
+  const onReply = useRef(options.onReply);
+  onReply.current = options.onReply;
   /** The turn that the last guess was sent for, so pressing Enter twice sends it once. */
   const sentTurn = useRef('');
   const isOpen = useRef(true);
@@ -77,6 +84,7 @@ export function useLiveMatch<V extends LiveView>(options: LiveMatchOptions<V>): 
         }
         dispatch({ type: 'connection', isUp: true });
         if (reply.problem === 'no-match') setIsGone(true);
+        onReply.current?.(reply);
         return reply;
       } catch {
         dispatch({ type: 'connection', isUp: false });
@@ -91,6 +99,7 @@ export function useLiveMatch<V extends LiveView>(options: LiveMatchOptions<V>): 
       const reply = await ask(request);
       const seen = reply && kind.viewIn(reply);
       if (seen) dispatch({ type: 'view', view: seen });
+      return reply;
     },
     [ask, kind],
   );
@@ -105,8 +114,17 @@ export function useLiveMatch<V extends LiveView>(options: LiveMatchOptions<V>): 
   useEffect(
     () =>
       api.subscribe(id, {
-        change(newest) {
-          if (newest <= version.current) return;
+        change(message) {
+          const seen = newest.current;
+          if (message.version <= seen.version) return;
+          const next = kind.apply?.(seen, message);
+          if (next === seen) return;
+          if (next) {
+            // Another message may come before this one is drawn.
+            newest.current = next;
+            dispatch({ type: 'view', view: next });
+            return;
+          }
           // Someone joined. A heartbeat tells the server that this player is here to start.
           const isReady = isStarting && !document.hidden;
           update(() => (isReady ? api.heartbeat(id) : api.getMatch(id)));
@@ -114,7 +132,7 @@ export function useLiveMatch<V extends LiveView>(options: LiveMatchOptions<V>): 
         // Back again, something may have been missed. Gone, a request tells if the server is too.
         connection: () => update(() => api.getMatch(id)),
       }),
-    [api, id, isStarting, update],
+    [api, id, isStarting, kind, update],
   );
 
   const heartbeat = view.timing.heartbeat;
@@ -174,9 +192,11 @@ export function useLiveMatch<V extends LiveView>(options: LiveMatchOptions<V>): 
     }
   }, [state.sent, latest, status, vibration]);
 
+  // In a group, the round goes on without a player who is done.
+  const isTyping = phase.kind === 'playing' && !isDone(latest);
   const submit = async (onScreen = false) => {
     const round = view.rounds.at(-1);
-    if (phase.kind !== 'playing' || !round) return;
+    if (!isTyping || !round) return;
     const turn = { round: round.number, turn: round.mine.length + 1 };
     const key = `${turn.round}/${turn.turn}`;
     if (sentTurn.current === key) return;
@@ -204,7 +224,6 @@ export function useLiveMatch<V extends LiveView>(options: LiveMatchOptions<V>): 
     dispatch({ type: 'answer', reply: answer, ...turn });
   };
 
-  const isTyping = phase.kind === 'playing';
   return {
     ...state,
     phase,
@@ -216,6 +235,16 @@ export function useLiveMatch<V extends LiveView>(options: LiveMatchOptions<V>): 
     update,
     serverNow,
   };
+}
+
+/** Celebrates a win once, unless the app was opened after it. */
+export function useWinVibration(won: boolean, initial: LiveView, vibration: boolean): void {
+  const celebrated = useRef(initial.status === 'finished');
+  useEffect(() => {
+    if (!won || celebrated.current) return;
+    celebrated.current = true;
+    vibrate(vibration, 'win');
+  }, [won, vibration]);
 }
 
 const isSame = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);

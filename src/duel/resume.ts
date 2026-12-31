@@ -1,4 +1,4 @@
-import type { DuelView } from './types.ts';
+import type { DuelView, GroupView } from './types.ts';
 
 const KEY = 'wordfish-in-duel';
 /** How long the server shows the result to a player who was away. */
@@ -13,7 +13,7 @@ interface Note {
 }
 
 /** Notes the open duel, so the app can return to it after it was closed. */
-export function rememberDuel(view: DuelView | null): void {
+export function rememberDuel(view: DuelView | GroupView | null): void {
   try {
     if (!view) {
       localStorage.removeItem(KEY);
@@ -27,8 +27,11 @@ export function rememberDuel(view: DuelView | null): void {
   }
 }
 
-function timeLeft({ status, timing, expiresAt, serverNow }: DuelView): number {
+function timeLeft(view: DuelView | GroupView): number {
+  const { status, timing, expiresAt, serverNow } = view;
   if (status === 'finished') return 0;
+  // A group goes on without a player, who can come back until it ends.
+  if (status === 'playing' && 'lastsUntil' in view) return view.lastsUntil - serverNow;
   if (status === 'playing') return timing.goneAfter;
   return Math.max(timing.goneAfter, expiresAt - serverNow);
 }

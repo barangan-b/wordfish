@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import { type DuelAction, type DuelState, duelReducer, startDuel } from './duelReducer.ts';
-import { matchView, roundView } from './testViews.ts';
-import type { DuelReply } from './types.ts';
+import { groupRound, groupView, matchView, roundView } from './testViews.ts';
+import type { DuelReply, GroupView } from './types.ts';
 
 const run = (state: DuelState, ...actions: DuelAction[]) => actions.reduce(duelReducer, state);
 const type = (word: string): DuelAction[] =>
@@ -114,4 +114,34 @@ test('remembers whether the server can be reached', () => {
   const lost = run(begin(), { type: 'connection', isUp: false });
   expect(lost.isConnected).toBe(false);
   expect(run(lost, { type: 'connection', isUp: true }).isConnected).toBe(true);
+});
+
+describe('in a group', () => {
+  const solved = { word: 'light', colors: '22222' };
+  const numbers = (view: { rounds: { number: number }[] }) =>
+    view.rounds.map(({ number }) => number);
+
+  test('keeps earlier rounds that a reply leaves out', () => {
+    const ended = [1, 2, 3].map((number) => groupRound({ number, endedAt: 9_000, word: 'light' }));
+    const before = startDuel(groupView({ version: 5, rounds: ended }));
+    const rounds = [{ ...ended[2], word: 'crane' }, groupRound({ number: 4 })];
+    const { view } = duelReducer(before, {
+      type: 'view',
+      view: groupView({ version: 6, rounds }),
+    });
+    expect(numbers(view)).toEqual([1, 2, 3, 4]);
+    expect(view.rounds[2].word).toBe('crane');
+  });
+
+  test('drops letters typed after the guess that solved the word', () => {
+    const group = startDuel(groupView({ version: 5 }));
+    const sending = [...type('light'), send, ...type('mo')].reduce(
+      (state, action) => duelReducer(state, action as DuelAction<GroupView>),
+      group,
+    );
+    expect(sending.next).toBe('mo');
+    const match = groupView({ version: 6, rounds: [groupRound({ mine: [solved], myPoints: 3 })] });
+    const taken = duelReducer(sending, { type: 'answer', round: 1, turn: 1, reply: { match } });
+    expect(taken).toMatchObject({ draft: '', next: '', sent: null });
+  });
 });

@@ -114,6 +114,12 @@ describe('calls', () => {
     await api.heartbeat('m1');
     await api.leave('m1');
     await api.rematch('m1');
+    await api.createGroup('Ana', true);
+    await api.joinGroup('BCDFG', 'Ben');
+    await api.start('m1');
+    await api.removePlayer('m1', 3);
+    await api.newCode('m1');
+    await api.playAgain('m1');
     const list_version = wordListVersion;
     expect(client.rpc.mock.calls).toEqual([
       ['duel_create_room', { player_name: 'Ana', is_hard: true, list_version }],
@@ -125,6 +131,12 @@ describe('calls', () => {
       ['duel_heartbeat', { match_id: 'm1' }],
       ['duel_leave', { match_id: 'm1' }],
       ['duel_rematch', { match_id: 'm1' }],
+      ['duel_create_group', { player_name: 'Ana', is_hard: true, list_version }],
+      ['duel_join_group', { room_code: 'BCDFG', player_name: 'Ben', list_version }],
+      ['duel_start', { match_id: 'm1' }],
+      ['duel_remove_player', { match_id: 'm1', seat: 3 }],
+      ['duel_new_code', { match_id: 'm1' }],
+      ['duel_play_again', { match_id: 'm1' }],
     ]);
   });
 
@@ -200,9 +212,11 @@ describe('calls', () => {
       api.createRoom('Ana', false),
       api.joinRoom('BCDFG', 'Ana'),
       api.findMatch(false),
+      api.createGroup('Ana', false),
+      api.joinGroup('BCDFG', 'Ana'),
     ]);
     expect(client.auth.signInAnonymously).toHaveBeenCalledTimes(1);
-    expect(client.rpc).toHaveBeenCalledTimes(3);
+    expect(client.rpc).toHaveBeenCalledTimes(5);
   });
 
   test('reject when signing in is refused, and try again next time', async () => {
@@ -224,6 +238,10 @@ describe('calls', () => {
     expect(await api.heartbeat('m1')).toEqual(gone);
     expect(await api.leave('m1')).toEqual(gone);
     expect(await api.rematch('m1')).toEqual(gone);
+    expect(await api.start('m1')).toEqual(gone);
+    expect(await api.removePlayer('m1', 3)).toEqual(gone);
+    expect(await api.newCode('m1')).toEqual(gone);
+    expect(await api.playAgain('m1')).toEqual(gone);
     expect(client.auth.signInAnonymously).not.toHaveBeenCalled();
     expect(client.rpc).not.toHaveBeenCalled();
   });
@@ -394,8 +412,13 @@ describe('live messages', () => {
     expect(client.channels[0]?.options).toEqual({ config: { private: true } });
     client.channels[0]?.report('SUBSCRIBED');
     expect(on.connection.mock.calls).toEqual([[true]]);
+    const guess = { round: 1, seat: 2, turn: 1, colors: '01200', points: null };
     client.channels[0]?.send({ payload: { version: 7, id: 'x' } });
-    expect(on.change.mock.calls).toEqual([[7]]);
+    client.channels[0]?.send({ payload: { version: 8, guess, id: 'y' } });
+    expect(on.change.mock.calls).toEqual([
+      [{ version: 7, guess: undefined }],
+      [{ version: 8, guess }],
+    ]);
   });
 
   test('report a lost connection every 2 seconds until it is back', async () => {
@@ -458,7 +481,7 @@ describe('live messages', () => {
     await settle();
     expect(client.log).toEqual(['setAuth', 'open duel:m1', 'removed', 'setAuth', 'open duel:m1']);
     client.channels[1]?.send({ payload: { version: 9 } });
-    expect(on.change).toHaveBeenCalledWith(9);
+    expect(on.change).toHaveBeenCalledWith({ version: 9, guess: undefined });
   });
 
   test('open no channel when stopped before the library loaded', async () => {
