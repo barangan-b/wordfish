@@ -141,8 +141,8 @@ function Presence({ player: { isAway, isReady } }: { player: GroupPlayer }) {
   if (isAway) return <span className="block text-base text-muted">Away</span>;
   if (!isReady) return null;
   return (
-    <span className="flex items-center gap-1 text-base text-(--correct)">
-      <svg aria-hidden="true" viewBox="0 0 24 24" className="size-4">
+    <span className="flex items-center gap-1 text-base text-(--correct) [overflow-wrap:normal]">
+      <svg aria-hidden="true" viewBox="0 0 24 24" className="size-4 shrink-0">
         <path d="M4 13l5 5L20 6" fill="none" stroke="currentColor" strokeWidth="4" />
       </svg>
       Ready
