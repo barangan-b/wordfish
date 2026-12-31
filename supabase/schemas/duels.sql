@@ -124,7 +124,7 @@ create table duel.guesses (
   -- One digit per letter: 0 not in the word, 1 wrong spot, 2 right spot.
   colors text not null check (colors ~ '^[012]{5}$'),
   received_at timestamptz not null,
-  -- What solving the word was worth. Groups only.
+  -- What the round was worth, on the guess that solved the word or else on the last one. Groups only.
   points int,
   primary key (match_id, round, seat, turn),
   foreign key (match_id, round) references duel.rounds (match_id, number) on delete cascade
@@ -301,7 +301,7 @@ as $$
   where m.id = p_match
 $$;
 
-/* What a player's guess that solved the word was worth. */
+/* What a round was worth to a player. Before it ends, only solving the word gives points. */
 create function duel.points_view(p_match uuid, p_round int, p_seat smallint) returns int
 language sql stable set search_path = ''
 as $$
@@ -370,6 +370,15 @@ as $$
             'word', case when r.ended_at is not null then r.answer end,
             'mine', duel.guesses_view(m.id, r.number, p_seat, true),
             'myPoints', duel.points_view(m.id, r.number, p_seat),
+            'myPlace', (
+              select s.place
+              from (
+                select g.seat, rank() over (order by g.received_at) as place
+                from duel.guesses g
+                where g.match_id = m.id and g.round = r.number and g.colors = '22222'
+              ) s
+              where s.seat = p_seat
+            ),
             'boards', (
               select jsonb_agg(
                 jsonb_build_object(
@@ -424,10 +433,47 @@ $$;
 
 -- Rooms ------------------------------------------------------------------------------------------
 
+/* What the letters that a player found are worth: 5 in the right spot, 2 only in the wrong one. Every
+   letter of the word counts once, so guessing the same again gives nothing. */
+create function duel.letter_points(p_words text[], p_colors text[]) returns int
+language sql immutable set search_path = ''
+as $$
+  select coalesce(sum(5 * l.placed + 2 * greatest(l.found - l.placed, 0)), 0)::int
+  from (
+    select t.letter, count(distinct t.at) filter (where t.color = '2') as placed,
+      max(t.found) as found
+    from (
+      -- One guess can find the same letter twice, if the word has it twice.
+      select c.letter, c.at, c.color, count(*) over (partition by c.turn, c.letter) as found
+      from (
+        select w.turn, a.at, substr(w.word, a.at, 1) as letter,
+          substr(p_colors[w.turn], a.at, 1) as color
+        from unnest(p_words) with ordinality w(word, turn), generate_series(1, 5) as a(at)
+      ) c
+      where c.color <> '0'
+    ) t
+    group by t.letter
+  ) l
+$$;
+
 /* Adds the points of a group's open round to the scores. */
 create function duel.add_points(p_match uuid) returns void
 language sql volatile set search_path = ''
 as $$
+  -- Whoever solved the word has theirs already.
+  update duel.guesses g set points = l.points
+  from (
+    select o.round, o.seat, max(o.turn) as turn,
+      duel.letter_points(
+        array_agg(o.word order by o.turn), array_agg(o.colors order by o.turn)
+      ) as points
+    from duel.guesses o join duel.rounds r on r.match_id = o.match_id and r.number = o.round
+    where o.match_id = p_match and r.ended_at is null
+    group by o.round, o.seat
+    having max(o.points) is null
+  ) l
+  where g.match_id = p_match and g.round = l.round and g.seat = l.seat and g.turn = l.turn;
+
   update duel.players p set score = p.score + g.points
   from duel.guesses g join duel.rounds r on r.match_id = g.match_id and r.number = g.round
   where p.match_id = p_match and g.match_id = p_match and g.seat = p.seat
@@ -450,7 +496,7 @@ as $$
       duel.guesses g
       join duel.rounds d
         on d.match_id = g.match_id and d.number = g.round and d.ended_at is not null
-    ) on g.match_id = q.match_id and g.seat = q.seat and g.points is not null
+    ) on g.match_id = q.match_id and g.seat = q.seat and g.colors = '22222'
     where q.match_id = p_match
     group by q.seat, q.gave_up, q.score
   ) r
@@ -1056,7 +1102,7 @@ begin
     select exists (
       select 1 from duel.guesses g
       where g.match_id = p_match and g.round = v_round.number and g.seat = p.seat
-        and (g.points is not null or g.turn = 6)
+        and (g.colors = '22222' or g.turn = 6)
     ) as is_done
     from duel.players p
     where p.match_id = p_match and not p.gave_up and p.seen_at > v_now - v_settings.away_after
@@ -1291,6 +1337,8 @@ declare
   v_words text[];
   v_colors text[];
   v_score text;
+  -- How many solved the word before this player.
+  v_before int;
   v_points int;
   v_ends_at timestamptz;
 begin
@@ -1328,9 +1376,10 @@ begin
 
   v_score := duel.score(v_word, v_round.answer);
   if v_match.kind = 'group' and v_score = '22222' then
-    -- The first gets a point for every player at the start, and each one after that one fewer.
-    select v_match.player_count - count(*) into v_points from duel.guesses g
-    where g.match_id = p_match and g.round = p_round and g.points is not null;
+    select count(*) into v_before from duel.guesses g
+    where g.match_id = p_match and g.round = p_round and g.colors = '22222';
+    -- Five letters in the right spot, and a bonus of 25, 20, 15, 10 and then 5.
+    v_points := 25 + greatest(25 - 5 * v_before, 5);
   end if;
   insert into duel.guesses (match_id, round, seat, turn, word, colors, received_at, points)
   values (p_match, p_round, p_seat, p_turn, v_word, v_score, v_now, v_points);
@@ -1340,7 +1389,7 @@ begin
       -- Whoever solves it first shouldn't have to wait long for the others.
       update duel.rounds r
       set ends_at = case
-        when v_points = v_match.player_count
+        when v_before = 0
           then least(r.ends_at, v_now + (select s.last_call from duel.settings s))
         else r.ends_at
       end

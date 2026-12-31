@@ -1,4 +1,5 @@
 import { MAX_GUESSES } from '../../game/gameReducer.ts';
+import { isSolved } from '../duelReducer.ts';
 import type { GroupPlayer, GroupRound, GroupView } from '../types.ts';
 
 /** How one of the others is doing in a round. */
@@ -17,16 +18,16 @@ export function standings({ players, mySeat }: GroupView, round: GroupRound): St
     .map((player) => {
       const board = round.boards.find(({ seat }) => seat === player.seat);
       const colors = board?.colors ?? [];
-      const state = stateOf(player, colors, board?.points ?? null);
+      const state = stateOf(player, colors);
       const text =
         state === 'guessing' ? `${colors.length} of ${MAX_GUESSES} guesses` : TEXTS[state];
       return { player, colors, state, text };
     });
 }
 
-function stateOf(player: GroupPlayer, colors: string[], points: number | null): Standing['state'] {
+function stateOf(player: GroupPlayer, colors: string[]): Standing['state'] {
   if (player.hasLeft) return 'left';
-  if (points !== null) return 'solved';
+  if (isSolved(colors.at(-1))) return 'solved';
   if (colors.length >= MAX_GUESSES) return 'out';
   return player.isAway ? 'away' : 'guessing';
 }
@@ -41,7 +42,7 @@ export const isFinished = ({ state }: Standing): boolean => state === 'solved' |
 /** Which of the others solved the word first, and so started the last call. */
 export function firstSolver({ players }: GroupView, { boards }: GroupRound): GroupPlayer | null {
   const [first] = boards
-    .filter(({ points }) => points !== null)
+    .filter(({ colors }) => isSolved(colors.at(-1)))
     .toSorted((a, b) => (b.points ?? 0) - (a.points ?? 0));
   return players.find(({ seat }) => seat === first?.seat) ?? null;
 }

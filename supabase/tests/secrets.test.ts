@@ -44,7 +44,7 @@ function expectNoSecrets(reply: DuelReply, answer: string) {
   const restOfGroup = group && {
     ...group,
     // A player who solved it knows the word already.
-    rounds: openInGroup.map((round) => ({ ...round, mine: round.myPoints ? [] : round.mine })),
+    rounds: openInGroup.map((round) => ({ ...round, mine: round.myPlace ? [] : round.mine })),
   };
   for (const text of textsIn(restOfGroup))
     expect(text.toLowerCase().split(/[^a-z]+/)).not.toContain(answer);

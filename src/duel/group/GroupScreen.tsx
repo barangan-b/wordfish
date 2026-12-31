@@ -52,7 +52,7 @@ export function GroupScreen({ group, round, onLeave }: GroupScreenProps) {
   const gains = isReveal ? gainsIn(round, view.mySeat) : null;
   const message = isReveal || isWaiting ? messageFor(view, round, others, isReveal) : null;
   // Solving the word can shorten the round, which would show before the tiles do.
-  const secondsLeft = useSettled(roundClock(phase, round), isFlipping && round.myPoints !== null);
+  const secondsLeft = useSettled(roundClock(phase, round), isFlipping && round.myPlace !== null);
   const solver = phase.kind === 'playing' && !isWaiting ? firstSolver(view, round) : null;
   const lateClass = isFlipping ? 'after-flip' : '';
   // New points and places would tell how the guess went before its tiles do.
@@ -153,13 +153,12 @@ function messageFor(view: GroupView, round: GroupRound, others: Standing[], isRe
     };
   }
   const guessing = others.filter(({ state }) => state === 'guessing').length;
-  const { myPoints } = round;
-  const before = round.boards.filter(({ points }) => (points ?? 0) > (myPoints ?? 0)).length;
+  const { mine, myPlace, myPoints } = round;
   return {
     main:
-      myPoints === null
+      myPlace === null
         ? 'Out of guesses'
-        : `Solved in ${round.mine.length}. You came ${ordinal(before + 1)}: +${count(myPoints, 'point')}`,
+        : `Solved in ${mine.length}. You came ${ordinal(myPlace)}: +${count(myPoints ?? 0, 'point')}`,
     detail: guessing === 0 ? 'The round is ending' : `Waiting for ${count(guessing, 'player')}`,
   };
 }

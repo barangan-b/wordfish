@@ -43,7 +43,11 @@ test('the result shows the final ranking', async ({ browser }) => {
   await play(host, word);
   await runOut(others[1], missesFor(word));
   await expect(heading(host, 'You came 2nd')).toBeFocused();
-  await expect(rows(host)).toHaveText([/1\s*Maya, 3 points/, /2\s*You, 2 points/, /3\s*Leo, 0/]);
+  await expect(rows(host)).toHaveText([
+    /1\s*Maya, 50 points/,
+    /2\s*You, 45 points/,
+    /3\s*Leo, \d+ points/,
+  ]);
   await expect(rows(host).nth(1)).toHaveAttribute('aria-current', 'true');
   await expect(host.locator('.victory')).toHaveCount(0);
 });
@@ -98,6 +102,7 @@ test('the review rates your own guesses in every round', async ({ browser }) => 
   const review = host.getByRole('region', { name: 'Review' });
   await expect(review.getByText(/^\d+\.\d%$/)).toHaveCount(1);
   await expect(review.getByText(`The word was ${first.toUpperCase()}`)).toBeVisible();
+  await expect(review.getByRole('heading', { name: /^Not solved: \+\d+ points?$/ })).toBeVisible();
   await expect(review.getByRole('listitem')).toHaveCount(1);
   await expect(review.getByRole('radio', { name: 'Maya' })).toHaveCount(0);
   await review.getByRole('radio', { name: '2', exact: true }).check();

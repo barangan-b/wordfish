@@ -83,9 +83,12 @@ export function duelReducer<V extends LiveView = DuelView>(
   }
 }
 
+/** Whether a guess with these colors was the word. */
+export const isSolved = (colors: string | undefined): boolean => colors === SOLVED;
+
 /** Whether a player has solved the round's word or run out of guesses. */
 export const isDone = (round: LiveRound | undefined): boolean =>
-  round !== undefined && (round.mine.length >= MAX_GUESSES || round.mine.at(-1)?.colors === SOLVED);
+  round !== undefined && (round.mine.length >= MAX_GUESSES || isSolved(round.mine.at(-1)?.colors));
 
 const withLetter = (word: string, letter: string) =>
   word.length === WORD_LENGTH ? word : word + letter;

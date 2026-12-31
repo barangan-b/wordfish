@@ -66,6 +66,7 @@ export const groupRound = (changes: Partial<GroupRound> = {}): GroupRound => ({
   word: null,
   mine: [],
   myPoints: null,
+  myPlace: null,
   boards: [
     { seat: 2, colors: [], points: null },
     { seat: 3, colors: [], points: null },

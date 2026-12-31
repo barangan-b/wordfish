@@ -53,7 +53,8 @@ export function GroupReview({ view, reviews }: GroupReviewProps) {
   );
 }
 
-function outcome({ mine, myPoints }: GroupRound): string {
-  if (myPoints !== null) return `Solved in ${mine.length}: +${count(myPoints, 'point')}`;
-  return mine.length >= MAX_GUESSES ? 'Out of guesses' : 'Not solved';
+function outcome({ mine, myPlace, myPoints }: GroupRound): string {
+  const missed = mine.length >= MAX_GUESSES ? 'Out of guesses' : 'Not solved';
+  const how = myPlace === null ? missed : `Solved in ${mine.length}`;
+  return `${how}: +${count(myPoints ?? 0, 'point')}`;
 }

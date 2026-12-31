@@ -5,20 +5,23 @@ import { firstSolver, gainsIn, ordinal, standings } from './standing.ts';
 test('leaving counts for more than solving, and solving for more than being away', () => {
   const view = groupView();
   const [maya, leo] = view.players.filter(({ seat }) => seat !== view.mySeat);
-  const states = (isAway: boolean, hasLeft: boolean, points: number | null, guesses: number) => {
+  const states = (isAway: boolean, hasLeft: boolean, isSolved: boolean, guesses: number) => {
     const colors = Array(guesses).fill('00000');
+    if (isSolved) colors[guesses - 1] = '22222';
+    // After the round, letters are worth points too.
+    const points = isSolved ? 50 : 4;
     const round = groupRound({ boards: [{ seat: maya.seat, colors, points }] });
     const players = view.players.map((p) => (p === maya ? { ...p, isAway, hasLeft } : p));
     return standings({ ...view, players }, round)[0];
   };
-  expect(states(false, false, null, 3)).toMatchObject({
+  expect(states(false, false, false, 3)).toMatchObject({
     state: 'guessing',
     text: '3 of 6 guesses',
   });
-  expect(states(true, false, null, 3).state).toBe('away');
-  expect(states(true, false, 2, 3).state).toBe('solved');
-  expect(states(true, false, null, 6).state).toBe('out');
-  expect(states(true, true, 2, 3).state).toBe('left');
+  expect(states(true, false, false, 3).state).toBe('away');
+  expect(states(true, false, true, 3).state).toBe('solved');
+  expect(states(true, false, false, 6).state).toBe('out');
+  expect(states(true, true, true, 3).state).toBe('left');
   expect(standings(view, groupRound({ boards: [] })).map(({ player }) => player)).toContain(leo);
 });
 
@@ -46,9 +49,12 @@ test('places read as people say them', () => {
 test('the first solver has the most points', () => {
   const view = groupView();
   const boards = [
-    { seat: 2, colors: ['22222'], points: 2 },
-    { seat: 3, colors: ['22222'], points: 3 },
+    { seat: 2, colors: ['22222'], points: 45 },
+    { seat: 3, colors: ['22222'], points: 50 },
   ];
   expect(firstSolver(view, groupRound({ boards }))?.seat).toBe(3);
   expect(firstSolver(view, groupRound())).toBeNull();
+  // Points for letters are not for solving.
+  const letters = [{ seat: 2, colors: ['22220'], points: 20 }];
+  expect(firstSolver(view, groupRound({ boards: letters }))).toBeNull();
 });

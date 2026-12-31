@@ -122,8 +122,10 @@ export interface GroupPlayer {
 }
 
 export interface GroupRound extends LiveRound {
-  /** What this player's solving guess was worth. */
+  /** What the round was worth. Before it ends, only solving the word gives points. */
   myPoints: number | null;
+  /** 1 for the first to solve the word. Null without solving it. */
+  myPlace: number | null;
   /** Everyone else's guesses, by seat. Colors only, even after the round. */
   boards: GroupBoard[];
 }
@@ -131,7 +133,7 @@ export interface GroupRound extends LiveRound {
 export interface GroupBoard {
   seat: number;
   colors: string[];
-  /** Set by the guess that solved the word. */
+  /** What the round was worth. Before it ends, only solving the word gives points. */
   points: number | null;
 }
 

@@ -23,11 +23,11 @@ test("adds another player's guess", () => {
     first &&
     applyGuess(first, {
       version: 7,
-      guess: { ...guess, turn: 2, colors: '22222', points: 3, endsAt: 40_000 },
+      guess: { ...guess, turn: 2, colors: '22222', points: 50, endsAt: 40_000 },
     });
   expect(first?.rounds[0].endsAt).toBe(180_000);
   expect(solved?.rounds[0].endsAt).toBe(40_000);
-  expect(solved?.rounds[0].boards[0]).toEqual({ seat: 2, colors: ['01200', '22222'], points: 3 });
+  expect(solved?.rounds[0].boards[0]).toEqual({ seat: 2, colors: ['01200', '22222'], points: 50 });
   // The view on screen stays as it was.
   expect(view.rounds[0].boards[0].colors).toEqual([]);
 });
