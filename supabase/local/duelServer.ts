@@ -50,8 +50,9 @@ export function createDuelHandler(
 ): Connect.NextHandleFunction {
   /** Open live connections of each match. */
   const listeners = new Map<string, Set<ServerResponse>>();
-  db.onChange((matchId, version) => {
-    for (const listener of listeners.get(matchId) ?? []) listener.write(`data: ${version}\n\n`);
+  db.onChange((matchId, _, message) => {
+    const data = `data: ${JSON.stringify(message)}\n\n`;
+    for (const listener of listeners.get(matchId) ?? []) listener.write(data);
   });
 
   const functions = db.sql

@@ -140,6 +140,20 @@ export interface GroupBoard {
   points: number | null;
 }
 
+/** What everyone in a match hears when something changes. */
+export interface ChangeMessage {
+  version: number;
+  /** In a group, someone's guess. Without it, the app has to ask what changed. */
+  guess?: {
+    round: number;
+    seat: number;
+    turn: number;
+    colors: string;
+    /** Set if it solved the word. */
+    points: number | null;
+  };
+}
+
 /** Whether this is a player who still waits for a stranger. */
 export const isSearch = ({ status, isPublic, them }: DuelView): boolean =>
   status === 'waiting' && isPublic && !them;

@@ -189,8 +189,9 @@ begin
 end
 $$;
 
-/* Lets the players know there is something new. The message itself says nothing about it. */
-create function duel.changed(p_match uuid) returns void
+/* Lets the players know there is something new. The message itself says nothing about it, except for a
+   guess in a group: ten apps would otherwise ask for the match after each one. */
+create function duel.changed(p_match uuid, p_guess jsonb default null) returns void
 language plpgsql set search_path = ''
 as $$
 declare
@@ -199,7 +200,9 @@ begin
   update duel.matches m set version = m.version + 1 where m.id = p_match
   returning m.version into v_version;
   perform realtime.send(
-    jsonb_build_object('version', v_version), 'changed', 'duel:' || p_match, true
+    jsonb_build_object('version', v_version)
+      || case when p_guess is null then '{}' else jsonb_build_object('guess', p_guess) end,
+    'changed', 'duel:' || p_match, true
   );
 end
 $$;
@@ -304,8 +307,9 @@ as $$
   where g.match_id = p_match and g.round = p_round and g.seat = p_seat
 $$;
 
-/* A group as the player in one seat may see it. The others' words are never in it. */
-create function duel.group_view(p_match uuid, p_seat smallint) returns jsonb
+/* A group as the player in one seat may see it. The others' words are never in it. A brief one has
+   only the last two rounds, because the app already knows the others. */
+create function duel.group_view(p_match uuid, p_seat smallint, p_is_brief boolean) returns jsonb
 language sql volatile set search_path = ''
 as $$
   select jsonb_build_object(
@@ -386,7 +390,10 @@ as $$
           order by r.number
         )
         from duel.rounds r
-        where r.match_id = m.id
+        where r.match_id = m.id and (
+          not p_is_brief
+          or r.number > (select max(l.number) - 2 from duel.rounds l where l.match_id = m.id)
+        )
       ),
       '[]'
     ),
@@ -399,13 +406,15 @@ as $$
 $$;
 
 /* A group has its own field, because an app from before groups would take it for a duel. */
-create function duel.reply(p_match uuid, p_seat smallint, p_problem text default null)
-returns jsonb
+create function duel.reply(
+  p_match uuid, p_seat smallint, p_problem text default null, p_is_brief boolean default false
+) returns jsonb
 language sql volatile set search_path = ''
 as $$
   select case (select m.kind from duel.matches m where m.id = p_match)
       when 'duel' then jsonb_build_object('match', duel.view(p_match, p_seat))
-      when 'group' then jsonb_build_object('match', null, 'group', duel.group_view(p_match, p_seat))
+      when 'group' then
+        jsonb_build_object('match', null, 'group', duel.group_view(p_match, p_seat, p_is_brief))
       else jsonb_build_object('match', null)
     end
     || case when p_problem is null then '{}' else jsonb_build_object('problem', p_problem) end
@@ -1320,7 +1329,9 @@ begin
 
   if v_match.kind = 'group' then
     if not duel.end_group_round(p_match) then
-      perform duel.changed(p_match);
+      perform duel.changed(p_match, jsonb_build_object(
+        'round', p_round, 'seat', p_seat, 'turn', p_turn, 'colors', v_score, 'points', v_points
+      ));
     end if;
   elsif v_score = '22222' then
     perform duel.end_round(p_match, p_round, p_seat, v_now);
@@ -1343,7 +1354,7 @@ declare
 begin
   perform duel.arrive(p_match, v_seat);
   v_problem := duel.judge_guess(p_match, v_seat, p_round, p_turn, p_guess);
-  return duel.reply(p_match, v_seat, v_problem);
+  return duel.reply(p_match, v_seat, v_problem, true);
 end
 $$;
 
@@ -1355,7 +1366,7 @@ declare
   v_seat smallint := duel.enter(p_match);
 begin
   perform duel.arrive(p_match, v_seat);
-  return duel.reply(p_match, v_seat);
+  return duel.reply(p_match, v_seat, p_is_brief => true);
 end
 $$;
 

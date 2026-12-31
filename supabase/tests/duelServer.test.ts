@@ -100,7 +100,7 @@ test('a change reaches both players', async () => {
   const { version } = matchOf(await alex.leave(id));
   for (const each of both) {
     expect(each.status).toBe(200);
-    await expect.poll(each.text).toContain(`data: ${version}\n\n`);
+    await expect.poll(each.text).toContain(`data: {"version":${version}}\n\n`);
     await each.close();
   }
 });

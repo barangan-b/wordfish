@@ -59,7 +59,7 @@ export function createLocalApi({ base = '', guest = tabGuest() }: LocalApiOption
       const live = new EventSource(`${base}/duel-api/live/${id}?guest=${guest}`);
       live.onopen = () => on.connection(true);
       live.onerror = () => on.connection(false);
-      live.onmessage = ({ data }) => on.change(Number(data));
+      live.onmessage = ({ data }) => on.change(JSON.parse(data).version);
       return () => live.close();
     },
   };

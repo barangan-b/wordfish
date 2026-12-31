@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
-import type { DuelReply } from '../../src/duel/types.ts';
+import type { ChangeMessage, DuelReply, GroupView } from '../../src/duel/types.ts';
 import { createDuelDatabase, type DuelDatabase } from '../local/database.ts';
 import {
   createGroup,
@@ -12,10 +12,12 @@ import {
   matchOf,
   missesFor,
   passGroup,
+  play,
   playGroup,
   ready,
   startGroup,
   startIt,
+  startRound,
 } from './helpers.ts';
 
 let db: DuelDatabase;
@@ -274,7 +276,7 @@ describe('leaving a match', () => {
     expect(groupOf(await current(guests[2])).id).toBe(id);
     const back = groupOf(await heartbeat(db, guests[2], id));
     expect(back.players[2]).toMatchObject({ score: 3, place: 1, isAway: false, hasLeft: false });
-    expect(groupOf(await solve(guests[2], id)).rounds[2].myPoints).toBe(3);
+    expect(groupOf(await solve(guests[2], id)).rounds.at(-1)?.myPoints).toBe(3);
   });
 });
 
@@ -322,6 +324,64 @@ describe('the last player', () => {
       status: 'finished',
       result: { reason: 'abandoned' },
     });
+  });
+});
+
+describe('live messages', () => {
+  async function hear(id: string, during: () => Promise<unknown>) {
+    const heard: ChangeMessage[] = [];
+    const stop = db.onChange((matchId, _, message) => matchId === id && heard.push(message));
+    await during();
+    stop();
+    return heard;
+  }
+
+  test("a guess tells the others its colors, and that's all", async () => {
+    const { id, guests } = await startGroup(db, 3);
+    const heard = await hear(id, async () => {
+      const word = missesFor(await db.currentWord(id))[0];
+      await playGroup(db, guests[1], id, word);
+      await solve(guests[1], id);
+    });
+    const [first, second] = heard;
+    expect(heard).toHaveLength(2);
+    const { colors } = (await get(guests[1], id)).rounds[0].mine[0];
+    expect(first).toEqual({
+      version: expect.any(Number),
+      guess: { round: 1, seat: 2, turn: 1, colors, points: null },
+    });
+    expect(second).toEqual({
+      version: first.version + 1,
+      guess: { round: 1, seat: 2, turn: 2, colors: '22222', points: 3 },
+    });
+  });
+
+  test('a guess that ends the round only says that something changed', async () => {
+    const { id, guests } = await startGroup(db, 3);
+    await solve(guests[0], id);
+    await solve(guests[1], id);
+    const heard = await hear(id, () => solve(guests[2], id));
+    expect(heard).toEqual([{ version: (await get(guests[0], id)).version }]);
+  });
+
+  test('a guess in a duel only says that something changed', async () => {
+    const { id, alex } = await startRound(db);
+    const heard = await hear(id, () => play(db, alex, id, 'crane'));
+    expect(heard).toEqual([{ version: expect.any(Number) }]);
+  });
+
+  test('replies during a match hold two rounds, and opening it holds all', async () => {
+    const group = await startGroup(db, 3);
+    const { id, guests } = group;
+    for (let round = 1; round < 5; round++) {
+      for (const player of guests) await solve(player, id);
+      await toNextRound(group);
+    }
+    const numbers = (view: GroupView) => view.rounds.map(({ number }) => number);
+    expect(numbers(groupOf(await heartbeat(db, guests[0], id)))).toEqual([4, 5]);
+    expect(numbers(groupOf(await solve(guests[0], id)))).toEqual([4, 5]);
+    expect(numbers(await get(guests[0], id))).toEqual([1, 2, 3, 4, 5]);
+    expect(numbers(groupOf(await current(guests[0])))).toEqual([1, 2, 3, 4, 5]);
   });
 });
 

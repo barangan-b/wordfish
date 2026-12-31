@@ -3,7 +3,7 @@ import { PGlite, type Transaction } from '@electric-sql/pglite';
 import allowed from '../../src/data/allowed_guesses.json' with { type: 'json' };
 import answers from '../../src/data/answers.json' with { type: 'json' };
 import listVersion from '../../src/data/version.json' with { type: 'json' };
-import type { DuelReply } from '../../src/duel/types.ts';
+import type { ChangeMessage, DuelReply } from '../../src/duel/types.ts';
 
 /** Columns of `duel.settings`. Lengths of time are Postgres intervals, such as '3s'. */
 export type DuelSettings = Record<
@@ -29,7 +29,7 @@ export interface DuelDatabase {
   /** Calls a function the way a signed-in guest would, or a stranger when `guest` is null. */
   call(guest: string | null, name: string, args?: Record<string, unknown>): Promise<DuelReply>;
   /** Hears every live message. Returns a function that stops listening. */
-  onChange(listener: (matchId: string, version: number) => void): () => void;
+  onChange(listener: ChangeListener): () => void;
   /** Moves the server's clock forward. */
   moveClock(ms: number): Promise<void>;
   /** The secret word of the newest round, for tests. */
@@ -39,6 +39,8 @@ export interface DuelDatabase {
   sql: PGlite;
   close(): Promise<void>;
 }
+
+type ChangeListener = (matchId: string, version: number, message: ChangeMessage) => void;
 
 type Role = 'anon' | 'authenticated';
 
@@ -76,10 +78,12 @@ export async function createDuelDatabase(
     await sql.query(`update duel.settings set ${column} = $1`, [value]);
   }
 
-  const listeners = new Set<(matchId: string, version: number) => void>();
+  const listeners = new Set<ChangeListener>();
   await sql.listen('realtime', (message) => {
     const { topic, payload } = JSON.parse(message);
-    for (const listener of listeners) listener(topic.replace('duel:', ''), payload.version);
+    for (const listener of listeners) {
+      listener(topic.replace('duel:', ''), payload.version, payload);
+    }
   });
 
   const as: DuelDatabase['as'] = (role, guest, run) =>

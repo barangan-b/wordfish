@@ -1,7 +1,17 @@
 import { afterAll, beforeAll, expect, test } from 'vitest';
 import type { DuelReply } from '../../src/duel/types.ts';
 import { createDuelDatabase, type DuelDatabase } from '../local/database.ts';
-import { heartbeat, missesFor, pass, play, startMatch, startPublicMatch } from './helpers.ts';
+import {
+  heartbeat,
+  missesFor,
+  pass,
+  passGroup,
+  play,
+  playGroup,
+  startGroup,
+  startMatch,
+  startPublicMatch,
+} from './helpers.ts';
 
 let db: DuelDatabase;
 beforeAll(async () => {
@@ -21,13 +31,35 @@ function textsIn(value: unknown): string[] {
 
 /** Fails if a reply gives away anything about a round that hasn't ended. */
 function expectNoSecrets(reply: DuelReply, answer: string) {
+  const group = reply.group;
+  for (const round of group?.rounds ?? []) {
+    // The others' words stay secret for good.
+    for (const board of round.boards) {
+      expect(Object.keys(board).sort()).toEqual(['colors', 'points', 'seat']);
+      for (const colors of board.colors) expect(colors).toMatch(/^[012]{5}$/);
+    }
+    if (round.endedAt === null) expect(round.word).toBeNull();
+  }
+  const openInGroup = group?.rounds.filter(({ endedAt }) => endedAt === null) ?? [];
+  const restOfGroup = group && {
+    ...group,
+    // A player who solved it knows the word already.
+    rounds: openInGroup.map((round) => ({ ...round, mine: round.myPoints ? [] : round.mine })),
+  };
+  for (const text of textsIn(restOfGroup))
+    expect(text.toLowerCase().split(/[^a-z]+/)).not.toContain(answer);
+
   const open = reply.match?.rounds.filter(({ endedAt }) => endedAt === null) ?? [];
   for (const round of open) {
     expect(round.word).toBeNull();
     expect(round.theirs.map(({ word }) => word)).toEqual(round.theirs.map(() => null));
   }
   // Earlier rounds may hold the same word as a guess, which gives nothing away.
-  const rest = { ...reply, match: reply.match && { ...reply.match, rounds: open } };
+  const rest = {
+    ...reply,
+    group: undefined,
+    match: reply.match && { ...reply.match, rounds: open },
+  };
   // Whole words, because "round" is also part of a reason like "rounds".
   for (const text of textsIn(rest))
     expect(text.toLowerCase().split(/[^a-z]+/)).not.toContain(answer);
@@ -69,6 +101,43 @@ test('nothing sent to a player gives away an open round', async () => {
     expect(JSON.parse(message)).toEqual({
       topic: expect.stringMatching(/^duel:[0-9a-f-]{36}$/),
       payload: { version: expect.any(Number) },
+    });
+  }
+}, 60_000);
+
+test('nothing sent to a group gives away an open round', async () => {
+  const messages: string[] = [];
+  const stop = await db.sql.listen('realtime', (message) => messages.push(message));
+  let guesses = 0;
+  for (let game = 0; game < 5; game++) {
+    const group = await startGroup(db, 4);
+    const { id, guests } = group;
+    for (let step = 0; step < 60; step++) {
+      const player = guests[Math.floor(Math.random() * 4)];
+      const answer = await db.currentWord(id);
+      const roll = Math.random();
+      const word = roll < 0.2 ? answer : missesFor(answer)[Math.floor(Math.random() * 6)];
+      const replies = [await playGroup(db, player, id, word)];
+      const next = await db.currentWord(id);
+      if (roll > 0.85) await passGroup(db, group, 9_000);
+      for (const each of guests) replies.push(await heartbeat(db, each, id));
+      for (const each of replies) expectNoSecrets(each, next);
+      if (!replies[0].problem) guesses++;
+    }
+  }
+  await stop();
+  expect(guesses).toBeGreaterThan(50);
+  const seen = messages.map((message) => JSON.parse(message).payload);
+  expect(seen.filter(({ guess }) => guess).length).toBeGreaterThan(40);
+  for (const { guess, ...rest } of seen) {
+    expect(rest).toEqual({ version: expect.any(Number) });
+    if (!guess) continue;
+    expect(guess).toEqual({
+      round: expect.any(Number),
+      seat: expect.any(Number),
+      turn: expect.any(Number),
+      colors: expect.stringMatching(/^[012]{5}$/),
+      points: guess.points === null ? null : expect.any(Number),
     });
   }
 }, 60_000);
