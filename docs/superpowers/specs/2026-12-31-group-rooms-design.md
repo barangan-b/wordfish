@@ -1,6 +1,6 @@
 # Group Rooms Design
 
-**Status:** approved by the owner on 2026-12-31. Step 1, rooms with a code, is built and tested on the builder's computer. It hasn't run on a real server yet. Step 2, open rooms, isn't built.
+**Status:** approved by the owner on 2026-12-31. Step 1, rooms with a code, is built and tested on `wordfish-dev`. It isn't released yet. Step 2, open rooms, isn't built.
 
 Builds on [Live Duels](2026-12-30-duels-design.md). Whatever this document doesn't mention stays as it is there. Items marked **(proposed)** were the builder's suggestions. The owner approved them with the rest of the design.
 
@@ -204,7 +204,7 @@ An open tab can run the old app for a while after the release.
 
 ## Free plan limits
 
-These are estimates from Supabase's published limits. A load test on `wordfish-dev` must confirm them before release.
+The first table is worked out from Supabase's published limits. The second is what the load test measured on `wordfish-dev` on 2026-12-31, with a guess from every player each 8 to 15 seconds.
 
 | | For a full room of 10 |
 | :--- | :--- |
@@ -212,6 +212,19 @@ These are estimates from Supabase's published limits. A load test on `wordfish-d
 | At the same time | About 5 messages a second on average, so roughly 15 full rooms out of 100 a second. Several players guessing in the same second use more, and at the limit Supabase disconnects apps for a moment. They reconnect and catch up |
 | Connections | 200 in total, or 20 full rooms with nobody else playing |
 | New guests | 30 an hour from one internet connection, so three full rooms on one Wi-Fi |
+
+| Measured | 1 full room | 3 full rooms at once |
+| :--- | :--- | :--- |
+| Guesses | 202 | 583 |
+| Live messages that arrived | 2,030 of 2,030 | 5,909 of 5,940 |
+| Lost connections | 0 | 1, back by itself |
+| Requests without an answer | 0 | 1 |
+| Typical answer | 280 ms | 272 ms |
+| 95% of answers within | 453 ms | 355 ms |
+| Slowest answer | 2.4 seconds | 2.3 seconds |
+| Players with a wrong final ranking | 0 | 0 |
+
+Three rooms weren't slower than one, so the real limit is higher. It wasn't looked for, because one computer can't stand in for more phones than that.
 
 The open rooms list uses ordinary requests, not live messages.
 

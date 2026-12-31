@@ -15,6 +15,8 @@ import { clueFrom, possibleAnswers } from './solver.ts';
 const ROOM_SIZE = 10;
 /** Between two guesses of one player, in milliseconds. */
 const THINKING = [8_000, 15_000] as const;
+/** Between two players connecting. One computer can't open the connections of 30 phones at once. */
+const APART = 200;
 /** For messages that are still on their way at the end. */
 const LAST_MESSAGES = 3_000;
 /** Outside the repo, because whoever has these can play as the guests. */
@@ -74,9 +76,25 @@ export async function playRooms(
   }
 
   const results = await Promise.all(
-    full.map(({ players, id }) =>
-      Promise.all(players.map((api, i) => playAlong(api, id, i === 0, thinking, report))),
-    ),
+    full.map(({ players, id }, room) => {
+      let missing = players.length;
+      let open = () => {};
+      const everyone = new Promise<void>((resolve) => {
+        open = resolve;
+      });
+      /** Resolves once the whole room is listening. */
+      const arrive = () => {
+        missing--;
+        if (missing === 0) open();
+        return everyone;
+      };
+      return Promise.all(
+        players.map(async (api, i) => {
+          await wait((i * rooms + room) * APART);
+          return playAlong(api, id, i === 0, arrive, thinking, report);
+        }),
+      );
+    }),
   );
   for (const rankings of results) {
     report.wrongRankings += rankings.filter((ranking) => ranking !== rankings[0]).length;
@@ -89,6 +107,7 @@ async function playAlong(
   api: DuelApi,
   id: string,
   isHost: boolean,
+  arrive: () => Promise<void>,
   [least, most]: readonly [number, number],
   report: LoadReport,
 ): Promise<string> {
@@ -114,6 +133,14 @@ async function playAlong(
       return null;
     }
   };
+  /** Asks until there is an answer, as the app does. */
+  const getMatch = async (): Promise<GroupView> => {
+    for (let i = 0; i < 5; i++) {
+      const reply = await ask(() => api.getMatch(id));
+      if (reply) return groupOf(reply);
+    }
+    throw new Error('No answer');
+  };
   const isPlaying = () => view?.status !== 'finished';
 
   const stop = api.subscribe(id, {
@@ -132,13 +159,12 @@ async function playAlong(
   });
   for (let i = 0; !isUp && i < 100; i++) await wait(100);
   if (!isUp) throw new Error('No live connection');
-  view = groupOf(await api.getMatch(id));
+  view = await getMatch();
   since = view.version;
   const timer = setInterval(() => ask(() => api.heartbeat(id)), view.timing.heartbeat);
 
-  // Everyone is listening by then.
+  await arrive();
   if (isHost) {
-    await wait(2_000);
     const started = await ask(() => api.start(id));
     if (started?.group?.status !== 'playing') throw new Error(`Start: ${started?.problem}`);
   }
@@ -163,7 +189,7 @@ async function playAlong(
   await wait(LAST_MESSAGES);
   clearInterval(timer);
   stop();
-  const last = groupOf(await api.getMatch(id));
+  const last = await getMatch();
   for (let version = since + 1; version <= last.version; version++) {
     report.expected++;
     if (heard.has(version)) report.received++;
