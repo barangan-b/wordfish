@@ -35,7 +35,12 @@ export function App() {
     Promise.all([loadLatestGame(), loadSettings()])
       .then(([saved, savedSettings]) => {
         dispatch(
-          saved ? { type: 'load', game: saved } : { type: 'mode', isHard: savedSettings.hardMode },
+          saved
+            ? {
+                type: 'load',
+                game: saved.guesses.length ? saved : { ...saved, isHard: savedSettings.hardMode },
+              }
+            : { type: 'mode', isHard: savedSettings.hardMode },
         );
         setSettings(savedSettings);
       })

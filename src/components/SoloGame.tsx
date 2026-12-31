@@ -1,10 +1,10 @@
-import { type Dispatch, useMemo, useState } from 'react';
+import { type Dispatch, useMemo, useRef, useState } from 'react';
 import { createGame, type GameAction, type GameState, gameReducer } from '../game/gameReducer.ts';
 import { newId } from '../game/newId.ts';
 import { refusalFor } from '../game/refusal.ts';
 import { keyStates, type PlayedRow, playedRows } from '../game/tiles.ts';
 import { useTyping } from '../game/useTyping.ts';
-import { pickAnswer } from '../game/words.ts';
+import { pickAnswer, pickOtherAnswer } from '../game/words.ts';
 import { saveGame } from '../storage/games.ts';
 import type { Settings } from '../storage/settings.ts';
 import { vibrate } from '../vibration.ts';
@@ -46,6 +46,8 @@ export function SoloGame({
   const [isReviewing, setIsReviewing] = useState(false);
   const [refusal, setRefusal] = useState('');
   const [revealedRow, setRevealedRow] = useState(-1);
+  const resetDialog = useRef<HTMLDialogElement>(null);
+  const [confirming, setConfirming] = useState(false);
 
   const { id, answer, guesses, isHard } = game;
   const rows = useMemo(() => playedRows(guesses, answer), [guesses, answer]);
@@ -89,7 +91,15 @@ export function SoloGame({
     dispatch({ type: 'load', game: newGame(settings.hardMode) });
   };
 
-  useTyping(!isPaused && game.status === 'playing', {
+  const reset = () => {
+    const next = createGame(pickOtherAnswer(answer), newId(), Date.now(), isHard);
+    resetDialog.current?.close();
+    setRevealedRow(-1);
+    edit({ type: 'load', game: next });
+    saveGame(next).catch(onSaveFailed);
+  };
+
+  useTyping(!isPaused && !confirming && game.status === 'playing', {
     onLetter: (letter) => edit({ type: 'letter', letter }),
     onDelete: () => edit({ type: 'delete' }),
     onEnter: submit,
@@ -101,7 +111,31 @@ export function SoloGame({
     <div className="app mx-auto flex min-h-dvh max-w-[33rem] flex-col px-2 pb-3">
       <header className="solo-header grid items-center py-2">
         <HomeTitle onHome={onHome} />
-        <ModePicker isHard={game.isHard} isLocked={isStarted} onPick={pickMode} />
+        <div className="flex items-center justify-center gap-3">
+          <ModePicker isHard={game.isHard} isLocked={isStarted} onPick={pickMode} />
+          {isStarted && game.status === 'playing' && (
+            <button
+              type="button"
+              className="flex min-h-11 items-center gap-1 rounded-lg px-1.5 text-lg text-ink hover:bg-white/10"
+              onClick={() => {
+                setConfirming(true);
+                resetDialog.current?.showModal();
+              }}
+            >
+              <svg aria-hidden="true" viewBox="0 0 24 24" className="size-4">
+                <path
+                  d="M4 4v6h6M4 10a8.5 8.5 0 1 1 1 7"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  fill="none"
+                />
+              </svg>
+              Reset
+            </button>
+          )}
+        </div>
         <button
           type="button"
           className="min-h-11 justify-self-end text-xl text-muted hover:text-ink"
@@ -110,6 +144,28 @@ export function SoloGame({
           Settings
         </button>
       </header>
+      <dialog
+        ref={resetDialog}
+        aria-labelledby="reset-title"
+        aria-describedby="reset-note"
+        onClose={() => setConfirming(false)}
+        className="m-auto w-[min(92vw,24rem)] rounded-lg border-2 border-line bg-panel p-5 text-ink backdrop:bg-black/60"
+      >
+        <h2 id="reset-title" className="text-3xl font-semibold">
+          Reset this game?
+        </h2>
+        <p id="reset-note" className="pt-1 pb-5 text-xl text-muted">
+          Clear the board and start with a new word. This won't count as a loss.
+        </p>
+        <div className="flex flex-wrap gap-3">
+          <button type="button" className="action" onClick={() => resetDialog.current?.close()}>
+            Cancel
+          </button>
+          <button type="button" className="action action-main" onClick={reset}>
+            New word
+          </button>
+        </div>
+      </dialog>
       {!canSave && (
         <p className="bg-panel px-3 py-2 text-center">Progress won't be saved in this browser</p>
       )}

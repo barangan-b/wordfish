@@ -10,3 +10,8 @@ export const isAnswer = (word: string): boolean => answerWords.has(word);
 export function pickAnswer(random: () => number = Math.random): string {
   return answers[Math.floor(random() * answers.length)];
 }
+
+export function pickOtherAnswer(previous: string): string {
+  const index = Math.floor(Math.random() * (answers.length - 1));
+  return answers[index === answers.indexOf(previous) ? answers.length - 1 : index];
+}

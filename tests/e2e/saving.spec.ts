@@ -1,6 +1,43 @@
 import { expect, test } from '@playwright/test';
 import { button, EMPTY_ROW, guess, openGame, reloadGame, row, tiles } from './helpers.ts';
 
+test('reset protects the current game and saves a fresh word before the next guess', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await openGame(page, 'light');
+  const reset = button(page, 'Reset');
+  await expect(reset).toHaveCount(0);
+  await guess(page, 'zzzzz');
+  await expect(reset).toHaveCount(0);
+  for (let i = 0; i < 5; i++) await page.keyboard.press('Backspace');
+  await page.getByRole('radio', { name: 'Hard' }).check();
+  await guess(page, 'stare');
+  await page.keyboard.type('li');
+  const back = await button(page, 'Back to home').boundingBox();
+  const target = await reset.boundingBox();
+  expect(target?.height).toBeGreaterThanOrEqual(44);
+  expect((target?.x ?? 0) - (back?.x ?? 0) - (back?.width ?? 0)).toBeGreaterThan(44);
+  await reset.click();
+  await expect(button(page, 'Cancel')).toBeFocused();
+  await page.keyboard.type('abc');
+  await page.keyboard.press('Escape');
+  expect((await tiles(page, 2)).slice(0, 3)).toEqual(['L', 'I', 'Empty']);
+  await reset.click();
+  await button(page, 'New word').click();
+  await expect(reset).toHaveCount(0);
+  await expect(page.getByRole('radio', { name: 'Hard' })).toBeChecked();
+  expect(await tiles(page, 1)).toEqual(EMPTY_ROW);
+  await expect(button(page, 't')).toBeVisible();
+  await page.getByRole('radio', { name: 'Normal' }).check();
+  await reloadGame(page);
+  await expect(page.getByRole('radio', { name: 'Normal' })).toBeChecked();
+  expect(await tiles(page, 1)).toEqual(EMPTY_ROW);
+  await guess(page, 'light');
+  await expect(button(page, 'Reset')).toBeVisible();
+  await expect(row(page, 1).locator('[data-state=correct]')).not.toHaveCount(5);
+});
+
 test('an unfinished game comes back after a reload', async ({ page }) => {
   await openGame(page, 'light');
   await guess(page, 'stare', 'night');
