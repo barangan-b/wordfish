@@ -29,22 +29,37 @@ export interface DuelReply {
   problem?: ProblemCode;
 }
 
-/** A match as one player may see it. Times are milliseconds since 1970, by the server's clock. */
-export interface DuelView {
+/** What every live match has in common. Times are milliseconds since 1970, by the server's clock. */
+export interface LiveView {
   id: string;
   /** Goes up with every change, so an older copy can be told apart. */
   version: number;
   serverNow: number;
   status: 'waiting' | 'playing' | 'finished';
+  isHard: boolean;
+  timing: { countdown: number; reveal: number; heartbeat: number; goneAfter: number };
+  rounds: LiveRound[];
+}
+
+export interface LiveRound {
+  number: number;
+  startsAt: number;
+  endsAt: number;
+  endedAt: number | null;
+  /** Hidden until the round has ended. */
+  word: string | null;
+  mine: DuelGuess[];
+}
+
+/** A duel as one player may see it. */
+export interface DuelView extends LiveView {
   /** Only while the room is waiting. */
   code: string | null;
   expiresAt: number;
-  isHard: boolean;
   /** Against a stranger, under made-up names. */
   isPublic: boolean;
   /** By when both strangers must have typed READY. Null in a private room, or once it started. */
   readyBy: number | null;
-  timing: { countdown: number; reveal: number; heartbeat: number; goneAfter: number };
   me: DuelPlayer;
   them: DuelPlayer | null;
   rounds: DuelRound[];
@@ -66,15 +81,8 @@ export interface DuelPlayer {
   hasLeft: boolean;
 }
 
-export interface DuelRound {
-  number: number;
-  startsAt: number;
-  endsAt: number;
-  endedAt: number | null;
+export interface DuelRound extends LiveRound {
   winner: Side | null;
-  /** Hidden until the round has ended. */
-  word: string | null;
-  mine: DuelGuess[];
   theirs: DuelGuess[];
 }
 
@@ -86,18 +94,12 @@ export interface DuelGuess {
 }
 
 /** A group of up to ten as one player may see it. */
-export interface GroupView {
-  id: string;
-  version: number;
-  serverNow: number;
-  status: 'waiting' | 'playing' | 'finished';
+export interface GroupView extends LiveView {
   /** Only while the room is waiting. */
   code: string | null;
   expiresAt: number;
   /** The latest moment the match can end. Zero unless it is being played. */
   lastsUntil: number;
-  isHard: boolean;
-  timing: { countdown: number; reveal: number; heartbeat: number; goneAfter: number };
   maxPlayers: number;
   roundCount: number;
   mySeat: number;
@@ -119,14 +121,7 @@ export interface GroupPlayer {
   hasLeft: boolean;
 }
 
-export interface GroupRound {
-  number: number;
-  startsAt: number;
-  endsAt: number;
-  endedAt: number | null;
-  /** Hidden until the round has ended. */
-  word: string | null;
-  mine: DuelGuess[];
+export interface GroupRound extends LiveRound {
   /** What this player's solving guess was worth. */
   myPoints: number | null;
   /** Everyone else's guesses, by seat. Colors only, even after the round. */

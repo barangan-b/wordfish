@@ -1,4 +1,4 @@
-import type { DuelRound, DuelView } from './types.ts';
+import type { DuelRound, DuelView, LiveRound, LiveView } from './types.ts';
 
 /** How far the server's clock is from this device's, which may be minutes off. */
 export interface ServerClock {
@@ -25,20 +25,20 @@ export function addSample(
 
 export const serverTime = (clock: ServerClock, now: number): number => now + clock.offset;
 
-export type Phase =
+export type Phase<R extends LiveRound = DuelRound> =
   /** Strangers have only so long to get ready. */
   | { kind: 'waiting'; isExpired: boolean; secondsLeft: number | null }
   | { kind: 'countdown'; seconds: number }
   | { kind: 'playing'; secondsLeft: number }
-  | { kind: 'reveal'; round: DuelRound; secondsLeft: number }
+  | { kind: 'reveal'; round: R; secondsLeft: number }
   | { kind: 'result' };
 
-const secondsUntil = (time: number, now: number) => Math.max(0, Math.ceil((time - now) / 1000));
+export const secondsUntil = (time: number, now: number) =>
+  Math.max(0, Math.ceil((time - now) / 1000));
 
 /** What the screen should show at a moment of the server's clock. */
 export function phaseOf(view: DuelView, now: number): Phase {
-  const { status, rounds, result, timing } = view;
-  if (status === 'waiting') {
+  if (view.status === 'waiting') {
     return {
       kind: 'waiting',
       isExpired: !view.them && now >= view.expiresAt,
@@ -46,7 +46,15 @@ export function phaseOf(view: DuelView, now: number): Phase {
     };
   }
 
-  const isDecided = result?.reason === 'points' || result?.reason === 'rounds';
+  return playPhase(view, now, view.result?.reason === 'points' || view.result?.reason === 'rounds');
+}
+
+/** The phase of a match that has started. `isDecided` when its last round decided it. */
+export function playPhase<R extends LiveRound>(
+  { status, rounds, timing }: Omit<LiveView, 'rounds'> & { rounds: R[] },
+  now: number,
+  isDecided: boolean,
+): Phase<R> {
   if (status === 'playing' || isDecided) {
     const ended = rounds.findLast(({ endedAt }) => endedAt !== null);
     const revealEnd = (ended?.endedAt ?? 0) + timing.reveal;

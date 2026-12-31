@@ -3,7 +3,7 @@ import { defineConfig, devices } from '@playwright/test';
 const PORT = 4173;
 /** A build that plays duels against a server on this computer, with short countdowns. */
 const DUELS_PORT = 4174;
-const DUEL_TESTS = /[\\/]duel-[^\\/]*\.spec\.ts$/;
+const DUEL_TESTS = /[\\/](duel|group)-[^\\/]*\.spec\.ts$/;
 
 const chrome = {
   ...devices['Desktop Chrome'],

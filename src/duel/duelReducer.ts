@@ -1,6 +1,6 @@
 import { WORD_LENGTH } from '../game/gameReducer.ts';
 import { problemText } from './problems.ts';
-import type { DuelReply, DuelView } from './types.ts';
+import type { DuelView, LiveView, ProblemCode } from './types.ts';
 
 /** Where a guess belongs. */
 export interface Turn {
@@ -8,9 +8,9 @@ export interface Turn {
   turn: number;
 }
 
-export interface DuelState {
+export interface DuelState<V extends LiveView = DuelView> {
   /** The match as the server last sent it. */
-  view: DuelView;
+  view: V;
   /** Letters typed so far for the next guess. */
   draft: string;
   /** The guess on its way to the server. The draft holds its word until the answer is known. */
@@ -24,8 +24,8 @@ export interface DuelState {
   isConnected: boolean;
 }
 
-export type DuelAction =
-  | { type: 'view'; view: DuelView }
+export type DuelAction<V extends LiveView = DuelView> =
+  | { type: 'view'; view: V }
   | { type: 'letter'; letter: string }
   | { type: 'delete' }
   | { type: 'refuse'; reason: string }
@@ -33,10 +33,10 @@ export type DuelAction =
   | { type: 'forgive' }
   | ({ type: 'send' } & Turn)
   /** What the server said about the guess that was sent. */
-  | ({ type: 'answer'; reply: DuelReply } & Turn)
+  | ({ type: 'answer'; reply: { match: V | null; problem?: ProblemCode } } & Turn)
   | { type: 'connection'; isUp: boolean };
 
-export const startDuel = (view: DuelView): DuelState => ({
+export const startDuel = <V extends LiveView = DuelView>(view: V): DuelState<V> => ({
   view,
   draft: '',
   sent: null,
@@ -46,7 +46,10 @@ export const startDuel = (view: DuelView): DuelState => ({
   isConnected: true,
 });
 
-export function duelReducer(state: DuelState, action: DuelAction): DuelState {
+export function duelReducer<V extends LiveView = DuelView>(
+  state: DuelState<V>,
+  action: DuelAction<V>,
+): DuelState<V> {
   switch (action.type) {
     case 'view':
       return withView(state, action.view);
@@ -82,7 +85,7 @@ const withLetter = (word: string, letter: string) =>
   word.length === WORD_LENGTH ? word : word + letter;
 
 /** Goes on with the next word once a guess was taken. */
-const startNext = (state: DuelState): DuelState => ({
+const startNext = <V extends LiveView>(state: DuelState<V>): DuelState<V> => ({
   ...state,
   draft: state.next,
   next: '',
@@ -90,7 +93,7 @@ const startNext = (state: DuelState): DuelState => ({
   rejections: 0,
 });
 
-function withView(state: DuelState, view: DuelView): DuelState {
+function withView<V extends LiveView>(state: DuelState<V>, view: V): DuelState<V> {
   if (view.version < state.view.version) return state;
   const before = state.view.rounds.at(-1);
   const after = view.rounds.at(-1);
