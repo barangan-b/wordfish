@@ -44,8 +44,8 @@ export function GroupRoom({ vibration, group, isExpired, onLeave }: GroupRoomPro
     if (!reply) setProblem(NO_ANSWER);
     else if (reply.problem) setProblem(problemText(reply.problem));
   };
-  /** Someone who left meanwhile can't be removed any more. */
-  const isAskedHere = players.some((each) => isSamePlayer(each, asked));
+  /** Not once the player has left, or once the host of the last game is back. */
+  const isAsking = isHost && players.some((each) => isSamePlayer(each, asked));
 
   return (
     <div className="room mx-auto px-4 pb-4">
@@ -112,14 +112,14 @@ export function GroupRoom({ vibration, group, isExpired, onLeave }: GroupRoomPro
           group={group}
           vibration={vibration}
           problem={problem}
-          isPaused={asked !== null && isAskedHere}
+          isPaused={isAsking}
           onStart={() => run(group.start())}
         />
       </main>
       <p role="status" className="sr-only">
         {news.text}
       </p>
-      {asked && isAskedHere && (
+      {asked && isAsking && (
         <QuestionDialog
           title={`Remove ${asked.name}?`}
           stay="Stay"
@@ -175,7 +175,11 @@ function useNews({ players, hostSeat, mySeat }: GroupView): News {
     ...left.map((name) => `${name} left.`),
     ...players.filter(isNew).map(({ name }) => `${name} is ready.`),
   ];
-  if (hostSeat === mySeat && seen.hostSeat !== mySeat) parts.push("You're the host now.");
+  if (hostSeat !== seen.hostSeat) {
+    const host = players.find(({ seat }) => seat === hostSeat);
+    if (hostSeat === mySeat) parts.push("You're the host now.");
+    else if (host) parts.push(`${host.name} is the host now.`);
+  }
   const next = {
     players,
     hostSeat,

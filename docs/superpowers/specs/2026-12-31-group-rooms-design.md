@@ -159,7 +159,7 @@ The owner asked for points from the colors after a first match, so that a round 
 
 ### Playing again **(proposed)**
 
-- **Play again** takes you to a new room. The first to press it becomes host, and others from the match join by pressing it too. Nobody is moved without asking.
+- **Play again** takes you to a new room. The first to press it opens the room, and others from the match join by pressing it too. **The host stays host:** a friend who was faster only looks after the room until the host presses it, and keeps it if the host goes home. Nobody is moved without asking.
 - The new room is private, with a new code. Strangers from the match can still come along with **Play again**, and stay strangers there.
 
 ### Reading aloud

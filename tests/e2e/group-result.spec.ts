@@ -149,15 +149,19 @@ test('Play again brings friends back together', async ({ browser }) => {
   await expect(button(leo, 'Play solo')).toBeVisible();
   // Nobody is moved without asking.
   await expect(heading(alex, 'You tied for 1st')).toBeVisible();
+  // Maya looks after the room until the host is back.
+  await button(maya, 'New code').waitFor();
   await button(alex, 'Play again').click();
 
   await expect(playerList(maya).getByRole('listitem')).toHaveText([/Maya/, /Alex/]);
   await expect(playerList(alex).getByRole('listitem')).toHaveCount(2);
+  await expect(maya.getByText('Alex joined. Alex is the host now.')).toBeAttached();
   // A new room, a new READY.
   await expect(playerList(maya).getByText('Ready')).toHaveCount(0);
   await typeReady(alex, maya);
-  await expect(button(maya, 'Start')).toBeVisible();
-  await expect(button(alex, 'Start')).toHaveCount(0);
+  await expect(button(alex, 'Start')).toBeVisible();
+  await expect(button(maya, 'Start')).toHaveCount(0);
+  await expect(button(maya, 'New code')).toHaveCount(0);
   await expect(button(leo, 'Play solo')).toBeVisible();
 });
 

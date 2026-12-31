@@ -1662,7 +1662,8 @@ begin
 end
 $$;
 
-/* Opens the next room of a group, or joins it if someone else from the match did. */
+/* Opens the next room of a group, or joins it if someone else from the match did. The host stays host.
+   A friend who was faster only looks after the room until then. */
 create function duel.play_again(p_match uuid) returns jsonb
 language plpgsql security definer set search_path = ''
 as $$
@@ -1673,6 +1674,7 @@ declare
   v_match duel.matches;
   v_next duel.matches;
   v_room uuid;
+  v_new_seat smallint;
   v_name text;
 begin
   perform duel.lock_guest(v_user);
@@ -1713,7 +1715,11 @@ begin
     update duel.matches m set next_match_id = v_room
     where m.id = p_match and (v_next.status is distinct from 'waiting' or v_next.kind = 'duel');
   end if;
-  return duel.reply(v_room, duel.take_seat(v_room, v_user, v_name));
+  v_new_seat := duel.take_seat(v_room, v_user, v_name);
+  if v_match.host_seat = v_seat then
+    update duel.matches m set host_seat = v_new_seat where m.id = v_room;
+  end if;
+  return duel.reply(v_room, v_new_seat);
 end
 $$;
 

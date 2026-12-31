@@ -551,7 +551,7 @@ describe('playing again', () => {
     return group;
   }
 
-  test('the first to press it hosts a new room, and the next one joins it', async () => {
+  test('the first to press it opens a new room, and the next one joins it', async () => {
     const { id, guests } = await finished();
     const room = groupOf(await again(guests[1], id));
     expect(room).toMatchObject({ status: 'waiting', mySeat: 1, hostSeat: 1 });
@@ -561,9 +561,35 @@ describe('playing again', () => {
     expect(room.players.map(({ name }) => name)).toEqual(['Player2']);
     expect(groupOf(await current(guests[0])).id).toBe(id);
     const joined = groupOf(await again(guests[0], id));
-    expect(joined).toMatchObject({ id: room.id, mySeat: 2, hostSeat: 1 });
+    expect(joined).toMatchObject({ id: room.id, mySeat: 2 });
     expect(groupOf(await again(guests[0], id)).players).toHaveLength(2);
     expect(groupOf(await current(guests[0])).id).toBe(room.id);
+  });
+
+  test('the host stays host, even when a friend was faster', async () => {
+    const { id, guests } = await finished();
+    const [host, maya, leo] = guests;
+    const room = groupOf(await again(maya, id));
+    // Someone has to look after the room until the host is there, who may have gone home.
+    expect(groupOf(await again(leo, id)).hostSeat).toBe(1);
+    expect(groupOf(await again(host, id))).toMatchObject({ mySeat: 3, hostSeat: 3 });
+    expect(groupOf(await heartbeat(db, maya, room.id)).hostSeat).toBe(3);
+    await getReady(db, { id: room.id, guests });
+    expect((await startIt(db, maya, room.id)).problem).toBe('not-host');
+    // And in the game after that.
+    groupOf(await startIt(db, host, room.id));
+    await finishMatch({ id: room.id, guests });
+    await again(leo, room.id);
+    expect(groupOf(await again(host, room.id))).toMatchObject({ mySeat: 2, hostSeat: 2 });
+  });
+
+  test('a friend stays host when the host went home', async () => {
+    const { id, guests } = await finished();
+    await leave(guests[0], id);
+    const room = groupOf(await again(guests[1], id));
+    expect(groupOf(await again(guests[2], id)).hostSeat).toBe(1);
+    await getReady(db, { id: room.id, guests: guests.slice(1) });
+    expect((await startIt(db, guests[1], room.id)).problem).toBeUndefined();
   });
 
   test('makes a new room if the first one has started', async () => {
