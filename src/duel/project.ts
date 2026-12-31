@@ -10,8 +10,8 @@ const DEV = {
 const PROD = {
   url: 'https://vsdzdtbjdiulqtccvoqt.supabase.co',
   key: 'sb_publishable_3CCe6Hj0Sp9nGzaiLVDRgg_9e_-zwdL',
-  /** Still to be made at Cloudflare. New guests can't sign in without it. */
-  captchaKey: '',
+  /** The site key, which is public. Its secret key is only in the Supabase dashboard. */
+  captchaKey: '0x4AAAAAAHK4IXhmfxiR13kh',
 };
 
 /** The Supabase project that duels run on. Only the live site, which Vercel marks, uses the real one. */

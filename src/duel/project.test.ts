@@ -23,8 +23,10 @@ test('the live site never lets everyone pass as human', async () => {
   expect((await projectIn('production')).captchaKey).not.toMatch(TEST_KEY);
 });
 
-// The owner makes it at Cloudflare. Without it, no new guest can sign in on the live site.
-test.todo('the live site has its own CAPTCHA key');
+// Cloudflare's secret keys look alike, but are longer.
+test('the live site has its own CAPTCHA key, and not the secret one', async () => {
+  expect((await projectIn('production')).captchaKey).toMatch(/^0x[\w-]{22}$/);
+});
 
 test.each([undefined, '', 'preview', 'development'])(
   'a build marked %j stays away from real players',
