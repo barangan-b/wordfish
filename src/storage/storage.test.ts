@@ -76,15 +76,23 @@ describe('settings', () => {
     expect(await loadSettings()).toEqual({
       highContrast: false,
       vibration: false,
+      enterOnRight: false,
       hardMode: false,
       duelName: '',
     });
   });
   test('are remembered', async () => {
-    await saveSettings({ vibration: true, highContrast: true, hardMode: true, duelName: 'Alex' });
+    await saveSettings({
+      vibration: true,
+      enterOnRight: true,
+      highContrast: true,
+      hardMode: true,
+      duelName: 'Alex',
+    });
     expect(await loadSettings()).toEqual({
       highContrast: true,
       vibration: true,
+      enterOnRight: true,
       hardMode: true,
       duelName: 'Alex',
     });
@@ -94,6 +102,7 @@ describe('settings', () => {
     expect(await loadSettings()).toEqual({
       highContrast: true,
       vibration: false,
+      enterOnRight: false,
       hardMode: false,
       duelName: '',
     });

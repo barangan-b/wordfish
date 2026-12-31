@@ -2,6 +2,8 @@ import { db } from './db.ts';
 
 export interface Settings {
   vibration: boolean;
+  /** Swaps Enter and Delete on the on-screen keyboard. */
+  enterOnRight: boolean;
   highContrast: boolean;
   /** The mode last picked, which the next new game starts in. */
   hardMode: boolean;
@@ -11,6 +13,7 @@ export interface Settings {
 
 export const DEFAULT_SETTINGS: Settings = {
   vibration: false,
+  enterOnRight: false,
   highContrast: false,
   hardMode: false,
   duelName: '',
@@ -19,8 +22,9 @@ export const DEFAULT_SETTINGS: Settings = {
 export async function loadSettings(): Promise<Settings> {
   const record = await db.settings.get('preferences');
   if (!record) return DEFAULT_SETTINGS;
-  const { vibration = false, highContrast, hardMode = false, duelName = '' } = record;
-  return { vibration, highContrast, hardMode, duelName };
+  const { key: _, ...saved } = record;
+  // Settings saved by an older version may lack the newer ones.
+  return { ...DEFAULT_SETTINGS, ...saved };
 }
 
 export async function saveSettings(settings: Settings): Promise<void> {

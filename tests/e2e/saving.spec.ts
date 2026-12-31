@@ -215,3 +215,23 @@ test('unsupported devices omit the vibration preference', async ({ page }) => {
   await expect(page.getByRole('dialog')).toBeVisible();
   await expect(page.getByRole('checkbox', { name: 'Vibration' })).toHaveCount(0);
 });
+
+test('Enter and Delete can be swapped, and stay that way', async ({ page }) => {
+  const lastRow = async () =>
+    (await page.getByRole('region', { name: 'Keyboard' }).getByRole('button').allInnerTexts())
+      .slice(19)
+      .map((key) => key.toLowerCase());
+  await openGame(page, 'light');
+  expect(await lastRow()).toEqual(['enter', ...'zxcvbnm', 'delete']);
+  await button(page, 'Settings').click();
+  await page.getByRole('checkbox', { name: 'Swap Enter and Delete' }).check();
+  await button(page, 'Close').click();
+  expect(await lastRow()).toEqual(['delete', ...'zxcvbnm', 'enter']);
+
+  for (const key of ['s', 't', 'a', 'r', 'r', 'Delete', 'e', 'Enter']) {
+    await button(page, key).click();
+  }
+  await expect(row(page, 1).getByRole('img').first()).toHaveAccessibleName(/^S, /);
+  await reloadGame(page);
+  expect(await lastRow()).toEqual(['delete', ...'zxcvbnm', 'enter']);
+});

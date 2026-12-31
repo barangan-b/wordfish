@@ -80,6 +80,18 @@ export function SettingsDialog({ settings, onChange, onClose }: SettingsDialogPr
           </label>
         ))}
       </fieldset>
+      <label className="mb-4 flex cursor-pointer items-center gap-3">
+        <input
+          type="checkbox"
+          className="size-6 shrink-0"
+          checked={settings.enterOnRight}
+          onChange={(e) => onChange({ ...settings, enterOnRight: e.currentTarget.checked })}
+        />
+        <span className="leading-tight">
+          <span className="block text-xl">Swap Enter and Delete</span>
+          <span className="text-muted">Delete on the left, Enter on the right</span>
+        </span>
+      </label>
       {typeof navigator.vibrate === 'function' && (
         <label className="flex items-center gap-3 mb-4 min-h-11 text-xl cursor-pointer">
           <input

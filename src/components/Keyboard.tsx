@@ -1,5 +1,7 @@
+import { useContext } from 'react';
 import type { TileState } from '../game/tiles.ts';
 import { vibrate } from '../vibration.ts';
+import { EnterOnRight } from './enterOnRight.ts';
 import { STATE_LABELS } from './Tile.tsx';
 
 interface KeyboardProps {
@@ -13,11 +15,23 @@ interface KeyboardProps {
 const LETTER_ROWS = ['qwertyuiop', 'asdfghjkl', 'zxcvbnm'];
 
 export function Keyboard({ vibration, states, onLetter, onDelete, onEnter }: KeyboardProps) {
+  const enterOnRight = useContext(EnterOnRight);
+  const enter = <Key label="Enter" onPress={onEnter} isWide />;
+  const remove = (
+    <Key
+      label="Delete"
+      onPress={() => {
+        vibrate(vibration, 'key');
+        onDelete();
+      }}
+      isWide
+    />
+  );
   return (
     <section aria-label="Keyboard" className="flex w-full max-w-lg flex-col gap-1.5">
       {LETTER_ROWS.map((letters, i) => (
         <div key={letters} className={`flex gap-1.5 ${i === 1 ? 'px-[5%]' : ''}`}>
-          {i === 2 && <Key label="Enter" onPress={onEnter} isWide />}
+          {i === 2 && (enterOnRight ? remove : enter)}
           {[...letters].map((letter) => (
             <Key
               key={letter}
@@ -29,16 +43,7 @@ export function Keyboard({ vibration, states, onLetter, onDelete, onEnter }: Key
               }}
             />
           ))}
-          {i === 2 && (
-            <Key
-              label="Delete"
-              onPress={() => {
-                vibrate(vibration, 'key');
-                onDelete();
-              }}
-              isWide
-            />
-          )}
+          {i === 2 && (enterOnRight ? enter : remove)}
         </div>
       ))}
     </section>

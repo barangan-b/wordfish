@@ -1,4 +1,5 @@
 import { lazy, Suspense, useEffect, useReducer, useState } from 'react';
+import { EnterOnRight } from './components/enterOnRight.ts';
 import { HomeScreen } from './components/HomeScreen.tsx';
 import { SettingsDialog } from './components/SettingsDialog.tsx';
 import { newGame, SoloGame } from './components/SoloGame.tsx';
@@ -91,7 +92,7 @@ export function App() {
   const openSettings = () => setIsSettingsOpen(true);
 
   return (
-    <>
+    <EnterOnRight value={settings.enterOnRight}>
       {screen !== 'home' && <Water scene="play" />}
       {screen === 'home' && (
         <HomeScreen
@@ -139,6 +140,6 @@ export function App() {
           onClose={() => setIsSettingsOpen(false)}
         />
       )}
-    </>
+    </EnterOnRight>
   );
 }

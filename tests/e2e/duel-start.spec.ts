@@ -6,6 +6,8 @@ import {
   meet,
   nameField,
   openDuel,
+  PHONE,
+  roundIsOpen,
   slowHeartbeats,
   test,
   typeReady,
@@ -265,3 +267,29 @@ for (const [width, height] of [
     await expect(page.getByRole('group', { name: 'Ready check' })).toBeInViewport({ ratio: 1 });
   });
 }
+
+test('swapped keys also count in rooms and duels', async ({ browser }) => {
+  const maya = await openDuel(browser, { viewport: PHONE });
+  const context = await browser.newContext({ viewport: PHONE });
+  const alex = await context.newPage();
+  await alex.goto('/');
+  await button(alex, 'Settings').click();
+  await alex.getByRole('checkbox', { name: 'Swap Enter and Delete' }).check();
+  await button(alex, 'Close').click();
+  await button(alex, 'Duel').click();
+  const isOnRight = async (page: Page) => {
+    const [enter, remove] = await Promise.all(
+      ['Enter', 'Delete'].map((key) => button(page, key).boundingBox()),
+    );
+    return enter !== null && remove !== null && enter.x > remove.x;
+  };
+  await joinRoom(maya, await createRoom(alex));
+  await expect.poll(() => isOnRight(alex)).toBe(true);
+  await typeReady(maya, alex);
+  await button(alex, 'Start').click();
+  await roundIsOpen(alex, 1);
+  expect(await isOnRight(alex)).toBe(true);
+  // It is each player's own choice.
+  await roundIsOpen(maya, 1);
+  expect(await isOnRight(maya)).toBe(false);
+});
