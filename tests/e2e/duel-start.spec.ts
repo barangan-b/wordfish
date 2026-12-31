@@ -50,6 +50,8 @@ test('a friend joins with the code, and round 1 starts once both typed READY', a
 test('the ready check takes only READY, from either keyboard', async ({ browser }) => {
   const [alex, maya] = [await openDuel(browser), await openDuel(browser)];
   await joinRoom(maya, await createRoom(alex));
+  // Letters typed before the screen changes don't count.
+  await expect(alex.getByRole('heading', { name: 'Get ready' })).toBeVisible();
   await guess(alex, 'reads');
   await expect(alex.getByText('Try again. Type READY.')).toBeVisible();
   expect(await readyRow(alex)).toEqual(Array(5).fill('Empty'));
