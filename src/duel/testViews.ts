@@ -54,6 +54,7 @@ const member = (seat: number, name: string): GroupPlayer => ({
   name,
   score: 0,
   place: 0,
+  isReady: true,
   isAway: false,
   hasLeft: false,
 });

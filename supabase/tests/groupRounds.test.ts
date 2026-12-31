@@ -5,12 +5,14 @@ import {
   createGroup,
   fillGroup,
   type Group,
+  getReady,
   groupOf,
   guest,
   heartbeat,
   joinGroup,
   matchOf,
   missesFor,
+  pass,
   passGroup,
   play,
   playGroup,
@@ -71,26 +73,46 @@ const places = async (player: string, id: string) =>
 describe('starting', () => {
   test('only the host can start', async () => {
     const { id, guests } = await fillGroup(db, 3);
+    await getReady(db, { id, guests });
     expect(await startIt(db, guests[1], id)).toMatchObject({
       problem: 'not-host',
       group: { status: 'waiting' },
     });
   });
 
-  test('a match needs two players who are here', async () => {
+  test('the host has to be ready too', async () => {
     const { id, guests } = await fillGroup(db, 3);
-    await passGroup(db, { id, guests: [guests[0]] }, 21_000);
+    await getReady(db, { id, guests: guests.slice(1) });
     expect(await startIt(db, guests[0], id)).toMatchObject({
-      problem: 'not-enough-players',
+      problem: 'not-ready',
       group: { status: 'waiting' },
     });
+  });
+
+  test('a match needs someone else who is ready and here', async () => {
+    const { id, guests } = await fillGroup(db, 3);
+    const notEnough = { problem: 'not-enough-players', group: { status: 'waiting' } };
+    await ready(db, guests[0], id);
+    expect(await startIt(db, guests[0], id)).toMatchObject(notEnough);
+    await ready(db, guests[1], id);
+    await passGroup(db, { id, guests: [guests[0]] }, 21_000);
+    expect(await startIt(db, guests[0], id)).toMatchObject(notEnough);
     await heartbeat(db, guests[1], id);
-    // The third is away and still counts.
+    // The third is away, never got ready, and still counts.
     expect(groupOf(await startIt(db, guests[0], id)).players).toHaveLength(3);
   });
 
-  test('three start at once, without a ready check', async () => {
+  test('someone who was not ready can still play', async () => {
+    const { id, guests } = await fillGroup(db, 3);
+    await getReady(db, { id, guests: guests.slice(0, 2) });
+    groupOf(await startIt(db, guests[0], id));
+    await passGroup(db, { id, guests }, 3_000);
+    expect(groupOf(await solve(guests[2], id)).rounds[0].myPoints).toBe(100);
+  });
+
+  test('three start at once', async () => {
     const { id, code, guests } = await fillGroup(db, 3);
+    await getReady(db, { id, guests });
     const view = groupOf(await startIt(db, guests[0], id));
     expect(view).toMatchObject({ status: 'playing', code: null });
     expect(view.rounds).toHaveLength(1);
@@ -107,20 +129,27 @@ describe('starting', () => {
     expect((await startIt(db, guests[0], id)).problem).toBe('started');
   });
 
-  test.each([0, 1])("two players get today's duel, after %i others left", async (others) => {
+  test.each([0, 1])('two players get a duel at once, after %i others left', async (others) => {
     const room = await fillGroup(db, 2 + others);
     if (others) await leave(room.guests[0], room.id);
     const [host, friend] = room.guests.slice(others);
+    await getReady(db, { id: room.id, guests: [host, friend] });
     const duel = matchOf(await startIt(db, host, room.id));
-    expect(duel).toMatchObject({ id: room.id, status: 'waiting', readyBy: null });
-    expect(duel.expiresAt).toBeGreaterThan(duel.serverNow);
+    // Both typed READY in the room, so there is no second check.
+    expect(duel).toMatchObject({ id: room.id, status: 'playing', readyBy: null });
+    expect(duel.rounds).toHaveLength(1);
+    expect(duel.rounds[0].startsAt - duel.serverNow).toBeGreaterThan(2_800);
     expect([duel.me.name, duel.them?.name]).toEqual([`Player${1 + others}`, `Player${2 + others}`]);
-    expect(matchOf(await current(friend)).id).toBe(room.id);
+    expect(matchOf(await current(friend))).toMatchObject({
+      id: room.id,
+      status: 'playing',
+      me: { name: `Player${2 + others}` },
+    });
     expect((await joinGroup(db, guest(), room.code)).problem).toBe('started');
-    await ready(db, host, room.id);
-    const begun = matchOf(await ready(db, friend, room.id));
-    expect(begun).toMatchObject({ status: 'playing', me: { name: `Player${2 + others}` } });
-    expect(begun.rounds).toHaveLength(1);
+    const match = { id: room.id, alex: host, maya: friend };
+    await pass(db, match, 3_000);
+    const solved = matchOf(await play(db, host, room.id, await db.currentWord(room.id)));
+    expect(solved.me.score).toBe(1);
   });
 });
 
@@ -364,6 +393,7 @@ describe('leaving a match', () => {
 
   test('is final, and frees the player for another match', async () => {
     const { id, code, guests } = await fillGroup(db, 3);
+    await getReady(db, { id, guests });
     groupOf(await startIt(db, guests[0], id));
     await leave(guests[2], id);
     await expect(get(guests[2], id)).rejects.toThrow('Not in this match');
@@ -431,6 +461,7 @@ describe('the last player', () => {
 
   test('wins even before the first round', async () => {
     const { id, guests } = await fillGroup(db, 3);
+    await getReady(db, { id, guests });
     await startIt(db, guests[0], id);
     await leave(guests[0], id);
     await leave(guests[1], id);
@@ -539,7 +570,10 @@ describe('playing again', () => {
     const { id, guests } = await finished(4);
     const room = groupOf(await again(guests[0], id));
     await again(guests[1], id);
-    await again(guests[2], id);
+    const { players } = groupOf(await again(guests[2], id));
+    // A new room, a new READY.
+    expect(players.map(({ isReady }) => isReady)).toEqual([false, false, false]);
+    await getReady(db, { id: room.id, guests: guests.slice(0, 3) });
     await startIt(db, guests[0], room.id);
     const next = groupOf(await again(guests[3], id));
     expect(next).toMatchObject({ status: 'waiting', mySeat: 1, players: [{ name: 'Player4' }] });
@@ -565,6 +599,7 @@ describe('playing again', () => {
     const { id, code } = groupOf(await createGroup(db, alex, 'Alex'));
     await joinGroup(db, other, code, 'Alex');
     await joinGroup(db, third, code, 'Leo');
+    await getReady(db, { id, guests: [alex, other, third] });
     await startIt(db, alex, id);
     await finishMatch({ id, guests: [alex, other, third] });
     expect(groupOf(await again(other, id)).players[0].name).toBe('Alex');

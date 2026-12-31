@@ -15,6 +15,7 @@ export type ProblemCode =
   | 'wrong-turn'
   /** The group has begun, or its room is gone, so nobody can join or change it. */
   | 'started'
+  | 'not-ready'
   | 'not-enough-players'
   | 'not-host'
   /** A new guest didn't pass as human. */
@@ -116,6 +117,8 @@ export interface GroupPlayer {
   score: number;
   /** Shared by equal players. Zero before the first round has ended. */
   place: number;
+  /** Typed READY in the room. The host can only start once they have too. */
+  isReady: boolean;
   isAway: boolean;
   /** Left before the end, so they can't win. */
   hasLeft: boolean;

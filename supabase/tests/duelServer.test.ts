@@ -46,9 +46,9 @@ async function startMatch() {
   const [alex, maya] = [player(), player()];
   const room = groupOf(await alex.createGroup('Alex', false));
   await maya.joinGroup(room.code ?? '', 'Maya');
-  await alex.start(room.id);
   await maya.ready(room.id, 'ready');
-  const { id } = matchOf(await alex.ready(room.id, 'ready'));
+  await alex.ready(room.id, 'ready');
+  const { id } = matchOf(await alex.start(room.id));
   return { alex, maya, id };
 }
 

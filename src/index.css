@@ -199,17 +199,30 @@
   min-height: 44px;
 }
 
-/* A group before its start. Only the list of players scrolls, so Start is always there. */
+/* A group before its start. Only the list of players scrolls, so READY and Start are always there. */
 .room {
   display: flex;
   flex-direction: column;
   height: 100dvh;
   max-width: 26rem;
 }
+.room-main {
+  display: flex;
+  flex-direction: column;
+  flex-grow: 1;
+  min-height: 0;
+}
+/* Who is here. Their list gives way to READY and Start below it. */
+.room-who {
+  display: contents;
+}
 .room-players {
   display: grid;
+  /* A name on two lines needs its height, even when the list is short of it. */
+  grid-auto-rows: max-content;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   column-gap: 1rem;
+  min-height: 5.5rem;
   overflow-y: auto;
 }
 .room-remove {
@@ -218,7 +231,7 @@
   place-items: center;
   width: 44px;
   min-height: 44px;
-  margin-right: -0.6rem;
+  margin-right: -9px;
   color: var(--muted);
 }
 .room-remove:focus-visible {
@@ -226,7 +239,11 @@
   outline-offset: -3px;
 }
 .room-start {
+  display: flex;
+  flex-direction: column;
   flex-shrink: 0;
+  align-items: center;
+  gap: 0.5rem;
   margin-top: auto;
   padding-top: 0.5rem;
   text-align: center;
@@ -238,10 +255,18 @@
 }
 @media (orientation: landscape) and (max-height: 599px) {
   .room {
-    max-width: 48rem;
+    max-width: 60rem;
   }
-  .room-players {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+  /* Who is here on the left, READY and Start on the right. */
+  .room-main {
+    display: grid;
+    grid-template: minmax(0, 1fr) / repeat(2, minmax(0, 1fr));
+    column-gap: 1.5rem;
+  }
+  .room-who {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
   }
 }
 
@@ -779,7 +804,7 @@
     animation-delay: calc(var(--i) * 170ms);
   }
   /* These have their color from the start. */
-  .ready-check .tile:not([data-state="empty"]) {
+  .ready-word .tile:not([data-state="empty"]) {
     animation: pop 130ms ease-out;
   }
   .row-refused {

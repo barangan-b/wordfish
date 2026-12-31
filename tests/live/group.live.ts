@@ -21,11 +21,16 @@ afterEach(async () => {
   await Promise.all([alex, maya, noah, leo].map(leaveOpen));
 });
 
-/** A room of Alex, Maya and Leo, in that order. */
+/** A room of Alex, Maya and Leo, in that order. All are ready. */
 async function openRoom(): Promise<GroupView> {
   const { code } = groupOf(await alex.api.createGroup('Alex', false));
   await maya.api.joinGroup(code ?? '', 'Maya');
-  return groupOf(await leo.api.joinGroup(code ?? '', 'Leo'));
+  const { id } = groupOf(await leo.api.joinGroup(code ?? '', 'Leo'));
+  const replies = await Promise.all([alex, maya, leo].map(({ api }) => api.ready(id, 'ready')));
+  // The last one to be handled knows of all three.
+  const views = replies.map(groupOf).sort((a, b) => a.version - b.version);
+  expect(views.at(-1)?.players.map(({ isReady }) => isReady)).toEqual([true, true, true]);
+  return groupOf(await alex.api.getMatch(id));
 }
 
 const look = async (guest: LiveGuest, id: string) => groupOf(await guest.api.heartbeat(id));

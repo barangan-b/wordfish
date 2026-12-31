@@ -77,8 +77,9 @@ An invite link still opens the shorter page with only a name and the code.
 ### Room
 
 - Shows the code with **Share** or **Copy**, the **Let anyone join** switch, the players, and **Start**. Players other than the host see "Waiting for the host to start" in place of **Start**, and no switch or remove buttons.
-- **Start** needs at least 2 players who are here. Until then its place says "Waiting for players".
-- With 10 players it fits a 320 by 568 screen. If larger text needs more room, the player list scrolls and **Start** stays in view.
+- Until a player is ready, the bottom of the screen has a row for READY and the keyboard, with live colors as in the 1v1 check. Sideways on a phone it sits beside the list.
+- **Start** appears for a host who is ready, once another player is ready and here. Until then its place says "Waiting for players" or who isn't ready yet.
+- With 10 players it fits a 320 by 568 screen. If larger text needs more room, the player list scrolls and **Start** stays in view, and so do READY and the keyboard.
 - Removing a player asks "Remove Leo?" first **(proposed)**.
 
 ### Open rooms
@@ -115,8 +116,10 @@ An invite link still opens the shorter page with only a name and the code.
 
 ### Starting
 
-- **3 or more players:** Start begins the 3-2-1 countdown for everyone. There is no READY check, because one missing person would block the rest.
-- **Exactly 2 players:** Start opens today's READY check, and then today's duel with today's screens: first to 5 points. If either cancels the check, the room closes, as today. A stranger and the host still see each other's made-up names.
+- **Everyone types READY in the room**, the host too. The list shows who is ready. A new room, also after Play again, needs a new READY.
+- **The host presses Start** after typing READY, once at least one other player is ready and here. The host sees who isn't ready yet and can start without them, because one missing person would block the rest. They are still in the match.
+- **3 or more players:** Start begins the 3-2-1 countdown for everyone.
+- **Exactly 2 players:** Start begins the countdown of today's duel, with today's screens: first to 5 points. There is no second READY check. A stranger and the host still see each other's made-up names.
 - Players who are away at the start still count, and can come back during the match.
 - The number of players is fixed at the start. Nobody can join after it.
 

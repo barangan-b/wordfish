@@ -163,6 +163,7 @@ async function playAlong(
   since = view.version;
   const timer = setInterval(() => ask(() => api.heartbeat(id)), view.timing.heartbeat);
 
+  await ask(() => api.ready(id, 'ready'));
   await arrive();
   if (isHost) {
     const started = await ask(() => api.start(id));

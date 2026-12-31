@@ -349,6 +349,7 @@ as $$
             'name', p.name,
             'score', p.score,
             'place', coalesce(p.place, 0),
+            'isReady', p.is_ready,
             'isAway', p.seen_at < duel.clock() - s.away_after,
             'hasLeft', p.gave_up
           )
@@ -1300,7 +1301,8 @@ begin
 end
 $$;
 
-/* A heartbeat confirms presence, but only an explicit READY confirms intent. */
+/* A heartbeat confirms presence, but only an explicit READY confirms intent. A duel starts once both
+   are ready. In a group's room, it lets the host start. */
 create function duel.ready(p_match uuid, p_word text) returns jsonb
 language plpgsql security definer set search_path = ''
 as $$
@@ -1308,8 +1310,9 @@ declare
   v_seat smallint := duel.enter(p_match);
 begin
   if p_word is distinct from 'ready' or not exists (
-    select 1 from duel.matches m where m.id = p_match and m.kind = 'duel' and m.status = 'waiting'
-    and (select count(*) from duel.players p where p.match_id = p_match) = 2
+    select 1 from duel.matches m where m.id = p_match and m.status = 'waiting' and (
+      m.kind = 'group' or (select count(*) from duel.players p where p.match_id = p_match) = 2
+    )
   ) then
     return duel.reply(p_match, v_seat);
   end if;
@@ -1501,8 +1504,8 @@ begin
 end
 $$;
 
-/* Starts a group for everyone in the room, here or away. Two players get a duel instead, which begins
-   once both are ready. */
+/* Starts a match for everyone in the room, here or away, once the host and someone else are ready.
+   Waiting for all would let one missing player block the rest. Two players get a duel. */
 create function duel.start(p_match uuid) returns jsonb
 language plpgsql security definer set search_path = ''
 as $$
@@ -1511,16 +1514,23 @@ declare
   v_settings duel.settings;
   v_problem text;
   v_seats smallint[];
-  v_here int;
+  v_is_ready boolean;
+  v_others int;
 begin
   perform duel.arrive(p_match, v_seat);
   v_problem := duel.host_problem(p_match, v_seat);
   select * into v_settings from duel.settings;
   select array_agg(p.seat order by p.seat),
-    count(*) filter (where p.seen_at > duel.clock() - v_settings.away_after)
-  into v_seats, v_here
+    bool_or(p.is_ready) filter (where p.seat = v_seat),
+    count(*) filter (
+      where p.seat <> v_seat and p.is_ready
+        and p.seen_at > duel.clock() - v_settings.away_after
+    )
+  into v_seats, v_is_ready, v_others
   from duel.players p where p.match_id = p_match;
-  if v_problem is null and v_here < 2 then
+  if v_problem is null and not v_is_ready then
+    v_problem := 'not-ready';
+  elsif v_problem is null and v_others = 0 then
     v_problem := 'not-enough-players';
   end if;
   if v_problem is not null then
@@ -1531,16 +1541,12 @@ begin
     -- The lower seat first, because the other one may need its place.
     update duel.players p set seat = 1 where p.match_id = p_match and p.seat = v_seats[1];
     update duel.players p set seat = 2 where p.match_id = p_match and p.seat = v_seats[2];
-    -- From here on, it is a room that a friend has just joined.
-    update duel.matches m
-    set kind = 'duel', host_seat = null, code_from = null, player_count = 2,
-      created_at = duel.clock()
+    update duel.matches m set kind = 'duel', host_seat = null, code_from = null
     where m.id = p_match;
-  else
-    update duel.matches m set status = 'playing', player_count = cardinality(v_seats)
-    where m.id = p_match;
-    perform duel.add_round(p_match, 1, duel.clock() + v_settings.countdown);
   end if;
+  update duel.matches m set status = 'playing', player_count = cardinality(v_seats)
+  where m.id = p_match;
+  perform duel.add_round(p_match, 1, duel.clock() + v_settings.countdown);
   perform duel.changed(p_match);
   return duel.reply(p_match, duel.require_seat(p_match));
 end

@@ -63,7 +63,9 @@ export function GroupMatch(props: GroupMatchProps) {
   };
 
   if (phase.kind === 'waiting') {
-    return <GroupRoom group={group} isExpired={phase.isExpired} onLeave={leave} />;
+    return (
+      <GroupRoom vibration={vibration} group={group} isExpired={phase.isExpired} onLeave={leave} />
+    );
   }
   const round = phase.kind === 'reveal' ? phase.round : view.rounds.at(-1);
   if (phase.kind === 'result' || !round) {

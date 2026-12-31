@@ -6,6 +6,7 @@ import {
   expect,
   type Page,
 } from '@playwright/test';
+import wordListVersion from '../../src/data/version.json' with { type: 'json' };
 import { button, guess } from './helpers.ts';
 
 // Helpers for tests with two players, each in their own browser.
@@ -49,10 +50,32 @@ export async function joinRoom(page: Page, code: string, name = 'Maya'): Promise
   await button(page, 'Join').click();
 }
 
-/** Two friends at the ready check of a new duel. */
-export async function meet(host: Page, friend: Page, isHard = false): Promise<void> {
+/** Two friends start a new duel from a room. */
+export async function startDuel(host: Page, friend: Page, isHard = false): Promise<void> {
   await joinRoom(friend, await createRoom(host, 'Alex', isHard));
+  await typeReady(friend, host);
   await button(host, 'Start').click();
+}
+
+/** Makes a room the way an app from before groups does, and returns its code. */
+export const createOldRoom = (page: Page): Promise<string> =>
+  page.evaluate(async (version) => {
+    const response = await fetch('/duel-api/call/duel_create_room', {
+      method: 'POST',
+      headers: { 'x-guest': sessionStorage.getItem('wordfish-duel-guest') ?? '' },
+      body: JSON.stringify({ player_name: 'Alex', is_hard: false, list_version: version }),
+    });
+    return (await response.json()).match.code;
+  }, wordListVersion);
+
+/** Two friends at the ready check of a duel, which only rooms of older apps still have. Rematches
+    and matches against strangers have it too. */
+export async function meet(host: Page, friend: Page, friendName = 'Maya'): Promise<void> {
+  await joinRoom(friend, await createOldRoom(host), friendName);
+  await expect(friend.getByRole('heading', { name: 'Get ready' })).toBeVisible();
+  await host.reload();
+  await button(host, 'Duel').click();
+  await expect(host.getByRole('heading', { name: 'Get ready' })).toBeVisible();
 }
 
 /** Looks for a match against a stranger. */
@@ -64,10 +87,10 @@ export async function findMatch(page: Page, isHard = false): Promise<void> {
 /** Ends every search on the server, so no test meets a player of the one before. */
 export const clearSearches = (request: APIRequestContext) => request.get('/duel-api/test/clear');
 
-/** Passes the ready check, one player after the other. */
+/** Types READY in a room or at the ready check of a duel, one player after the other. */
 export async function typeReady(...players: Page[]): Promise<void> {
   for (const page of players) {
-    await expect(page.getByRole('heading', { name: 'Get ready' })).toBeVisible();
+    await expect(page.getByRole('group', { name: 'Ready check' })).toBeVisible();
     await guess(page, 'ready');
   }
 }
@@ -84,8 +107,7 @@ export async function startMatch(
     openDuel(browser, { viewport: alexSize }),
     openDuel(browser, { viewport: mayaSize }),
   ]);
-  await meet(alex, maya, isHard);
-  await typeReady(alex, maya);
+  await startDuel(alex, maya, isHard);
   for (const page of [alex, maya]) await roundIsOpen(page, 1);
   return { alex, maya };
 }

@@ -1,12 +1,12 @@
 import { expect, type Page } from '@playwright/test';
 import {
-  meet,
   missesFor,
   openDuel,
   PHONE,
   roundIsOpen,
   secretWord,
   setScore,
+  startDuel,
   startMatch,
   test,
   typeReady,
@@ -228,9 +228,9 @@ test('a match can be played with only a keyboard', async ({ browser }) => {
   await tabTo(maya, 'Room code');
   await maya.keyboard.type(code);
   await maya.keyboard.press('Enter');
+  await typeReady(maya, alex);
   await tabTo(alex, 'Start');
   await alex.keyboard.press('Enter');
-  await typeReady(alex, maya);
   await Promise.all([roundIsOpen(alex, 1), roundIsOpen(maya, 1)]);
 
   await setScore(alex, 4, 0);
@@ -269,8 +269,7 @@ test('a delayed Enter reply stays silent after a new round opens', async ({ brow
   await button(alex, 'Close').click();
   await button(alex, 'Duel').click();
   const maya = await openDuel(browser);
-  await meet(alex, maya);
-  await typeReady(alex, maya);
+  await startDuel(alex, maya);
   await roundIsOpen(alex, 1);
   const answer = await secretWord(alex);
   let release = () => {};

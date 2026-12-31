@@ -178,7 +178,7 @@ test('a link from a friend goes before a search that is still open', async ({ br
   await expectNobodyWaits(noah);
   await nameField(maya).fill('Maya');
   await button(maya, 'Join').click();
-  await expect(maya.getByText('Waiting for the host to start')).toBeVisible();
+  await expect(maya.getByText('2 of 10 players')).toBeVisible();
   await expect(alex.getByText('2 of 10 players')).toBeVisible();
 });
 

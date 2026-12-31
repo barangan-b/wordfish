@@ -7,7 +7,8 @@ import { groupPhase } from './groupPhase.ts';
 import { groupResult } from './groupResult.ts';
 
 export interface Group extends LiveMatch<GroupView> {
-  /** These four return null when the server didn't answer. */
+  /** These five return null when the server didn't answer. */
+  ready(word: string): Promise<DuelReply | null>;
   start(): Promise<DuelReply | null>;
   remove(player: GroupPlayer): Promise<DuelReply | null>;
   newCode(): Promise<DuelReply | null>;
@@ -47,6 +48,7 @@ export function useGroup(
 
   return {
     ...live,
+    ready: (word) => update(() => api.ready(id, word)),
     start: () => update(() => api.start(id)),
     remove: ({ seat, name }) => update(() => api.removePlayer(id, seat, name)),
     newCode: () => update(() => api.newCode(id)),

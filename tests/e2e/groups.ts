@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { type Browser, expect, type Page } from '@playwright/test';
 import wordListVersion from '../../src/data/version.json' with { type: 'json' };
 import type { DuelReply, GroupView } from '../../src/duel/types.ts';
-import { createRoom, openDuel, PHONE } from './duels.ts';
+import { createRoom, openDuel, PHONE, typeReady } from './duels.ts';
 import { button, guess, tiles } from './helpers.ts';
 
 // Helpers for tests with a whole group. Only the players whose screen matters get a browser.
@@ -13,16 +13,28 @@ const BEAT = 700;
 /** A player without a browser, who asks the server directly. */
 export interface Player {
   name: string;
+  /** Types READY in the room. */
+  ready(): Promise<void>;
   guess(word: string): Promise<void>;
   leave(): Promise<void>;
   /** Stops answering, like an app without a connection. */
   goQuiet(): void;
 }
 
-/** Joins a room with several players, one after the other. They stay until the page closes. */
-export async function addPlayers(page: Page, code: string, names: string[]): Promise<Player[]> {
+/** Joins a room with several players, one after the other. They stay until the page closes, and are
+    ready unless told otherwise. */
+export async function addPlayers(
+  page: Page,
+  code: string,
+  names: string[],
+  { areReady = true } = {},
+): Promise<Player[]> {
   const players: Player[] = [];
-  for (const name of names) players.push(await addPlayer(page, code, name));
+  for (const name of names) {
+    const player = await addPlayer(page, code, name);
+    if (areReady) await player.ready();
+    players.push(player);
+  }
   return players;
 }
 
@@ -53,6 +65,9 @@ async function addPlayer(page: Page, code: string, name: string): Promise<Player
 
   return {
     name,
+    async ready() {
+      await call('duel_ready', { match_id: id, word: 'ready' });
+    },
     async guess(word) {
       const { group } = await call('duel_get_match', { match_id: id });
       const round = group?.rounds.at(-1);
@@ -99,7 +114,11 @@ export async function openRoom(
   return { host, code, others };
 }
 
-export const startGroup = (host: Page) => button(host, 'Start').click();
+/** The host gets ready and starts. Someone else has to be ready by then. */
+export async function startGroup(host: Page): Promise<void> {
+  await typeReady(host);
+  await button(host, 'Start').click();
+}
 
 export const playerList = (page: Page) => page.getByRole('list', { name: 'Players' });
 

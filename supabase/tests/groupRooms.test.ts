@@ -68,6 +68,7 @@ describe('joining', () => {
         name: 'Player1',
         score: 0,
         place: 0,
+        isReady: false,
         isAway: false,
         hasLeft: false,
       });
@@ -280,8 +281,26 @@ test('duel_current returns to the room after a reload', async () => {
   expect(groupOf(reply)).toMatchObject({ id, mySeat: 2 });
 });
 
-test('READY means nothing in a group', async () => {
-  const { id, guests } = await fillGroup(db, 2);
+test('READY shows to everyone, and only the host can start', async () => {
+  const { id, guests } = await fillGroup(db, 3);
+  const readiness = async (player: string) =>
+    groupOf(await heartbeat(db, player, id)).players.map(({ isReady }) => isReady);
+  await ready(db, guests[1], id, 'reads');
+  expect(await readiness(guests[0])).toEqual([false, false, false]);
+  const { version } = groupOf(await heartbeat(db, guests[0], id));
+  expect(groupOf(await ready(db, guests[1], id)).version).toBeGreaterThan(version);
+  expect(await readiness(guests[0])).toEqual([false, true, false]);
+  // Heartbeats and more READYs change nothing.
+  await ready(db, guests[1], id);
   await ready(db, guests[0], id);
-  expect(groupOf(await ready(db, guests[1], id)).status).toBe('waiting');
+  expect(groupOf(await ready(db, guests[2], id)).status).toBe('waiting');
+  expect(await readiness(guests[2])).toEqual([true, true, true]);
+});
+
+test('someone who joins again has to type READY again', async () => {
+  const { id, code, guests } = await fillGroup(db, 2);
+  await ready(db, guests[1], id);
+  await db.call(guests[1], 'duel_leave', { match_id: id });
+  const { players } = groupOf(await joinGroup(db, guests[1], code));
+  expect(players.map(({ isReady }) => isReady)).toEqual([false, false]);
 });

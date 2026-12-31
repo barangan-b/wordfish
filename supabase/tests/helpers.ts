@@ -154,9 +154,15 @@ export async function passGroup(db: DuelDatabase, { id, guests }: Group, ms: num
 export const startIt = (db: DuelDatabase, host: string, id: string) =>
   db.call(host, 'duel_start', { match_id: id });
 
+/** Everyone in a room types READY. */
+export async function getReady(db: DuelDatabase, { id, guests }: Group): Promise<void> {
+  for (const player of guests) await ready(db, player, id);
+}
+
 /** A group whose first round has begun. */
 export async function startGroup(db: DuelDatabase, size: number): Promise<Group> {
   const { id, guests } = await fillGroup(db, size);
+  await getReady(db, { id, guests });
   groupOf(await startIt(db, guests[0], id));
   await passGroup(db, { id, guests }, 3_000);
   return { id, guests };

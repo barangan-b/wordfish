@@ -67,9 +67,9 @@ export function groupOf({ group, problem }: DuelReply): GroupView {
 export async function startMatch(host: LiveGuest, friend: LiveGuest): Promise<string> {
   const room = groupOf(await host.api.createGroup('Alex', false));
   groupOf(await friend.api.joinGroup(room.code ?? '', 'Maya'));
-  matchOf(await host.api.start(room.id));
   await friend.api.ready(room.id, 'ready');
-  const match = matchOf(await host.api.ready(room.id, 'ready'));
+  await host.api.ready(room.id, 'ready');
+  const match = matchOf(await host.api.start(room.id));
   if (match.status !== 'playing') throw new Error(`The match is ${match.status}`);
   return match.id;
 }

@@ -150,8 +150,8 @@ test('problems show next to their field and go away when you type', async ({ bro
 
   const code = await createRoom(alex);
   await joinRoom(maya, code);
+  await typeReady(maya, alex);
   await button(alex, 'Start').click();
-  await typeReady(alex, maya);
   await inRoundOne(maya);
   await joinRoom(noah, code, 'Noah');
   await expect(codeField(noah)).toHaveAccessibleDescription('That room has already started');
@@ -256,9 +256,7 @@ for (const [width, height] of [
     await expect(button(page, 'Find a match, 1 against 1')).toBeInViewport({ ratio: 1 });
 
     // The longest names there can be.
-    const code = await createRoom(page);
-    await joinRoom(await openDuel(browser), code, 'WWWWWWWWWWWW');
-    await button(page, 'Start').click();
+    await meet(page, await openDuel(browser), 'WWWWWWWWWWWW');
     await expect(page.getByRole('heading', { name: 'Get ready' })).toBeVisible();
     expect(await isTooWide()).toBe(false);
     for (const name of ['Cancel', 'Enter']) {

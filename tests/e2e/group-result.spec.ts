@@ -9,6 +9,7 @@ import {
   secretWord,
   skipToLastRound,
   test,
+  typeReady,
 } from './duels.ts';
 import {
   groupRoundIsOpen,
@@ -131,6 +132,7 @@ test('Play again brings friends back together', async ({ browser }) => {
   await expect(playerList(alex).getByRole('listitem')).toHaveCount(2);
   await joinRoom(leo, code, 'Leo');
   await expect(playerList(alex).getByRole('listitem')).toHaveCount(3);
+  await typeReady(maya, leo);
   await startGroup(alex);
   await groupRoundIsOpen(alex, 1);
   await skipToLastRound(alex);
@@ -150,8 +152,11 @@ test('Play again brings friends back together', async ({ browser }) => {
   await button(alex, 'Play again').click();
 
   await expect(playerList(maya).getByRole('listitem')).toHaveText([/Maya/, /Alex/]);
-  await expect(button(maya, 'Start')).toBeEnabled();
   await expect(playerList(alex).getByRole('listitem')).toHaveCount(2);
+  // A new room, a new READY.
+  await expect(playerList(maya).getByText('Ready')).toHaveCount(0);
+  await typeReady(alex, maya);
+  await expect(button(maya, 'Start')).toBeVisible();
   await expect(button(alex, 'Start')).toHaveCount(0);
   await expect(button(leo, 'Play solo')).toBeVisible();
 });
