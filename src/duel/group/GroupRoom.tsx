@@ -61,35 +61,31 @@ export function GroupRoom({ vibration, group, isExpired, onLeave }: GroupRoomPro
       </header>
       <main className="room-main">
         <div className="room-who">
-          {code && <RoomCode code={code} isExpired={isExpired} />}
-          <div className="flex min-h-11 shrink-0 items-center justify-between gap-3">
-            <p className="text-muted">
-              {players.length} of {maxPlayers} players
-            </p>
-            {isHost && (
-              <button
-                type="button"
-                className={isExpired ? 'action action-main' : '-mr-3 min-h-11 px-3 text-muted'}
-                onClick={() => run(group.newCode())}
-              >
-                New code
-              </button>
-            )}
-          </div>
+          {code && (
+            <RoomCode
+              code={code}
+              isExpired={isExpired}
+              onNewCode={isHost ? () => run(group.newCode()) : undefined}
+            />
+          )}
+          <p className="room-count">
+            {players.length} of {maxPlayers} players
+          </p>
           <ul aria-label="Players" className="room-players">
             {players.map((player) => (
               <li
                 key={`${player.seat} ${player.name}`}
-                className="flex min-h-11 min-w-0 items-center justify-between gap-1 border-b border-line"
+                className="room-player"
+                data-host={isHost || undefined}
               >
                 <span className="min-w-0 leading-tight [overflow-wrap:anywhere]">
                   <span className={player.isAway ? 'text-muted' : ''}>
                     {player.name}
                     {player.seat === mySeat && ' (you)'}
                   </span>
-                  <Presence player={player} />
+                  {player.seat === hostSeat && <span className="text-muted"> Host</span>}
                 </span>
-                {player.seat === hostSeat && <span className="text-muted">Host</span>}
+                <Presence player={player} />
                 {isHost && player.seat !== mySeat && (
                   <button
                     type="button"
@@ -136,12 +132,12 @@ export function GroupRoom({ vibration, group, isExpired, onLeave }: GroupRoomPro
   );
 }
 
-/** Below a player's name. Someone who isn't there can't be counted on, ready or not. */
+/** Beside a player's name. Someone who isn't there can't be counted on, ready or not. */
 function Presence({ player: { isAway, isReady } }: { player: GroupPlayer }) {
-  if (isAway) return <span className="block text-base text-muted">Away</span>;
+  if (isAway) return <span className="text-muted">Away</span>;
   if (!isReady) return null;
   return (
-    <span className="flex items-center gap-1 text-base text-(--correct) [overflow-wrap:normal]">
+    <span className="flex items-center gap-1 text-(--correct)">
       <svg aria-hidden="true" viewBox="0 0 24 24" className="size-4 shrink-0">
         <path d="M4 13l5 5L20 6" fill="none" stroke="currentColor" strokeWidth="4" />
       </svg>

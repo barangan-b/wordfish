@@ -77,9 +77,10 @@ An invite link still opens the shorter page with only a name and the code.
 ### Room
 
 - Shows the code with **Share** or **Copy**, the **Let anyone join** switch, the players, and **Start**. Players other than the host see "Waiting for the host to start" in place of **Start**, and no switch or remove buttons.
-- Until a player is ready, the bottom of the screen has a row for READY and the keyboard, with live colors as in the 1v1 check. Sideways on a phone it sits beside the list.
+- Until a player is ready, the bottom of the screen has a row for READY and the keyboard, with live colors as in the 1v1 check. Sideways on a phone, and on tablets and computers, it sits to the right of the list.
 - **Start** appears for a host who is ready, once another player is ready and here. Until then its place says "Waiting for players" or who isn't ready yet.
 - With 10 players it fits a 320 by 568 screen. If larger text needs more room, the player list scrolls and **Start** stays in view, and so do READY and the keyboard.
+- The list has one player per line, with "Ready" or "Away" and the remove button each in their own column. For the host, a small button beside the code makes a new one.
 - Removing a player asks "Remove Leo?" first **(proposed)**.
 
 ### Open rooms

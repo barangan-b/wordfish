@@ -10,6 +10,7 @@ import {
   roundIsOpen,
   test,
   typeReady,
+  WIDE,
 } from './duels.ts';
 import { addPlayers, openRoom, playerList, startGroup, TEN } from './groups.ts';
 import { button, guess } from './helpers.ts';
@@ -332,6 +333,30 @@ test("the tab's title and a screen reader tell who comes and goes", async ({ bro
   await expect(host).toHaveTitle('Wordfish');
 });
 
+for (const viewport of [PHONE, WIDE]) {
+  test(`everything in the list lines up at ${viewport.width} wide`, async ({ browser }) => {
+    const { host } = await openRoom(browser, ['Alex', 'Maya', 'Leo', 'QuickHeron'], { viewport });
+    const edges = (all: Element[]) =>
+      new Set(all.map((element) => Math.round(element.getBoundingClientRect().right))).size;
+    const list = playerList(host);
+    const tops = await list
+      .getByRole('listitem')
+      .evaluateAll((all) => all.map((item) => item.getBoundingClientRect().top));
+    expect(new Set(tops).size, 'One player per line').toBe(4);
+    await typeReady(host);
+    await expect(list.getByText('Ready')).toHaveCount(4);
+    expect(await list.getByText('Ready').evaluateAll(edges)).toBe(1);
+    expect(await list.getByRole('button').evaluateAll(edges)).toBe(1);
+  });
+}
+
+test('a wide screen has the players on the left and READY on the right', async ({ browser }) => {
+  const { host } = await openRoom(browser, ['Alex', 'Maya'], { viewport: WIDE });
+  const list = await playerList(host).boundingBox();
+  const keyboard = await host.getByRole('region', { name: 'Keyboard' }).boundingBox();
+  expect(keyboard?.x).toBeGreaterThan((list?.x ?? 0) + (list?.width ?? 0));
+});
+
 test('typing behind the question about removing a player does nothing', async ({ browser }) => {
   const { host } = await openRoom(browser, ['Alex', 'Maya']);
   await button(host, 'Remove Maya').click();
@@ -360,8 +385,8 @@ test('the room works with only a keyboard', async ({ browser }) => {
   }
   expect(reached).toEqual([
     'Leave',
-    'Copy',
     'New code',
+    'Copy',
     'Remove Maya',
     'Remove Leo',
     'Remove Ana',
