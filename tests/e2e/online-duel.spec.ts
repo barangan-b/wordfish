@@ -14,7 +14,7 @@ async function openDuel(page: Page) {
 }
 
 async function playsSolo(page: Page) {
-  await button(page, 'Wordfish').click();
+  await button(page, 'Back to home').click();
   await openSolo(page);
   await guess(page, 'stare');
   await expect.poll(async () => (await tiles(page, 1))[0]).toMatch(/^S/);
@@ -46,7 +46,7 @@ test.describe('without the installed copy of the app', () => {
     await page.goto('/');
     await openSolo(page);
     await guess(page, 'stare');
-    await button(page, 'Wordfish').click();
+    await button(page, 'Back to home').click();
     expect(files.filter((file) => FILE.test(file))).toEqual([]);
     await button(page, 'Duel').click();
     await expect.poll(() => files.filter((file) => FILE.test(file))).toHaveLength(1);

@@ -11,7 +11,7 @@ test('duels need internet, while solo still opens without it', async ({ page, co
   await expect(duel).toHaveAccessibleDescription('Duels need internet');
   await openSolo(page);
 
-  await button(page, 'Wordfish').click();
+  await button(page, 'Back to home').click();
   await context.setOffline(false);
   await expect(duel).toBeEnabled();
   await expect(duel).toHaveAccessibleDescription('');
@@ -21,6 +21,6 @@ test('the duel screen opens and leads back home', async ({ page }) => {
   await page.goto('/');
   await button(page, 'Duel').click();
   await expect(page.getByRole('heading', { name: 'Duel' })).toBeVisible();
-  await button(page, 'Wordfish').click();
+  await button(page, 'Back to home').click();
   await expect(button(page, 'Play solo')).toBeVisible();
 });

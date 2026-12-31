@@ -152,7 +152,7 @@ test('solo play stays in reach while the match cannot be found', async ({ browse
   await maya.route('**/duel-api/**', (route) => route.abort());
   await maya.reload();
   await expect(maya.getByText('Connecting')).toBeVisible();
-  await button(maya, 'Wordfish').click();
+  await button(maya, 'Back to home').click();
   await button(maya, 'Play solo').click();
   await expect(maya.getByRole('group', { name: 'Guess 1', exact: true })).toBeVisible();
 });
@@ -171,7 +171,7 @@ test('going home while looking for the match stays home at the next start', asyn
   const { maya } = await startMatch(browser);
   await maya.route('**/duel-api/**', (route) => route.abort());
   await maya.reload();
-  await button(maya, 'Wordfish').click();
+  await button(maya, 'Back to home').click();
   await maya.reload();
   await expect(button(maya, 'Play solo')).toBeVisible();
 });
@@ -220,7 +220,7 @@ test('a failed download of the duel screens leaves solo play working', async ({ 
   await page.goto('/');
   await button(page, 'Duel').click();
   await expect(page.getByText('Duels are unavailable right now')).toBeVisible();
-  await button(page, 'Wordfish').click();
+  await button(page, 'Back to home').click();
   await button(page, 'Play solo').click();
   await expect(page.getByRole('group', { name: 'Guess 1', exact: true })).toBeVisible();
 });

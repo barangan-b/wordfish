@@ -9,19 +9,17 @@ const SIZES = {
   'apple-touch-icon.png': 180,
 };
 const folder = new URL('../public/icons/', import.meta.url);
-// The left square of the approved pair is the flat mark.
-const pair = readFileSync(
-  new URL('../docs/underwater-options/swordfish.png', import.meta.url),
-).toString('base64');
+const logo = readFileSync(new URL('icon.svg', folder), 'utf8');
 
 const browser = await chromium.launch({ channel: 'chrome' });
 for (const [name, size] of Object.entries(SIZES)) {
   const page = await browser.newPage({ viewport: { width: size, height: size } });
-  // Inset the mark to protect the bill in a circular crop.
+  // Installed icons need a full background and space for the circular crop.
+  const tab = size === 48;
   await page.setContent(
-    `<style>body{margin:0;background:#02062a;overflow:hidden}img{display:block;width:168%;clip-path:inset(0 50% 0 0);margin:8%}</style><img src="data:image/png;base64,${pair}">`,
+    `<style>body{margin:0;background:${tab ? 'transparent' : '#02062a'}}svg{display:block;width:${tab ? 100 : 72}%;margin:${tab ? 0 : 14}% auto}</style>${logo}`,
   );
-  await page.screenshot({ path: fileURLToPath(new URL(name, folder)) });
+  await page.screenshot({ omitBackground: tab, path: fileURLToPath(new URL(name, folder)) });
   await page.close();
 }
 await browser.close();

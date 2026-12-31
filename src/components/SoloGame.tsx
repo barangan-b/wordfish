@@ -99,12 +99,12 @@ export function SoloGame({
 
   return (
     <div className="app mx-auto flex min-h-dvh max-w-[33rem] flex-col px-2 pb-3">
-      <header className="flex items-center justify-between py-2">
+      <header className="solo-header grid items-center py-2">
         <HomeTitle onHome={onHome} />
         <ModePicker isHard={game.isHard} isLocked={isStarted} onPick={pickMode} />
         <button
           type="button"
-          className="min-h-11 pl-3 text-xl text-muted hover:text-ink"
+          className="min-h-11 justify-self-end text-xl text-muted hover:text-ink"
           onClick={onSettings}
         >
           Settings

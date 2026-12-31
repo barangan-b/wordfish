@@ -12,13 +12,13 @@ test('the app opens on a home screen', async ({ page }) => {
 
 test('an unfinished game can be continued, from the title and after a reload', async ({ page }) => {
   await openGame(page, 'light');
-  await button(page, 'Wordfish').click();
+  await button(page, 'Back to home').click();
   await expect(button(page, 'Play solo')).toBeVisible();
 
   await button(page, 'Play solo').click();
   await guess(page, 'stare');
   const before = await tiles(page, 1);
-  await button(page, 'Wordfish').click();
+  await button(page, 'Back to home').click();
   await button(page, 'Continue solo').click();
   expect(await tiles(page, 1)).toEqual(before);
 
@@ -36,14 +36,14 @@ test('going home keeps the game even when the browser blocks storage', async ({ 
   await openGame(page, 'light');
   await guess(page, 'stare');
   const before = await tiles(page, 1);
-  await button(page, 'Wordfish').click();
+  await button(page, 'Back to home').click();
   await button(page, 'Continue solo').click();
   expect(await tiles(page, 1)).toEqual(before);
 });
 
 test('letters typed on the home screen do nothing', async ({ page }) => {
   await openGame(page, 'light');
-  await button(page, 'Wordfish').click();
+  await button(page, 'Back to home').click();
   await guess(page, 'stare');
   await button(page, 'Play solo').click();
   expect(await tiles(page, 1)).toEqual(Array(5).fill('Empty'));
@@ -83,7 +83,7 @@ for (const [width, height] of [
 test('the title leaves room for the mode switch on a small phone', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 568 });
   await openGame(page, 'light');
-  const title = await button(page, 'Wordfish').boundingBox();
+  const title = await button(page, 'Back to home').boundingBox();
   const modes = await page.getByRole('group', { name: 'Game mode' }).boundingBox();
   expect((modes?.x ?? 0) - (title?.x ?? 0) - (title?.width ?? 0)).toBeGreaterThanOrEqual(8);
 });
@@ -108,4 +108,14 @@ test('underwater Home reacts to keyboard and respects motion changes', async ({ 
   await expect.poll(motion).toEqual([]);
   await expect(button(page, 'Play solo')).toBeInViewport();
   await expect(page.locator('.mascot img')).toHaveCSS('animation-name', 'none');
+});
+
+test('enabled home actions respond to hover', async ({ page }) => {
+  await page.goto('/');
+  for (const label of ['Play solo', 'Duel']) {
+    const action = button(page, label);
+    const color = await action.evaluate((el) => getComputedStyle(el).backgroundColor);
+    await action.hover();
+    await expect(action).not.toHaveCSS('background-color', color);
+  }
 });

@@ -144,3 +144,27 @@ for (const theme of ['Green and yellow', 'White and blue']) {
     ).toBe(0);
   });
 }
+
+for (const [width, height] of [
+  [802, 686],
+  [320, 568],
+  [844, 390],
+]) {
+  test(`solo layout stays centered through a win at ${width}x${height}`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await openGame(page, 'light');
+    const grid = page.getByRole('region', { name: 'Board', exact: true });
+    const before = await grid.boundingBox();
+    const group = page.getByRole('group', { name: 'Game mode' });
+    const rect = await group.boundingBox();
+    expect((rect?.x ?? 0) + (rect?.width ?? 0) / 2).toBeCloseTo(width / 2, 0);
+    const widths = await group
+      .locator('label')
+      .evaluateAll((labels) => labels.map((label) => label.clientWidth));
+    expect(widths[0]).toEqual(widths[1]);
+    await expect(page.locator('.water')).toHaveAttribute('data-scene', 'play');
+    await guess(page, 'light');
+    await expect(button(page, 'See review')).toBeInViewport({ ratio: 1 });
+    expect(await grid.boundingBox()).toEqual(before);
+  });
+}

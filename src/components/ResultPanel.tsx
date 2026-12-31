@@ -15,7 +15,7 @@ export function ResultPanel({ game, celebrate, onReview, onPlayAgain }: ResultPa
   return (
     <section
       aria-label="Result"
-      className="result flex w-full max-w-lg flex-col items-center gap-4 border-2 border-line bg-panel px-4 py-5 text-center"
+      className="result flex w-full max-w-lg flex-col items-center justify-center gap-2 border-2 border-line bg-panel px-2 text-center"
     >
       <div className="flex items-center gap-3">
         {celebrate && <Swordfish pose="win" />}
