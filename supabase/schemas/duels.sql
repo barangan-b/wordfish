@@ -18,6 +18,8 @@ create table duel.settings (
   -- How fresh both players' answers must be to start a match. More than half a heartbeat, so two
   -- apps find each other even without live messages.
   ready_for interval not null default '6 seconds',
+  -- How long strangers have to type READY.
+  ready_within interval not null default '20 seconds',
   code_expires interval not null default '10 minutes',
   keep_for interval not null default '7 days',
   -- How long a guest who doesn't come back is remembered.
@@ -39,6 +41,10 @@ create table duel.matches (
   id uuid primary key default gen_random_uuid(),
   code text not null,
   is_hard boolean not null,
+  -- Against a stranger. With one player in it, a search. Its code is never shown or accepted.
+  is_public boolean not null default false,
+  -- By when both strangers must be ready. Private rooms have no limit.
+  ready_by timestamptz,
   status text not null default 'waiting' check (status in ('waiting', 'playing', 'finished')),
   -- Goes up with every change, so apps can tell which copy is newer.
   version bigint not null default 1,
@@ -55,6 +61,8 @@ create unique index matches_open_code on duel.matches (code) where status = 'wai
 create index matches_code on duel.matches (code);
 create index matches_next on duel.matches (next_match_id);
 create index matches_finished on duel.matches (finished_at);
+create index matches_search on duel.matches (is_hard, created_at)
+  where status = 'waiting' and is_public;
 
 create table duel.players (
   match_id uuid not null references duel.matches (id) on delete cascade,
@@ -212,9 +220,14 @@ as $$
     'version', m.version,
     'serverNow', duel.ms(duel.clock()),
     'status', m.status,
-    'code', case when m.status = 'waiting' then m.code end,
-    'expiresAt', duel.ms(m.created_at + s.code_expires),
+    'code', case when m.status = 'waiting' and not m.is_public then m.code end,
+    -- A search lasts as long as its app keeps asking.
+    'expiresAt', duel.ms(
+      case when m.is_public then duel.clock() + s.gone_after else m.created_at + s.code_expires end
+    ),
     'isHard', m.is_hard,
+    'isPublic', m.is_public,
+    'readyBy', case when m.status = 'waiting' then duel.ms(m.ready_by) end,
     'timing', jsonb_build_object(
       'countdown', duel.ms(s.countdown),
       'reveal', duel.ms(s.reveal),
@@ -279,7 +292,8 @@ begin
 end
 $$;
 
-/* The match a guest is in, if any. A room whose code ran out unused doesn't count. */
+/* The match a guest is in, if any. A room whose code ran out unused doesn't count, and neither does
+   a search that its app stopped asking about. */
 create function duel.open_match(p_user uuid) returns uuid
 language sql volatile set search_path = ''
 as $$
@@ -291,7 +305,10 @@ as $$
     and (
       m.status = 'playing'
       or m.status = 'waiting' and (
-        m.created_at + s.code_expires > duel.clock()
+        case
+          when m.is_public then p.seen_at > duel.clock() - s.gone_after
+          else m.created_at + s.code_expires > duel.clock()
+        end
         or exists (select 1 from duel.players o where o.match_id = m.id and o.seat = 2)
       )
     )
@@ -330,6 +347,36 @@ create function duel.lock_guest(p_user uuid) returns void
 language sql volatile set search_path = ''
 as $$ select pg_advisory_xact_lock(hashtextextended(p_user::text, 0)) $$;
 
+/* Lets in one player at a time who looks for a match or joins a room. Two who search at once would
+   otherwise miss each other. Comes after duel.lock_guest and before any match, so nothing can wait
+   in a circle. */
+create function duel.lock_search() returns void
+language sql volatile set search_path = ''
+as $$ select pg_advisory_xact_lock(hashtextextended('duel-search', 0)) $$;
+
+/* What a stranger is called. Nobody types it, so nobody has to check it. */
+create function duel.made_up_name(p_taken text default null) returns text
+language plpgsql volatile set search_path = ''
+as $$
+declare
+  v_first text[] := array[
+    'Swift', 'Brave', 'Calm', 'Clever', 'Bright', 'Quick', 'Merry', 'Jolly', 'Gentle', 'Lucky',
+    'Sunny', 'Witty', 'Bold', 'Happy', 'Nimble', 'Cosmic'
+  ];
+  v_last text[] := array[
+    'Otter', 'Seal', 'Turtle', 'Puffin', 'Whale', 'Dolphin', 'Heron', 'Marlin', 'Squid', 'Orca',
+    'Penguin', 'Walrus', 'Shrimp', 'Pelican'
+  ];
+  v_name text;
+begin
+  while v_name is null or v_name = p_taken loop
+    v_name := v_first[1 + floor(random() * cardinality(v_first))::int] || ' '
+      || v_last[1 + floor(random() * cardinality(v_last))::int];
+  end loop;
+  return v_name;
+end
+$$;
+
 /* Five characters without lookalikes such as 0 and O, and without vowels, so none spells a word. */
 create function duel.new_code() returns text
 language sql volatile set search_path = ''
@@ -338,7 +385,7 @@ as $$
   from generate_series(1, 5)
 $$;
 
-create function duel.add_match(p_is_hard boolean) returns uuid
+create function duel.add_match(p_is_hard boolean, p_is_public boolean) returns uuid
 language plpgsql set search_path = ''
 as $$
 declare
@@ -346,8 +393,8 @@ declare
 begin
   -- Tries again in the rare case that another open room has the same code.
   while v_match is null loop
-    insert into duel.matches (code, is_hard, created_at)
-    values (duel.new_code(), p_is_hard, duel.clock())
+    insert into duel.matches (code, is_hard, is_public, created_at)
+    values (duel.new_code(), p_is_hard, p_is_public, duel.clock())
     on conflict (code) where status = 'waiting' do nothing
     returning id into v_match;
   end loop;
@@ -421,7 +468,7 @@ begin
   end if;
   perform duel.leave_finished(v_user);
 
-  v_match := duel.add_match(coalesce(p_is_hard, false));
+  v_match := duel.add_match(coalesce(p_is_hard, false), false);
   insert into duel.players (match_id, seat, user_id, name, seen_at)
   values (v_match, 1, v_user, p_name, duel.clock());
   return duel.reply(v_match, 1::smallint);
@@ -442,10 +489,11 @@ begin
     return duel.reply(null, null, v_problem);
   end if;
   perform duel.lock_guest(v_user);
+  perform duel.lock_search();
   v_open := duel.open_match(v_user);
 
   select m.id into v_target from duel.matches m
-  where m.code = upper(trim(p_code)) and m.status <> 'finished'
+  where m.code = upper(trim(p_code)) and m.status <> 'finished' and not m.is_public
   order by (m.status = 'waiting') desc, m.created_at desc
   limit 1;
 
@@ -476,6 +524,68 @@ begin
   insert into duel.players (match_id, seat, user_id, name, seen_at, ready_at)
   values (v_target, 2, v_user, p_name, duel.clock(), duel.clock());
   -- The host's app answers this with a heartbeat, which starts the match.
+  perform duel.changed(v_target);
+  return duel.reply(v_target, 2::smallint);
+end
+$$;
+
+/* Joins the stranger who has waited longest in the same mode, or waits for one. The app asks again
+   and again while it waits, which also shows that the player is still there. */
+create function duel.find_match(p_is_hard boolean, p_list_version text) returns jsonb
+language plpgsql security definer set search_path = ''
+as $$
+declare
+  v_user uuid := duel.caller();
+  v_is_hard boolean := coalesce(p_is_hard, false);
+  v_settings duel.settings;
+  v_open duel.matches;
+  v_target uuid;
+  v_name text;
+begin
+  select * into v_settings from duel.settings;
+  if p_list_version is distinct from v_settings.list_version then
+    return duel.reply(null, null, 'old-version');
+  end if;
+  perform duel.lock_guest(v_user);
+  perform duel.lock_search();
+
+  v_target := duel.settle_open_match(v_user);
+  select * into v_open from duel.matches m where m.id = v_target;
+  if v_open.status = 'playing' then
+    return duel.reply(v_open.id, duel.seat_of(v_open.id, v_user), 'already-playing');
+  elsif v_open.is_public
+    and exists (select 1 from duel.players p where p.match_id = v_open.id and p.seat = 2) then
+    return duel.reply(v_open.id, duel.seat_of(v_open.id, v_user));
+  end if;
+
+  select m.id, p.name into v_target, v_name
+  from duel.matches m
+  join duel.players p on p.match_id = m.id
+  where m.status = 'waiting' and m.is_public and m.is_hard = v_is_hard
+    and p.user_id <> v_user and p.seen_at > duel.clock() - v_settings.away_after
+    and not exists (select 1 from duel.players o where o.match_id = m.id and o.seat = 2)
+  order by m.created_at
+  limit 1
+  for update of m;
+
+  if v_target is null and v_open.is_public and v_open.is_hard = v_is_hard then
+    update duel.players p set seen_at = duel.clock() where p.match_id = v_open.id;
+    return duel.reply(v_open.id, 1::smallint);
+  end if;
+
+  if v_open.id is not null then
+    perform duel.finish(v_open.id, null, 'cancelled');
+  end if;
+  perform duel.leave_finished(v_user);
+  if v_target is null then
+    v_target := duel.add_match(v_is_hard, true);
+    insert into duel.players (match_id, seat, user_id, name, seen_at)
+    values (v_target, 1, v_user, duel.made_up_name(), duel.clock());
+    return duel.reply(v_target, 1::smallint);
+  end if;
+  insert into duel.players (match_id, seat, user_id, name, seen_at, ready_at)
+  values (v_target, 2, v_user, duel.made_up_name(v_name), duel.clock(), duel.clock());
+  update duel.matches m set ready_by = duel.clock() + v_settings.ready_within where m.id = v_target;
   perform duel.changed(v_target);
   return duel.reply(v_target, 2::smallint);
 end
@@ -613,6 +723,7 @@ declare
   v_settings duel.settings;
   v_match duel.matches;
   v_here smallint[];
+  v_is_ready boolean;
   v_round int;
 begin
   select * into v_settings from duel.settings;
@@ -622,7 +733,15 @@ begin
   where p.match_id = p_match and p.seen_at > v_now - v_settings.gone_after;
 
   if v_match.status = 'waiting' then
-    if cardinality(v_here) = 0 and v_match.created_at + v_settings.code_expires <= v_now then
+    if v_match.ready_by is not null then
+      -- Once both are ready, the start still needs a sign of life from both apps.
+      select bool_and(p.is_ready) into v_is_ready from duel.players p where p.match_id = p_match;
+      if v_now >= v_match.ready_by
+        and (not v_is_ready or v_now >= v_match.ready_by + v_settings.ready_for) then
+        perform duel.finish(p_match, null, 'cancelled');
+      end if;
+    elsif cardinality(v_here) = 0
+      and (v_match.is_public or v_match.created_at + v_settings.code_expires <= v_now) then
       perform duel.finish(p_match, null, 'cancelled');
     end if;
   elsif v_match.status = 'playing' then
@@ -879,10 +998,15 @@ begin
   update duel.players p set wants_rematch = true where p.match_id = p_match and p.seat = v_seat;
   if (select bool_and(p.wants_rematch) and count(*) = 2 from duel.players p where p.match_id = p_match)
   then
-    v_next := duel.add_match(v_match.is_hard);
+    v_next := duel.add_match(v_match.is_hard, v_match.is_public);
     insert into duel.players (match_id, seat, user_id, name, seen_at)
     select v_next, p.seat, p.user_id, p.name, p.seen_at
     from duel.players p where p.match_id = p_match;
+    if v_match.is_public then
+      update duel.matches m
+      set ready_by = duel.clock() + (select s.ready_within from duel.settings s)
+      where m.id = v_next;
+    end if;
     update duel.matches m set next_match_id = v_next where m.id = p_match;
   end if;
   perform duel.changed(p_match);
@@ -950,6 +1074,10 @@ create function public.duel_join_room(room_code text, player_name text, list_ver
 returns jsonb
 language sql security invoker set search_path = ''
 as $$ select duel.join_room(room_code, player_name, list_version) $$;
+
+create function public.duel_find_match(is_hard boolean, list_version text) returns jsonb
+language sql security invoker set search_path = ''
+as $$ select duel.find_match(is_hard, list_version) $$;
 
 create function public.duel_get_match(match_id uuid) returns jsonb
 language sql security invoker set search_path = ''

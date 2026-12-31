@@ -14,6 +14,7 @@ export type DuelSettings = Record<
   | 'away_after'
   | 'gone_after'
   | 'ready_for'
+  | 'ready_within'
   | 'code_expires'
   | 'keep_for'
   | 'guests_for'

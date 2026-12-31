@@ -18,6 +18,10 @@ export const join = (db: DuelDatabase, id: string, code: string | null, name = '
     list_version: listVersion,
   });
 
+/** Looks for a match against a stranger. */
+export const find = (db: DuelDatabase, id: string, isHard = false) =>
+  db.call(id, 'duel_find_match', { is_hard: isHard, list_version: listVersion });
+
 /** The match in a reply that should have worked. */
 export function matchOf(reply: DuelReply): DuelView {
   if (!reply.match || reply.problem) throw new Error(`Problem: ${reply.problem}`);
@@ -32,6 +36,16 @@ export async function startMatch(db: DuelDatabase, isHard = false) {
   await ready(db, maya, room.id);
   const match = matchOf(await ready(db, alex, room.id));
   return { alex, maya, id: match.id, code: room.code };
+}
+
+/** Two strangers in a new match, both ready. */
+export async function startPublicMatch(db: DuelDatabase, isHard = false): Promise<Match> {
+  const [alex, maya] = [guest(), guest()];
+  await find(db, alex, isHard);
+  const { id } = matchOf(await find(db, maya, isHard));
+  await ready(db, alex, id);
+  matchOf(await ready(db, maya, id));
+  return { alex, maya, id };
 }
 
 export interface Match {

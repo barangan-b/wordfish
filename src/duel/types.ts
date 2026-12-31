@@ -34,6 +34,10 @@ export interface DuelView {
   code: string | null;
   expiresAt: number;
   isHard: boolean;
+  /** Against a stranger, under made-up names. */
+  isPublic: boolean;
+  /** By when both strangers must have typed READY. Null in a private room, or once it started. */
+  readyBy: number | null;
   timing: { countdown: number; reveal: number; heartbeat: number; goneAfter: number };
   me: DuelPlayer;
   them: DuelPlayer | null;

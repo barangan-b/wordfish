@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, expect, test } from 'vitest';
 import type { DuelReply } from '../../src/duel/types.ts';
 import { createDuelDatabase, type DuelDatabase } from '../local/database.ts';
-import { heartbeat, missesFor, pass, play, startMatch } from './helpers.ts';
+import { heartbeat, missesFor, pass, play, startMatch, startPublicMatch } from './helpers.ts';
 
 let db: DuelDatabase;
 beforeAll(async () => {
@@ -10,12 +10,12 @@ beforeAll(async () => {
 afterAll(() => db.close());
 
 /** Every piece of text in a reply that could hold a word. Leaves out field names, and what spells
-    words by chance: random IDs and fixed problem codes such as "round-over". */
+    words by chance: names, random IDs and fixed problem codes such as "round-over". */
 function textsIn(value: unknown): string[] {
   if (typeof value === 'string') return [value];
   if (typeof value !== 'object' || value === null) return [];
   return Object.entries(value)
-    .filter(([name]) => !['id', 'nextMatchId', 'problem'].includes(name))
+    .filter(([name]) => !['id', 'nextMatchId', 'problem', 'name'].includes(name))
     .flatMap(([, inner]) => textsIn(inner));
 }
 
@@ -38,7 +38,8 @@ test('nothing sent to a player gives away an open round', async () => {
   const stop = await db.sql.listen('realtime', (message) => messages.push(message));
   let checked = 0;
   for (let game = 0; game < 20; game++) {
-    const match = await startMatch(db, game % 2 === 1);
+    const start = game % 4 < 2 ? startMatch : startPublicMatch;
+    const match = await start(db, game % 2 === 1);
     const players = [match.alex, match.maya];
     for (let step = 0; step < 25; step++) {
       const { rows } = await db.sql.query<{ status: string }>(

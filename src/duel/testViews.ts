@@ -31,6 +31,8 @@ export const matchView = (changes: Partial<DuelView> = {}): DuelView => ({
   code: null,
   expiresAt: 600_000,
   isHard: false,
+  isPublic: false,
+  readyBy: null,
   timing: { countdown: 3_000, reveal: 5_000, heartbeat: 10_000, goneAfter: 60_000 },
   me: player('Alex'),
   them: player('Maya'),
