@@ -4,8 +4,8 @@ import { createSupabaseApi } from '../../src/duel/supabaseApi.ts';
 import { connect } from '../../src/duel/supabaseClient.ts';
 import type { DuelReply, DuelView, GroupView } from '../../src/duel/types.ts';
 
-/** Alex and Maya play each other. Noah is a stranger to their matches. */
-export const GUESTS = ['Alex', 'Maya', 'Noah'];
+/** Alex and Maya play each other. Noah is a stranger to their matches. Leo makes it a group. */
+export const GUESTS = ['Alex', 'Maya', 'Noah', 'Leo'];
 
 /** What Cloudflare's key for testing gives. `wordfish-dev` takes it, and `wordfish-prod` doesn't. */
 export const CAPTCHA_TOKEN = 'XXXX.DUMMY.TOKEN.XXXX';
@@ -34,6 +34,22 @@ export function memoryStorage(session?: string): Storage {
     setItem: (key: string, value: string) => void items.set(key, value),
     removeItem: (key: string) => void items.delete(key),
   } as Storage;
+}
+
+/** Makes a guest. Supabase allows only 30 an hour. */
+export async function newSession(): Promise<string> {
+  const { data, error } = await connect(memoryStorage()).auth.signInAnonymously({
+    options: { captchaToken: CAPTCHA_TOKEN },
+  });
+  if (error) throw error;
+  return JSON.stringify(data.session);
+}
+
+/** Leaves whatever the guest is in, because they can only be in one match at a time. */
+export async function leaveOpen({ api }: LiveGuest): Promise<void> {
+  const { match, group } = await api.current();
+  const open = match ?? group;
+  if (open) await api.leave(open.id);
 }
 
 /** The match in a reply that should have worked. */

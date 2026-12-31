@@ -1,5 +1,5 @@
 import { afterEach, beforeAll, expect, inject, test } from 'vitest';
-import { groupOf, type LiveGuest, liveGuest, matchOf } from './guests.ts';
+import { groupOf, type LiveGuest, leaveOpen, liveGuest, matchOf } from './guests.ts';
 
 // Matches against strangers on the real server, which handles several requests at once. The local
 // one can't, so only this shows that two searches at the same moment meet.
@@ -12,11 +12,7 @@ beforeAll(() => {
 
 /** Ends what the players are in, so the next test starts from nothing. */
 afterEach(async () => {
-  for (const { api } of [alex, maya]) {
-    const { match, group } = await api.current();
-    const open = match ?? group;
-    if (open) await api.leave(open.id);
-  }
+  for (const guest of [alex, maya]) await leaveOpen(guest);
 });
 
 test('two guests asking at the same moment meet', async () => {
@@ -38,11 +34,7 @@ test('a host who searches while a searching friend joins the room blocks nobody'
     matchOf(await maya.api.findMatch(true));
     // Each needs what the other has. Without a fixed order, one of them would fail.
     await Promise.all([alex.api.findMatch(true), maya.api.joinGroup(room.code ?? '', 'Maya')]);
-    for (const { api } of [alex, maya]) {
-      const { match, group } = await api.current();
-      const open = match ?? group;
-      if (open) await api.leave(open.id);
-    }
+    for (const guest of [alex, maya]) await leaveOpen(guest);
   }
 });
 

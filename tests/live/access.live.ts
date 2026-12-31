@@ -27,6 +27,10 @@ const aboutMatch = (): [string, object][] => [
   ['duel_heartbeat', { match_id: id }],
   ['duel_leave', { match_id: id }],
   ['duel_rematch', { match_id: id }],
+  ['duel_start', { match_id: id }],
+  ['duel_remove_player', { match_id: id, seat: 1 }],
+  ['duel_new_code', { match_id: id }],
+  ['duel_play_again', { match_id: id }],
 ];
 
 test('someone not signed in is refused by every function', async () => {
@@ -35,6 +39,8 @@ test('someone not signed in is refused by every function', async () => {
   const calls: [string, object][] = [
     ['duel_create_room', { player_name: 'Noah', is_hard: false, list_version }],
     ['duel_join_room', { room_code: 'BCDFG', player_name: 'Noah', list_version }],
+    ['duel_create_group', { player_name: 'Noah', is_hard: false, list_version }],
+    ['duel_join_group', { room_code: 'BCDFG', player_name: 'Noah', list_version }],
     ['duel_find_match', { is_hard: false, list_version }],
     ['duel_current', {}],
     ...aboutMatch(),
