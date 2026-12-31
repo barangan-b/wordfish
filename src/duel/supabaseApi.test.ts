@@ -6,9 +6,11 @@ import { connect } from './supabaseClient.ts';
 
 const REPLY = { match: null };
 const never = new Promise<never>(() => {});
+const captcha = vi.fn(async () => 'token');
 
 beforeEach(() => {
   vi.useFakeTimers();
+  captcha.mockClear();
 });
 afterEach(() => {
   vi.useRealTimers();
@@ -42,7 +44,7 @@ function fakeClient({
       data: { session: isSignedIn ? {} : null },
       error: null as { name: string } | null,
     })),
-    signInAnonymously: vi.fn(async () => {
+    signInAnonymously: vi.fn(async (_: { options: { captchaToken: string } }) => {
       isSignedIn = true;
       return { error: null as Error | null };
     }),
@@ -102,7 +104,7 @@ const settle = () => vi.advanceTimersByTimeAsync(0);
 describe('calls', () => {
   test('ask the same functions as the local server', async () => {
     const client = fakeClient();
-    const api = createSupabaseApi(client.load);
+    const api = createSupabaseApi(client.load, captcha);
     await api.createRoom('Ana', true);
     await api.joinRoom('BCDFG', 'Ben');
     await api.current();
@@ -127,12 +129,12 @@ describe('calls', () => {
   test('return what the server says', async () => {
     const reply = { match: null, problem: 'room-full' };
     const client = fakeClient({ answers: [{ data: reply, status: 200 }] });
-    expect(await createSupabaseApi(client.load).joinRoom('BCDFG', 'Ben')).toEqual(reply);
+    expect(await createSupabaseApi(client.load, captcha).joinRoom('BCDFG', 'Ben')).toEqual(reply);
   });
 
   test('to create and to join sign a new guest in, together only once', async () => {
     const client = fakeClient({ hasGuest: false });
-    const api = createSupabaseApi(client.load);
+    const api = createSupabaseApi(client.load, captcha);
     await Promise.all([api.createRoom('Ana', false), api.joinRoom('BCDFG', 'Ana')]);
     expect(client.auth.signInAnonymously).toHaveBeenCalledTimes(1);
     expect(client.rpc).toHaveBeenCalledTimes(2);
@@ -141,7 +143,7 @@ describe('calls', () => {
   test('reject when signing in is refused, and try again next time', async () => {
     const client = fakeClient({ hasGuest: false });
     client.auth.signInAnonymously.mockResolvedValueOnce({ error: new Error('Too many') });
-    const api = createSupabaseApi(client.load);
+    const api = createSupabaseApi(client.load, captcha);
     await expect(api.createRoom('Ana', false)).rejects.toThrow('Too many');
     expect(client.rpc).not.toHaveBeenCalled();
     expect(await api.createRoom('Ana', false)).toEqual(REPLY);
@@ -149,7 +151,7 @@ describe('calls', () => {
 
   test('without a guest find no match, and make no guest', async () => {
     const client = fakeClient({ hasGuest: false });
-    const api = createSupabaseApi(client.load);
+    const api = createSupabaseApi(client.load, captcha);
     expect(await api.current()).toEqual({ match: null });
     const gone = { match: null, problem: 'no-match' };
     expect(await api.getMatch('m1')).toEqual(gone);
@@ -163,7 +165,7 @@ describe('calls', () => {
 
   test('about a match of other people find no match', async () => {
     const client = fakeClient({ answers: [{ error: { code: '42501' }, status: 403 }] });
-    const api = createSupabaseApi(client.load);
+    const api = createSupabaseApi(client.load, captcha);
     expect(await api.heartbeat('m1')).toEqual({ match: null, problem: 'no-match' });
     await expect(api.current()).rejects.toThrow();
   });
@@ -171,13 +173,13 @@ describe('calls', () => {
   test('renew the sign-in once when it has expired', async () => {
     const expired = { error: { code: 'PGRST303' }, status: 401 };
     const client = fakeClient({ answers: [expired, { data: REPLY, status: 200 }] });
-    expect(await createSupabaseApi(client.load).heartbeat('m1')).toEqual(REPLY);
+    expect(await createSupabaseApi(client.load, captcha).heartbeat('m1')).toEqual(REPLY);
     expect(client.auth.refreshSession).toHaveBeenCalledTimes(1);
   });
 
   test('reject when the renewed sign-in is refused too', async () => {
     const client = fakeClient({ answers: [{ error: { code: '42501' }, status: 401 }] });
-    await expect(createSupabaseApi(client.load).heartbeat('m1')).rejects.toThrow();
+    await expect(createSupabaseApi(client.load, captcha).heartbeat('m1')).rejects.toThrow();
     expect(client.auth.refreshSession).toHaveBeenCalledTimes(1);
     expect(client.rpc).toHaveBeenCalledTimes(2);
   });
@@ -185,7 +187,7 @@ describe('calls', () => {
   test('find no match when the guest can no longer be renewed', async () => {
     const client = fakeClient({ answers: [{ error: { code: 'PGRST303' }, status: 401 }] });
     client.auth.refreshSession.mockResolvedValue({ error: { name: 'AuthApiError' } });
-    const api = createSupabaseApi(client.load);
+    const api = createSupabaseApi(client.load, captcha);
     expect(await api.heartbeat('m1')).toEqual({ match: null, problem: 'no-match' });
     expect(client.auth.signInAnonymously).not.toHaveBeenCalled();
   });
@@ -194,20 +196,20 @@ describe('calls', () => {
     const expired = { error: { code: 'PGRST303' }, status: 401 };
     const client = fakeClient({ answers: [expired, expired, { data: REPLY, status: 200 }] });
     client.auth.refreshSession.mockResolvedValue({ error: { name: 'AuthApiError' } });
-    expect(await createSupabaseApi(client.load).createRoom('Ana', false)).toEqual(REPLY);
+    expect(await createSupabaseApi(client.load, captcha).createRoom('Ana', false)).toEqual(REPLY);
     expect(client.auth.signInAnonymously).toHaveBeenCalledTimes(1);
   });
 
   test('reject on any other error', async () => {
     const client = fakeClient({ answers: [{ error: { code: 'XX000' }, status: 500 }] });
-    await expect(createSupabaseApi(client.load).heartbeat('m1')).rejects.toThrow();
+    await expect(createSupabaseApi(client.load, captcha).heartbeat('m1')).rejects.toThrow();
   });
 
   test('reject after 8 seconds without an answer', async () => {
     const client = fakeClient();
     client.rpc.mockReturnValue({ abortSignal: () => never });
     const failed = vi.fn();
-    createSupabaseApi(client.load).heartbeat('m1').catch(failed);
+    createSupabaseApi(client.load, captcha).heartbeat('m1').catch(failed);
     await vi.advanceTimersByTimeAsync(7_999);
     expect(failed).not.toHaveBeenCalled();
     await vi.advanceTimersByTimeAsync(1);
@@ -216,7 +218,7 @@ describe('calls', () => {
 
   test('reject after 8 seconds when the library never loads', async () => {
     const failed = vi.fn();
-    createSupabaseApi(() => never)
+    createSupabaseApi(() => never, captcha)
       .current()
       .catch(failed);
     await vi.advanceTimersByTimeAsync(8_000);
@@ -231,7 +233,7 @@ describe('calls', () => {
         signIn = done;
       }),
     );
-    createSupabaseApi(client.load)
+    createSupabaseApi(client.load, captcha)
       .createRoom('Ana', false)
       .catch(() => {});
     await vi.advanceTimersByTimeAsync(8_000);
@@ -243,7 +245,7 @@ describe('calls', () => {
   test('load the library once, and again after it failed', async () => {
     const client = fakeClient();
     const load = vi.fn(client.load).mockRejectedValueOnce(new Error('Offline'));
-    const api = createSupabaseApi(load);
+    const api = createSupabaseApi(load, captcha);
     await expect(api.current()).rejects.toThrow('Offline');
     await api.current();
     await api.current();
@@ -251,11 +253,77 @@ describe('calls', () => {
   });
 });
 
+describe('making a guest', () => {
+  const FAILED = { match: null, problem: 'captcha-failed' };
+
+  test('sends a captcha token', async () => {
+    const client = fakeClient({ hasGuest: false });
+    await createSupabaseApi(client.load, captcha).createRoom('Ana', false);
+    expect(client.auth.signInAnonymously).toHaveBeenCalledWith({
+      options: { captchaToken: 'token' },
+    });
+  });
+
+  test('asks for one captcha when two calls come at once', async () => {
+    const client = fakeClient({ hasGuest: false });
+    const api = createSupabaseApi(client.load, captcha);
+    await Promise.all([api.createRoom('Ana', false), api.joinRoom('BCDFG', 'Ana')]);
+    expect(captcha).toHaveBeenCalledTimes(1);
+  });
+
+  test('is not needed for a saved guest', async () => {
+    const client = fakeClient();
+    await createSupabaseApi(client.load, captcha).createRoom('Ana', false);
+    expect(captcha).not.toHaveBeenCalled();
+  });
+
+  test('gives the captcha the time it needs, and the server 8 seconds after it', async () => {
+    const client = fakeClient({ hasGuest: false });
+    client.rpc.mockReturnValue({ abortSignal: () => never });
+    captcha.mockImplementationOnce(
+      () => new Promise((done) => setTimeout(() => done('token'), 60_000)),
+    );
+    const failed = vi.fn();
+    createSupabaseApi(client.load, captcha).createRoom('Ana', false).catch(failed);
+    await vi.advanceTimersByTimeAsync(67_999);
+    expect(client.rpc).toHaveBeenCalledTimes(1);
+    expect(failed).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(failed).toHaveBeenCalled();
+  });
+
+  test('says when the captcha failed, and tries again next time', async () => {
+    const client = fakeClient({ hasGuest: false });
+    captcha.mockRejectedValueOnce(new Error('Blocked'));
+    const api = createSupabaseApi(client.load, captcha);
+    expect(await api.createRoom('Ana', false)).toEqual(FAILED);
+    expect(client.auth.signInAnonymously).not.toHaveBeenCalled();
+    expect(await api.createRoom('Ana', false)).toEqual(REPLY);
+  });
+
+  test('says when the server refused the captcha', async () => {
+    const client = fakeClient({ hasGuest: false });
+    const refusal = Object.assign(new Error('Refused'), { code: 'captcha_failed' });
+    client.auth.signInAnonymously.mockResolvedValueOnce({ error: refusal });
+    const api = createSupabaseApi(client.load, captcha);
+    expect(await api.createRoom('Ana', false)).toEqual(FAILED);
+  });
+
+  test('blames the connection, not the captcha, when there is none', async () => {
+    vi.stubGlobal('navigator', { onLine: false });
+    const client = fakeClient({ hasGuest: false });
+    captcha.mockRejectedValueOnce(new Error('Not loaded'));
+    await expect(
+      createSupabaseApi(client.load, captcha).createRoom('Ana', false),
+    ).rejects.toThrow();
+  });
+});
+
 describe('live messages', () => {
   test('come through a private channel, opened once signed in', async () => {
     const client = fakeClient();
     const on = listener();
-    createSupabaseApi(client.load).subscribe('m1', on);
+    createSupabaseApi(client.load, captcha).subscribe('m1', on);
     await settle();
     expect(client.log).toEqual(['setAuth', 'open duel:m1']);
     expect(client.channels[0]?.options).toEqual({ config: { private: true } });
@@ -268,7 +336,7 @@ describe('live messages', () => {
   test('report a lost connection every 2 seconds until it is back', async () => {
     const client = fakeClient();
     const on = listener();
-    createSupabaseApi(client.load).subscribe('m1', on);
+    createSupabaseApi(client.load, captcha).subscribe('m1', on);
     await settle();
     client.channels[0]?.report('CHANNEL_ERROR');
     expect(on.connection.mock.calls).toEqual([[false]]);
@@ -284,7 +352,7 @@ describe('live messages', () => {
   test('open a new channel when the server closed the old one', async () => {
     const client = fakeClient();
     const on = listener();
-    createSupabaseApi(client.load).subscribe('m1', on);
+    createSupabaseApi(client.load, captcha).subscribe('m1', on);
     await settle();
     client.channels[0]?.report('CLOSED');
     expect(on.connection.mock.calls).toEqual([[false]]);
@@ -298,7 +366,7 @@ describe('live messages', () => {
     const client = fakeClient();
     const load = vi.fn(client.load).mockRejectedValueOnce(new Error('Offline'));
     const on = listener();
-    createSupabaseApi(load).subscribe('m1', on);
+    createSupabaseApi(load, captcha).subscribe('m1', on);
     await settle();
     expect(on.connection.mock.calls).toEqual([[false]]);
     await vi.advanceTimersByTimeAsync(2_000);
@@ -307,7 +375,7 @@ describe('live messages', () => {
 
   test('of the same match wait until its old channel is gone', async () => {
     const client = fakeClient();
-    const api = createSupabaseApi(client.load);
+    const api = createSupabaseApi(client.load, captcha);
     let finish = () => {};
     client.holdRemovalUntil(
       new Promise<void>((done) => {
@@ -331,7 +399,7 @@ describe('live messages', () => {
   test('open no channel when stopped before the library loaded', async () => {
     const client = fakeClient();
     const on = listener();
-    createSupabaseApi(client.load).subscribe('m1', on)();
+    createSupabaseApi(client.load, captcha).subscribe('m1', on)();
     await vi.advanceTimersByTimeAsync(5_000);
     expect(client.channels).toHaveLength(0);
     expect(on.connection).not.toHaveBeenCalled();
@@ -340,7 +408,7 @@ describe('live messages', () => {
   test('report nothing once stopped', async () => {
     const client = fakeClient();
     const on = listener();
-    const stop = createSupabaseApi(client.load).subscribe('m1', on);
+    const stop = createSupabaseApi(client.load, captcha).subscribe('m1', on);
     await settle();
     client.channels[0]?.report('CHANNEL_ERROR');
     stop();
@@ -399,16 +467,16 @@ describe('a saved guest', () => {
   test('is remembered', async () => {
     const paths = serve((path) => (path.includes('/auth/') ? json(guest(3600)) : json(REPLY)));
     const storage = memory();
-    await createSupabaseApi(async () => connect(storage)).createRoom('Ana', false);
+    await createSupabaseApi(async () => connect(storage), captcha).createRoom('Ana', false);
     expect(paths).toEqual(['/auth/v1/signup', '/rest/v1/rpc/duel_create_room']);
     expect(storage.getItem(KEY)).toContain('r1');
-    await createSupabaseApi(async () => connect(storage)).createRoom('Ana', false);
+    await createSupabaseApi(async () => connect(storage), captcha).createRoom('Ana', false);
     expect(paths.slice(2)).toEqual(['/rest/v1/rpc/duel_create_room']);
   });
 
   test('who was deleted finds no match', async () => {
     serve((path) => (path.includes('/auth/') ? refused() : json(REPLY)));
-    const api = createSupabaseApi(async () => connect(memory(guest(-60))));
+    const api = createSupabaseApi(async () => connect(memory(guest(-60))), captcha);
     expect(await api.heartbeat('m1')).toEqual({ match: null, problem: 'no-match' });
   });
 
@@ -416,7 +484,7 @@ describe('a saved guest', () => {
     serve(() => Promise.reject(new TypeError('Failed to fetch')));
     const storage = memory(guest(-60));
     const failed = vi.fn();
-    createSupabaseApi(async () => connect(storage))
+    createSupabaseApi(async () => connect(storage), captcha)
       .heartbeat('m1')
       .catch(failed);
     await vi.advanceTimersByTimeAsync(8_000);
@@ -431,7 +499,7 @@ describe('a saved guest', () => {
       return json({ ...session, refresh_token: 'r2' });
     };
     const paths = serve((path) => (path.includes('/auth/') ? twoHoursAgo() : json(REPLY)));
-    const api = createSupabaseApi(async () => connect(memory()));
+    const api = createSupabaseApi(async () => connect(memory()), captcha);
     await api.createRoom('Ana', false);
     for (let i = 0; i < 5; i++) await api.heartbeat('m1');
     expect(paths.filter((path) => path.includes('/auth/'))).toEqual(['/auth/v1/signup']);
@@ -451,7 +519,7 @@ describe('a saved guest', () => {
       }
       return isRenewed ? json(REPLY) : json({ code: 'PGRST303', message: 'JWT expired' }, 401);
     });
-    const api = createSupabaseApi(async () => connect(memory(guest(3600))));
+    const api = createSupabaseApi(async () => connect(memory(guest(3600))), captcha);
     expect(await api.heartbeat('m1')).toEqual(REPLY);
     expect(paths).toEqual([
       '/rest/v1/rpc/duel_heartbeat',

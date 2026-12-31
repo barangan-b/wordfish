@@ -7,6 +7,9 @@ import type { DuelReply, DuelView } from '../../src/duel/types.ts';
 /** Alex and Maya play each other. Noah is a stranger to their matches. */
 export const GUESTS = ['Alex', 'Maya', 'Noah'];
 
+/** What Cloudflare's key for testing gives. `wordfish-dev` takes it, and `wordfish-prod` doesn't. */
+export const CAPTCHA_TOKEN = 'XXXX.DUMMY.TOKEN.XXXX';
+
 export interface LiveGuest {
   client: SupabaseClient;
   api: DuelApi;
@@ -15,7 +18,13 @@ export interface LiveGuest {
 /** A guest with their own connection, as if in their own browser. Without a session, a visitor. */
 export function liveGuest(session?: string): LiveGuest {
   const client = connect(memoryStorage(session));
-  return { client, api: createSupabaseApi(async () => client) };
+  return {
+    client,
+    api: createSupabaseApi(
+      async () => client,
+      async () => CAPTCHA_TOKEN,
+    ),
+  };
 }
 
 export function memoryStorage(session?: string): Storage {

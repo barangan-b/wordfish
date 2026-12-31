@@ -12,6 +12,7 @@ const TEXTS: Partial<Record<ProblemCode, string>> = {
   'own-room': "That's your own room",
   'already-playing': "You're already in a duel",
   'old-version': 'Update Wordfish to play duels',
+  'captcha-failed': "Couldn't check that you're human. An ad blocker may be in the way.",
   'not-a-word': 'Not in the word list',
   'breaks-hard-mode': 'You must use every clue you find',
 };

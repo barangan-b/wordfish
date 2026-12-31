@@ -13,6 +13,8 @@ export type ProblemCode =
   | 'breaks-hard-mode'
   | 'no-guesses-left'
   | 'wrong-turn'
+  /** A new guest didn't pass as human. */
+  | 'captcha-failed'
   /** The server doesn't know the match, or this player isn't in it. */
   | 'no-match';
 

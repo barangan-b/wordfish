@@ -8,10 +8,21 @@ const TIMEOUT = 8_000;
 /** How often to report a lost live connection, which makes the app ask for the match instead. */
 const REPORT_EVERY = 2_000;
 
-/** Plays through Supabase. `load` gets the library, which is too big for the first download. */
-export function createSupabaseApi(load: () => Promise<SupabaseClient>): DuelApi {
+const CAPTCHA_FAILED: DuelReply = { match: null, problem: 'captcha-failed' };
+
+/** Waits for something that may take a while without it counting as a slow server. */
+type Untimed = <T>(work: Promise<T>) => Promise<T>;
+
+/**
+ * Plays through Supabase. `load` gets the library, which is too big for the first download.
+ * `captcha` gets the proof that a new guest is a person.
+ */
+export function createSupabaseApi(
+  load: () => Promise<SupabaseClient>,
+  captcha: () => Promise<string>,
+): DuelApi {
   let loading: Promise<SupabaseClient> | undefined;
-  let signingIn: Promise<void> | undefined;
+  let signingIn: { token: Promise<unknown>; done: Promise<DuelReply | null> } | undefined;
   /** Done once the last live channel is gone. The library can't open a second one before. */
   let closing: Promise<unknown> = Promise.resolve();
 
@@ -23,17 +34,31 @@ export function createSupabaseApi(load: () => Promise<SupabaseClient>): DuelApi 
     return loading;
   }
 
-  /** Makes a guest. Calls at the same moment share it. */
-  function signIn({ auth }: SupabaseClient): Promise<void> {
-    signingIn ??= auth
-      .signInAnonymously()
-      .then(({ error }) => {
-        if (error) throw error;
-      })
-      .finally(() => {
-        signingIn = undefined;
-      });
-    return signingIn;
+  /** Makes a guest, or returns why it can't. Calls at the same moment share it. */
+  async function signIn(client: SupabaseClient, untimed: Untimed): Promise<DuelReply | null> {
+    if (!signingIn) {
+      const token = captcha().catch(() => null);
+      const done = token
+        .then((captchaToken) => makeGuest(client, captchaToken))
+        .finally(() => {
+          signingIn = undefined;
+        });
+      signingIn = { token, done };
+    }
+    const { token, done } = signingIn;
+    await untimed(token);
+    return done;
+  }
+
+  async function makeGuest({ auth }: SupabaseClient, captchaToken: string | null) {
+    if (captchaToken === null) {
+      if (navigator.onLine === false) throw new Error('Offline');
+      return CAPTCHA_FAILED;
+    }
+    const { error } = await auth.signInAnonymously({ options: { captchaToken } });
+    if (error?.code === 'captcha_failed') return CAPTCHA_FAILED;
+    if (error) throw error;
+    return null;
   }
 
   /** What to answer without a guest. Only creating and joining a room make one. */
@@ -42,14 +67,21 @@ export function createSupabaseApi(load: () => Promise<SupabaseClient>): DuelApi 
     return name === 'duel_current' ? { match: null } : null;
   }
 
-  async function ask(name: string, args: object, signal: AbortSignal): Promise<DuelReply> {
+  async function ask(
+    name: string,
+    args: object,
+    signal: AbortSignal,
+    untimed: Untimed,
+  ): Promise<DuelReply> {
     const client = await library();
     const { data: saved, error: lost } = await client.auth.getSession();
     if (isTemporary(lost)) throw lost;
     if (!saved.session) {
       const reply = withoutGuest(name, args);
       if (reply) return reply;
-      await signIn(client);
+      signal.throwIfAborted();
+      const problem = await signIn(client, untimed);
+      if (problem) return problem;
     }
 
     const send = async () => {
@@ -65,7 +97,9 @@ export function createSupabaseApi(load: () => Promise<SupabaseClient>): DuelApi 
       if (answer.status === 401 && refused) {
         const reply = withoutGuest(name, args);
         if (reply) return reply;
-        await signIn(client);
+        signal.throwIfAborted();
+        const problem = await signIn(client, untimed);
+        if (problem) return problem;
         answer = await send();
       }
     }
@@ -82,12 +116,22 @@ export function createSupabaseApi(load: () => Promise<SupabaseClient>): DuelApi 
   function call(name: string, args: object = {}): Promise<DuelReply> {
     const stop = new AbortController();
     return new Promise((resolve, reject) => {
-      const timer = setTimeout(() => {
-        const error = new Error(`${name} took too long`);
-        stop.abort(error);
-        reject(error);
-      }, TIMEOUT);
-      ask(name, args, stop.signal)
+      let timer: ReturnType<typeof setTimeout>;
+      const start = () => {
+        timer = setTimeout(() => {
+          const error = new Error(`${name} took too long`);
+          stop.abort(error);
+          reject(error);
+        }, TIMEOUT);
+      };
+      start();
+      const untimed: Untimed = async (work) => {
+        clearTimeout(timer);
+        const result = await work;
+        start();
+        return result;
+      };
+      ask(name, args, stop.signal, untimed)
         .then(resolve, reject)
         .finally(() => clearTimeout(timer));
     });

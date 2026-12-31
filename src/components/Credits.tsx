@@ -4,7 +4,7 @@ import scowlNotice from '../data/scowl-notice.txt?raw';
 export function Credits() {
   return (
     <details>
-      <summary className="cursor-pointer py-2 text-xl">Word list credits</summary>
+      <summary className="cursor-pointer py-2 text-xl">Credits</summary>
       <div className="flex flex-col gap-3 pt-1 leading-snug text-muted">
         <p>Wordfish is built on two free word lists. Thank you to their authors.</p>
         <div>
@@ -24,6 +24,7 @@ export function Credits() {
             {readableNotice(scowlNotice)}
           </p>
         </details>
+        <p>Duels use Cloudflare Turnstile to keep bots out.</p>
       </div>
     </details>
   );

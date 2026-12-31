@@ -171,7 +171,7 @@ test('settings distinguishes accepted guesses from secret words', async ({ page 
 test('credits are short, with the full license one click away', async ({ page }) => {
   await openGame(page, 'light');
   await button(page, 'Settings').click();
-  await page.getByText('Word list credits').click();
+  await page.getByText('Credits', { exact: true }).click();
   const dialog = page.getByRole('dialog');
   await expect(dialog.getByText('ENABLE', { exact: true })).toBeVisible();
   await expect(dialog.getByText('SCOWL', { exact: true })).toBeVisible();

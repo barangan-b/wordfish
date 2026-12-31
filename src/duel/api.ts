@@ -1,4 +1,5 @@
 import { createLocalApi } from './localApi.ts';
+import { DUEL_PROJECT } from './project.ts';
 import { createSupabaseApi } from './supabaseApi.ts';
 import type { DuelReply } from './types.ts';
 
@@ -35,11 +36,17 @@ export function duelBackend(): DuelApi {
     backend ??= createLocalApi();
     return backend;
   }
-  backend ??= createSupabaseApi(async () => {
-    const { connect } = await import('./supabaseClient.ts');
-    // While developing, each tab is its own player, so two tabs can duel.
-    return connect(import.meta.env.DEV ? sessionStorage : undefined);
-  });
+  backend ??= createSupabaseApi(
+    async () => {
+      const { connect } = await import('./supabaseClient.ts');
+      // While developing, each tab is its own player, so two tabs can duel.
+      return connect(import.meta.env.DEV ? sessionStorage : undefined);
+    },
+    async () => {
+      const { askCaptcha } = await import('./captcha.ts');
+      return askCaptcha(DUEL_PROJECT.captchaKey);
+    },
+  );
   return backend;
 }
 

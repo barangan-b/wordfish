@@ -547,6 +547,14 @@
   }
 }
 
+/* Until it needs a click, the check runs unseen. Hidden for real, it might never finish. */
+.captcha:not([open]) {
+  display: block;
+  position: fixed;
+  opacity: 0;
+  pointer-events: none;
+}
+
 .victory {
   width: clamp(44px, 8dvh, 72px);
 }

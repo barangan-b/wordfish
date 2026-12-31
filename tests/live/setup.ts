@@ -1,6 +1,6 @@
 import type { TestProject } from 'vitest/node';
 import { connect } from '../../src/duel/supabaseClient.ts';
-import { GUESTS, memoryStorage } from './guests.ts';
+import { CAPTCHA_TOKEN, GUESTS, memoryStorage } from './guests.ts';
 
 declare module 'vitest' {
   interface ProvidedContext {
@@ -12,7 +12,9 @@ declare module 'vitest' {
 export default async function setup(project: TestProject) {
   const sessions = await Promise.all(
     GUESTS.map(async () => {
-      const { data, error } = await connect(memoryStorage()).auth.signInAnonymously();
+      const { data, error } = await connect(memoryStorage()).auth.signInAnonymously({
+        options: { captchaToken: CAPTCHA_TOKEN },
+      });
       if (error) throw error;
       return JSON.stringify(data.session);
     }),
