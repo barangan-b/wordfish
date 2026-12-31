@@ -191,8 +191,12 @@ export default function DuelApp(props: DuelAppProps) {
         vibration={settings.vibration}
         api={api}
         initial={match}
-        onDuel={open}
+        onMatch={open}
         onExit={exit}
+        onHome={() => {
+          open(null);
+          onHome();
+        }}
       />
     );
   }

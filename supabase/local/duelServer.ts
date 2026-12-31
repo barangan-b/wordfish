@@ -16,7 +16,7 @@ const TEST_SETTINGS: Partial<DuelSettings> = {
   gone_after: '4 seconds',
   ready_for: '1 second',
   ready_within: '6 seconds',
-  group_reveal: '2 seconds',
+  group_reveal: '3 seconds',
   seat_for: '4 seconds',
 };
 
@@ -119,6 +119,21 @@ export function createDuelHandler(
         "update duel.rounds set ends_at = duel.clock() + interval '1 second' where match_id = $1 and ended_at is null",
         [rest[1]],
       );
+      await db.sql.query('select duel.changed($1)', [rest[1]]);
+      response.end();
+      return;
+    }
+    if (kind === 'test' && isTest && rest[0] === 'last' && UUID.test(rest[1])) {
+      // Ends round 1 of a group and skips to round 5. Nobody guessed in between.
+      await db.sql.query('select duel.add_points($1)', [rest[1]]);
+      for (const round of [2, 3, 4, 5]) {
+        await db.sql.query(
+          'update duel.rounds set ended_at = duel.clock() where match_id = $1 and ended_at is null',
+          [rest[1]],
+        );
+        await db.sql.query('select duel.add_round($1, $2, duel.clock())', [rest[1], round]);
+      }
+      await db.sql.query('select duel.rank_players($1)', [rest[1]]);
       await db.sql.query('select duel.changed($1)', [rest[1]]);
       response.end();
       return;

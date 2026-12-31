@@ -1,26 +1,35 @@
-import { useEffect } from 'react';
+import { useEffect, useMemo } from 'react';
+import { useReviews } from '../../worker/useReviews.ts';
 import type { DuelApi } from '../api.ts';
+import { NO_ANSWER, problemText } from '../problems.ts';
 import { rememberDuel } from '../resume.ts';
-import type { DuelView, GroupView } from '../types.ts';
+import { type DuelView, type GroupView, matchIn } from '../types.ts';
+import { GroupResult } from './GroupResult.tsx';
 import { GroupRoom } from './GroupRoom.tsx';
 import { GroupScreen } from './GroupScreen.tsx';
-import { Ranking } from './Ranking.tsx';
+import { groupGames } from './groupGames.ts';
 import { useGroup } from './useGroup.ts';
 
 interface GroupMatchProps {
   vibration: boolean;
   api: DuelApi;
   initial: GroupView;
-  /** The room had two players when it started, so it is a duel now. */
-  onDuel: (match: DuelView) => void;
+  /** Another match takes this one's place: a new room, or a duel if only two players started. */
+  onMatch: (match: DuelView | GroupView) => void;
   /** Back to the start screen, which may give a reason. */
   onExit: (reason?: string) => void;
+  onHome: () => void;
 }
 
+const MATCH_OVER = 'That match is over';
+
 /** One group, from the room to the result. */
-export function GroupMatch({ vibration, api, initial, onDuel, onExit }: GroupMatchProps) {
-  const group = useGroup(api, initial, vibration, onDuel);
+export function GroupMatch(props: GroupMatchProps) {
+  const { vibration, api, initial, onMatch, onExit, onHome } = props;
+  const group = useGroup(api, initial, vibration, onMatch);
   const { view, phase, isGone } = group;
+  // Rounds are analyzed as they end, so the review is usually ready when the match is over.
+  const reviews = useReviews(useMemo(() => groupGames(view), [view]));
 
   // Every heartbeat brings a new view, so the note stays fresh while the app is open.
   useEffect(() => rememberDuel(view), [view]);
@@ -32,7 +41,7 @@ export function GroupMatch({ vibration, api, initial, onDuel, onExit }: GroupMat
     if (isClosed) onExit('The room was closed');
     else if (isGone && status === 'waiting') onExit("You're no longer in that room");
     // A result stays up, because its review needs no server.
-    else if (isGone && status === 'playing') onExit('That match is over');
+    else if (isGone && status === 'playing') onExit(MATCH_OVER);
   }, [isClosed, isGone, status]);
   if (isClosed) return null;
 
@@ -42,12 +51,34 @@ export function GroupMatch({ vibration, api, initial, onDuel, onExit }: GroupMat
     onExit();
   };
 
+  /** Resolves to why there is no new room. */
+  const playAgain = async (): Promise<string> => {
+    const reply = await api.playAgain(view.id).catch(() => null);
+    if (!reply) return NO_ANSWER;
+    const next = matchIn(reply);
+    if (next && next.id !== view.id) onMatch(next);
+    else if (reply.problem === 'no-match') onExit(MATCH_OVER);
+    else if (reply.problem) return problemText(reply.problem);
+    return '';
+  };
+
   if (phase.kind === 'waiting') {
     return <GroupRoom group={group} isExpired={phase.isExpired} onLeave={leave} />;
   }
   const round = phase.kind === 'reveal' ? phase.round : view.rounds.at(-1);
   if (phase.kind === 'result' || !round) {
-    return <Ranking players={view.players} mySeat={view.mySeat} />;
+    return (
+      <GroupResult
+        group={group}
+        reviews={reviews}
+        celebrate={initial.status !== 'finished'}
+        onPlayAgain={playAgain}
+        onHome={() => {
+          group.leave();
+          onHome();
+        }}
+      />
+    );
   }
   return <GroupScreen group={group} round={round} onLeave={leave} />;
 }

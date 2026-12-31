@@ -120,6 +120,9 @@ export const setScore = (page: Page, host: number, friend: number) =>
 /** Leaves one second in the round that is being played. */
 export const hurryRound = (page: Page) => askServer(page, (id) => `hurry/${id}`);
 
+/** Ends round 1 of a group and skips to round 5, the last. */
+export const skipToLastRound = (page: Page) => askServer(page, (id) => `last/${id}`);
+
 /** Words that are never the answer, and share few letters. */
 export const missesFor = (answer: string) =>
   ['fuzzy', 'crane', 'moist', 'black', 'ghost', 'pupil', 'wedge'].filter((w) => w !== answer);

@@ -4,6 +4,7 @@ import type { DuelReply, DuelView, GroupView } from '../types.ts';
 import { type LiveMatch, type MatchKind, useLiveMatch, useWinVibration } from '../useLiveMatch.ts';
 import { applyGuess } from './applyGuess.ts';
 import { groupPhase } from './groupPhase.ts';
+import { groupResult } from './groupResult.ts';
 
 export interface Group extends LiveMatch<GroupView> {
   /** These four return null when the server didn't answer. */
@@ -42,9 +43,7 @@ export function useGroup(
     if ((rounds.at(-1)?.number ?? 0) > rounds.length) update(() => api.getMatch(id));
   }, [api, id, rounds, update]);
 
-  const me = view.players.find(({ seat }) => seat === view.mySeat);
-  const isWinner = me?.place === 1 && view.result?.reason !== 'abandoned';
-  useWinVibration(phase.kind === 'result' && isWinner, initial, vibration);
+  useWinVibration(phase.kind === 'result' && groupResult(view).isWin, initial, vibration);
 
   return {
     ...live,

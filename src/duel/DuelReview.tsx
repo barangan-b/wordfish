@@ -79,14 +79,20 @@ interface GuessesProps {
   isTheirs: boolean;
 }
 
-function Guesses({ game, reviews, isTheirs }: GuessesProps) {
+export function Guesses({ game, reviews, isTheirs }: GuessesProps) {
   if (!game || !reviews || game.guesses.length === 0) {
     return <p className="text-xl text-muted">No guesses in this round</p>;
   }
   return <MoveList game={game} reviews={reviews} isTheirs={isTheirs} />;
 }
 
-function Accuracy({ name, value }: { name: string; value: ReturnType<typeof matchAccuracy> }) {
+export function Accuracy({
+  name,
+  value,
+}: {
+  name: string;
+  value: ReturnType<typeof matchAccuracy>;
+}) {
   let text = 'No guesses';
   if (value === 'pending') text = 'Analyzing';
   else if (value === 'failed') text = 'Unavailable';
