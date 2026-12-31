@@ -1,5 +1,5 @@
 import listVersion from '../../src/data/version.json' with { type: 'json' };
-import type { DuelReply, DuelView } from '../../src/duel/types.ts';
+import type { DuelReply, DuelView, GroupView } from '../../src/duel/types.ts';
 import type { DuelDatabase } from '../local/database.ts';
 
 export const guest = () => crypto.randomUUID();
@@ -104,4 +104,49 @@ export async function startRound(db: DuelDatabase, isHard = false): Promise<Matc
   const match = await startMatch(db, isHard);
   await pass(db, match, 3_000);
   return match;
+}
+
+export const createGroup = (db: DuelDatabase, id: string, name = 'Alex', isHard = false) =>
+  db.call(id, 'duel_create_group', {
+    player_name: name,
+    is_hard: isHard,
+    list_version: listVersion,
+  });
+
+export const joinGroup = (db: DuelDatabase, id: string, code: string | null, name = 'Maya') =>
+  db.call(id, 'duel_join_group', {
+    room_code: code,
+    player_name: name,
+    list_version: listVersion,
+  });
+
+/** The group in a reply that should have worked. */
+export function groupOf(reply: DuelReply): GroupView {
+  if (!reply.group || reply.problem) throw new Error(`Problem: ${reply.problem}`);
+  return reply.group;
+}
+
+export interface Group {
+  id: string;
+  /** In the order they joined, so the first is the host and sits in seat 1. */
+  guests: string[];
+}
+
+/** A room with this many players in it, called Player1, Player2 and so on. */
+export async function fillGroup(db: DuelDatabase, size: number): Promise<Group & { code: string }> {
+  const guests = Array.from({ length: size }, guest);
+  const { id, code } = groupOf(await createGroup(db, guests[0], 'Player1'));
+  if (!code) throw new Error('A new room has a code');
+  for (const [i, player] of guests.entries()) {
+    if (i > 0) groupOf(await joinGroup(db, player, code, `Player${i + 1}`));
+  }
+  return { id, code, guests };
+}
+
+/** Lets time go by while these guests keep the app open. */
+export async function passGroup(db: DuelDatabase, { id, guests }: Group, ms: number) {
+  for (let left = ms; left > 0; left -= 10_000) {
+    await db.moveClock(Math.min(left, 10_000));
+    for (const player of guests) await heartbeat(db, player, id);
+  }
 }

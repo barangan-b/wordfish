@@ -18,9 +18,12 @@ export type DuelSettings = Record<
   | 'code_expires'
   | 'keep_for'
   | 'guests_for'
-  | 'result_for',
+  | 'result_for'
+  | 'group_reveal'
+  | 'seat_for',
   string
-> & { target_points: number; max_rounds: number };
+> &
+  Record<'target_points' | 'max_rounds' | 'max_players' | 'group_rounds', number>;
 
 export interface DuelDatabase {
   /** Calls a function the way a signed-in guest would, or a stranger when `guest` is null. */

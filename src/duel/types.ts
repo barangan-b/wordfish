@@ -13,6 +13,10 @@ export type ProblemCode =
   | 'breaks-hard-mode'
   | 'no-guesses-left'
   | 'wrong-turn'
+  /** The group has begun, or its room is gone, so nobody can join or change it. */
+  | 'started'
+  | 'not-enough-players'
+  | 'not-host'
   /** A new guest didn't pass as human. */
   | 'captcha-failed'
   /** The server doesn't know the match, or this player isn't in it. */
@@ -20,6 +24,8 @@ export type ProblemCode =
 
 export interface DuelReply {
   match: DuelView | null;
+  /** Instead of `match`, so an app from before groups never takes one for a duel. */
+  group?: GroupView | null;
   problem?: ProblemCode;
 }
 
@@ -77,6 +83,61 @@ export interface DuelGuess {
   word: string | null;
   /** One digit per letter: 0 not in the word, 1 wrong spot, 2 right spot. */
   colors: string;
+}
+
+/** A group of up to ten as one player may see it. */
+export interface GroupView {
+  id: string;
+  version: number;
+  serverNow: number;
+  status: 'waiting' | 'playing' | 'finished';
+  /** Only while the room is waiting. */
+  code: string | null;
+  expiresAt: number;
+  /** The latest moment the match can end. Zero unless it is being played. */
+  lastsUntil: number;
+  isHard: boolean;
+  timing: { countdown: number; reveal: number; heartbeat: number; goneAfter: number };
+  maxPlayers: number;
+  roundCount: number;
+  mySeat: number;
+  hostSeat: number;
+  /** In the order they joined. */
+  players: GroupPlayer[];
+  rounds: GroupRound[];
+  result: { reason: EndReason } | null;
+}
+
+export interface GroupPlayer {
+  seat: number;
+  name: string;
+  score: number;
+  /** Shared by equal players. Zero before the first round has ended. */
+  place: number;
+  isAway: boolean;
+  /** Left before the end, so they can't win. */
+  hasLeft: boolean;
+}
+
+export interface GroupRound {
+  number: number;
+  startsAt: number;
+  endsAt: number;
+  endedAt: number | null;
+  /** Hidden until the round has ended. */
+  word: string | null;
+  mine: DuelGuess[];
+  /** What this player's solving guess was worth. */
+  myPoints: number | null;
+  /** Everyone else's guesses, by seat. Colors only, even after the round. */
+  boards: GroupBoard[];
+}
+
+export interface GroupBoard {
+  seat: number;
+  colors: string[];
+  /** Set by the guess that solved the word. */
+  points: number | null;
 }
 
 /** Whether this is a player who still waits for a stranger. */

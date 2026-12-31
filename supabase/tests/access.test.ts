@@ -73,7 +73,7 @@ test('a guest cannot touch any table', async () => {
     `select relname as name, relrowsecurity as rls from pg_class
      where relnamespace = 'duel'::regnamespace and relkind = 'r' and relname <> 'clock_offset'`,
   );
-  expect(rows.length).toBe(6);
+  expect(rows.length).toBe(7);
   for (const { name, rls } of rows) {
     expect(rls, `${name} has row level security`).toBe(true);
     const attempt = db.as('authenticated', guest(), (tx) => tx.query(`select * from duel.${name}`));
