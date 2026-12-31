@@ -75,20 +75,34 @@ describe('a round', () => {
     expect(late.match?.rounds[0].mine).toEqual([]);
   });
 
-  test('waits for the other player when one runs out of guesses', async () => {
+  test('goes to the other player when one runs out of guesses', async () => {
     const { alex, maya, id } = await startRound(db);
     const misses = missesFor(await db.currentWord(id));
-    for (const word of misses) await play(db, alex, id, word);
-    const waiting = await see(alex, id);
-    expect(waiting.rounds).toHaveLength(1);
-    expect(waiting.rounds[0]).toMatchObject({ endedAt: null, word: null });
-    expect((await play(db, alex, id, 'crane')).problem).toBe('no-guesses-left');
+    // Being close to running out changes nothing yet.
+    for (const word of misses.slice(0, 5)) {
+      await play(db, alex, id, word);
+      await play(db, maya, id, word);
+    }
+    expect((await see(alex, id)).rounds[0]).toMatchObject({ endedAt: null, word: null });
 
-    for (const word of misses) await play(db, maya, id, word);
-    const over = await see(alex, id);
-    expect(over.rounds[0]).toMatchObject({ winner: null, word: expect.any(String) });
-    expect(over.rounds).toHaveLength(2);
-    expect([over.me.score, over.them?.score]).toEqual([0, 0]);
+    const last = matchOf(await submit(db, alex, id, 1, 6, misses[5]));
+    expect(last.rounds[0]).toMatchObject({ winner: 'them', word: expect.any(String) });
+    expect(last.rounds).toHaveLength(2);
+    expect([last.me.score, last.them?.score]).toEqual([0, 1]);
+    expect((await see(maya, id)).rounds[0].winner).toBe('me');
+    expect((await submit(db, maya, id, 1, 6, misses[5])).problem).toBe('round-over');
+    // Sent again after a lost reply, it doesn't give a second point.
+    const again = await submit(db, alex, id, 1, 6, misses[5]);
+    expect([again.problem, again.match?.them?.score]).toEqual([undefined, 1]);
+  });
+
+  test('is still won with a solve on the last guess', async () => {
+    const { alex, id } = await startRound(db);
+    const answer = await db.currentWord(id);
+    for (const word of missesFor(answer).slice(0, 5)) await play(db, alex, id, word);
+    const solved = matchOf(await play(db, alex, id, answer));
+    expect(solved.rounds[0].winner).toBe('me');
+    expect([solved.me.score, solved.them?.score]).toEqual([1, 0]);
   });
 
   test('ends without a winner after three minutes, and not before', async () => {
@@ -189,6 +203,19 @@ describe('a match', () => {
     expect((await play(db, match.maya, match.id, 'crane')).problem).toBe('round-over');
   });
 
+  test('can be decided by the other player running out of guesses', async () => {
+    const match = await startRound(db);
+    await db.sql.query('update duel.players set score = 4 where match_id = $1', [match.id]);
+    for (const word of missesFor(await db.currentWord(match.id))) {
+      await play(db, match.alex, match.id, word);
+    }
+    expect(await see(match.maya, match.id)).toMatchObject({
+      status: 'finished',
+      me: { score: 5 },
+      result: { winner: 'me', reason: 'points' },
+    });
+  });
+
   test.each([
     { wins: 1, winner: 'me' },
     { wins: 0, winner: null },
@@ -200,11 +227,12 @@ describe('a match', () => {
         if (round <= wins) {
           await winRound(match, match.alex);
         } else {
-          const misses = missesFor(await db.currentWord(match.id));
-          for (const word of misses) {
-            await play(db, match.alex, match.id, word);
-            await play(db, match.maya, match.id, word);
-          }
+          // Time runs out.
+          await db.sql.query(
+            'update duel.rounds set ends_at = duel.clock() where match_id = $1 and ended_at is null',
+            [match.id],
+          );
+          await heartbeat(db, match.alex, match.id);
           if (round < 15) await pass(db, match, 8_000);
         }
       }

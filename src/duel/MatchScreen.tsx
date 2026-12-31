@@ -52,7 +52,7 @@ export function MatchScreen({ duel, them, round, onLeave }: MatchScreenProps) {
   const roundSeconds = Math.round((round.endsAt - round.startsAt) / 1000);
   let secondsLeft = 0;
   if (phase.kind === 'countdown') secondsLeft = roundSeconds;
-  else if (phase.kind === 'playing' || phase.kind === 'spent') secondsLeft = phase.secondsLeft;
+  else if (phase.kind === 'playing') secondsLeft = phase.secondsLeft;
   else if (round.endedAt !== null) {
     // Stops where it was when someone got the word.
     secondsLeft = Math.max(0, Math.ceil((round.endsAt - round.endedAt) / 1000));
@@ -115,8 +115,8 @@ export function MatchScreen({ duel, them, round, onLeave }: MatchScreenProps) {
             </p>
           </div>
           <div className="duel-keys">
-            {phase.kind === 'reveal' || phase.kind === 'spent' ? (
-              <RoundMessage phase={phase} name={them.name} />
+            {phase.kind === 'reveal' ? (
+              <RoundMessage round={phase.round} name={them.name} />
             ) : (
               <Keyboard
                 vibration={duel.vibration && phase.kind === 'playing'}
@@ -144,25 +144,16 @@ function connectionText(isConnected: boolean, them: DuelPlayer): string {
   return them.isAway ? `${them.name} lost connection` : '';
 }
 
-/** Takes the keyboard's place when there is nothing to type. */
-function RoundMessage({ phase, name }: { phase: Phase; name: string }) {
-  const isReveal = phase.kind === 'reveal';
+/** Takes the keyboard's place between rounds. */
+function RoundMessage({ round, name }: { round: DuelRound; name: string }) {
   return (
     <section
       aria-label="Round"
       className="flex h-full w-full max-w-lg flex-col items-center justify-center border-2 border-line bg-panel px-4 text-center"
     >
-      <h2 className="text-3xl font-semibold">
-        {isReveal ? roundWinnerText(phase.round, name) : 'Out of guesses'}
-      </h2>
+      <h2 className="text-3xl font-semibold">{roundWinnerText(round, name)}</h2>
       <p className="text-xl text-muted">
-        {isReveal ? (
-          <>
-            The word was <span className="text-ink">{phase.round.word?.toUpperCase()}</span>
-          </>
-        ) : (
-          `${name} is still playing`
-        )}
+        The word was <span className="text-ink">{round.word?.toUpperCase()}</span>
       </p>
     </section>
   );
@@ -175,8 +166,7 @@ function announcement(phase: Phase, rows: PlayedRow[], round: number, name: stri
     return `${roundWinnerText(phase.round, name)}. The word was ${phase.round.word?.toUpperCase()}.`;
   }
   const row = rows.at(-1);
-  const letters = row ? describeRow(row) : `Round ${round} has started`;
-  return phase.kind === 'spent' ? `${letters}. Out of guesses. ${name} is still playing.` : letters;
+  return row ? describeRow(row) : `Round ${round} has started`;
 }
 
 /** The row to flip: one that was just played, and not those already there after a reload. */

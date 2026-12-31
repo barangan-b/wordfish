@@ -51,12 +51,8 @@ test('a whole match to 5 points, decided by who is first', async () => {
       ]);
       expect(replies.map(({ problem }) => problem ?? 'won').sort()).toEqual(['round-over', 'won']);
     } else {
-      const words = possibleAnswers(clues);
-      await submit(alex, round.number, 6, words[0]);
-      for (let turn = 1; turn <= 6; turn++) {
-        const reply = await submit(maya, round.number, turn, words[turn % words.length]);
-        if (reply.match?.rounds[round.number - 1].endedAt) break;
-      }
+      // Right or wrong, the sixth guess decides the round.
+      await submit(alex, round.number, 6, possibleAnswers(clues)[0]);
     }
 
     views = [await look(alex), await look(maya)];
@@ -65,8 +61,7 @@ test('a whole match to 5 points, decided by who is first', async () => {
     expect(mine.word).toBe(theirs.word);
     const opposite = { me: 'them', them: 'me' } as const;
     expect(theirs.winner).toBe(mine.winner && opposite[mine.winner]);
-    expect(views[0].me.score + views[1].me.score).toBe(total + (mine.winner ? 1 : 0));
-    if (next.isCertain) expect(mine.winner).not.toBeNull();
+    expect(views[0].me.score + views[1].me.score).toBe(total + 1);
   }
 
   const [mine, theirs] = views;
@@ -74,4 +69,26 @@ test('a whole match to 5 points, decided by who is first', async () => {
   expect([mine.result?.winner, theirs.result?.winner].sort()).toEqual(['me', 'them']);
   expect(Math.max(mine.me.score, mine.them?.score ?? 0)).toBe(5);
   expect(races).toBeGreaterThanOrEqual(3);
+});
+
+test('running out of guesses gives the other player the round', async () => {
+  const id = await startMatch(alex, maya);
+  try {
+    const [round] = matchOf(await alex.api.heartbeat(id)).rounds;
+    await wait(round.startsAt - matchOf(await maya.api.heartbeat(id)).serverNow + 50);
+    let last: DuelReply = { match: null };
+    for (let turn = 1; turn <= 6; turn++) {
+      if (turn > 1) expect(matchOf(last).rounds[0].endedAt).toBeNull();
+      // An allowed word that is never the answer.
+      last = honest(await alex.api.submitGuess(id, 1, turn, 'aahed'));
+    }
+    const mine = matchOf(last);
+    const theirs = matchOf(await maya.api.heartbeat(id));
+    expect([mine.rounds[0].winner, theirs.rounds[0].winner]).toEqual(['them', 'me']);
+    expect([mine.me.score, theirs.me.score]).toEqual([0, 1]);
+    expect(mine.rounds).toHaveLength(2);
+  } finally {
+    // Guests can only be in one match at a time.
+    await alex.api.leave(id);
+  }
 });

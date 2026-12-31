@@ -1,5 +1,8 @@
 import type { DuelRound, DuelView, EndReason } from './types.ts';
 
+/** Five letters in the right spot. */
+const SOLVED = '22222';
+
 type Result = NonNullable<DuelView['result']>;
 
 /** What to call the end of a match, and why it ended. */
@@ -18,7 +21,13 @@ export function resultText({ winner, reason }: Result, name: string) {
   return { title, detail: details[reason] };
 }
 
-export function roundWinnerText({ winner }: DuelRound, name: string): string {
-  if (winner === 'me') return 'You got it first';
-  return winner === 'them' ? `${name} got it first` : 'Nobody got it';
+/** Who got the point, and whether they solved the word or the other player ran out of guesses. */
+export function roundWinnerText({ winner, mine, theirs }: DuelRound, name: string): string {
+  if (!winner) return 'Nobody got it';
+  const isMine = winner === 'me';
+  const isSolved = (isMine ? mine : theirs).at(-1)?.colors === SOLVED;
+  if (isSolved) return `${isMine ? 'You' : name} got it first`;
+  return isMine
+    ? `${name} ran out, so you get the point`
+    : `You ran out, so ${name} gets the point`;
 }

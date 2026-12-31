@@ -97,7 +97,7 @@ These arrive in phases. Section 8 says which belong to which phase.
 
 * **Tactical Puzzles (Mate-in-1 / Mate-in-2):** start mid-game on a curated board state (e.g., the `_IGHT` trap with 2 guesses left) and find the **Brilliant (`!!`)** or **Great (`!`)** move.
 * **Survival / "Guess as Many" (Puzzle Rush style):** solve back-to-back words on a timer or with a limited pool of guesses/hearts. Speed + accuracy builds a streak/rating.
-* **Duels (1v1):** live rounds on the same secret word, in public matches or private rooms joined by code. The first to solve a round takes the point, and the first to 5 points wins. Both players can then review the match.
+* **Duels (1v1):** live rounds on the same secret word, in public matches or private rooms joined by code. The first to solve a round takes the point, or the other player when someone runs out of guesses, and the first to 5 points wins. Both players can then review the match.
 * **Accounts & Leaderboards:** optional sign-in, synced history, and ranked results.
 
 ## 4. Analysis Engine Specification

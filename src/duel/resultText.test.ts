@@ -1,5 +1,6 @@
 import { expect, test } from 'vitest';
-import { resultText } from './resultText.ts';
+import { resultText, roundWinnerText } from './resultText.ts';
+import { roundView } from './testViews.ts';
 import type { EndReason } from './types.ts';
 
 test.each<['me' | 'them' | null, EndReason, string, string]>([
@@ -15,4 +16,16 @@ test.each<['me' | 'them' | null, EndReason, string, string]>([
   [null, 'abandoned', 'No winner', 'Both players lost connection'],
 ])('winner %s by %s', (winner, reason, title, detail) => {
   expect(resultText({ winner, reason }, 'Maya')).toEqual({ title, detail });
+});
+
+test('a round names the winner, and why they got the point', () => {
+  const solve = [{ word: 'light', colors: '22222' }];
+  const misses = Array(6).fill({ word: 'crane', colors: '00000' });
+  const text = (changes: Parameters<typeof roundView>[0]) =>
+    roundWinnerText(roundView(changes), 'Maya');
+  expect(text({ winner: 'me', mine: solve })).toBe('You got it first');
+  expect(text({ winner: 'them', theirs: solve })).toBe('Maya got it first');
+  expect(text({ winner: 'me', theirs: misses })).toBe('Maya ran out, so you get the point');
+  expect(text({ winner: 'them', mine: misses })).toBe('You ran out, so Maya gets the point');
+  expect(text({ winner: null })).toBe('Nobody got it');
 });

@@ -1,4 +1,3 @@
-import { MAX_GUESSES } from '../game/gameReducer.ts';
 import type { DuelRound, DuelView } from './types.ts';
 
 /** How far the server's clock is from this device's, which may be minutes off. */
@@ -30,8 +29,6 @@ export type Phase =
   | { kind: 'waiting'; isExpired: boolean }
   | { kind: 'countdown'; seconds: number }
   | { kind: 'playing'; secondsLeft: number }
-  /** Your six guesses are used, and the other player is still going. */
-  | { kind: 'spent'; secondsLeft: number }
   | { kind: 'reveal'; round: DuelRound; secondsLeft: number }
   | { kind: 'result' };
 
@@ -56,6 +53,5 @@ export function phaseOf(view: DuelView, now: number): Phase {
   const open = rounds.at(-1);
   if (status === 'finished' || !open) return { kind: 'result' };
   if (now < open.startsAt) return { kind: 'countdown', seconds: secondsUntil(open.startsAt, now) };
-  const secondsLeft = secondsUntil(open.endsAt, now);
-  return { kind: open.mine.length < MAX_GUESSES ? 'playing' : 'spent', secondsLeft };
+  return { kind: 'playing', secondsLeft: secondsUntil(open.endsAt, now) };
 }

@@ -12,7 +12,7 @@ Two people race on the same words, live, on their own devices. The first to win 
 
 - Live only. No challenge links played at separate times.
 - Public matches, and private rooms joined with a code.
-- Rounds: both players get the same word at once, and the first to solve it takes the point. First to 5 points wins.
+- Rounds: both players get the same word at once, and the first to solve it takes the point. Running out of guesses gives the point to the other player. First to 5 points wins.
 
 **Not in this version:** accounts with email, rankings, leaderboards, chat, spectators, more than two players, bots.
 
@@ -85,8 +85,8 @@ On a wide screen:
 2. Each player has six guesses. Hard mode rules apply to both players in a Hard match.
 3. Each player sees the other's rows as **colors without letters**, in the chosen tile colors, with a text version for screen readers such as "Maya, guess 2: 1 right spot, 2 wrong spot".
 4. The first correct guess to reach the server wins the point and ends the round for both.
-5. A player who runs out of guesses waits and is told so. The word stays hidden, since the round is still on.
-6. If both run out, or 3 minutes pass, nobody scores **(proposed)**.
+5. A player who uses all six guesses without solving loses the round at once, and the other player gets the point. The owner chose this over a wait or a shorter clock, which could rush the player still guessing.
+6. If 3 minutes pass while both still have guesses, nobody scores.
 7. The word and both boards, now with letters, show for 5 seconds. Then the next round starts.
 
 A word never repeats within a match.
@@ -94,7 +94,7 @@ A word never repeats within a match.
 ### Ending
 
 - First to 5 points wins.
-- After 15 rounds without a winner, the higher score wins, and equal scores are a draw **(proposed)**. This only matters if many rounds have no solver.
+- After 15 rounds without a winner, the higher score wins, and equal scores are a draw **(proposed)**. This only matters if many rounds run out of time.
 - The result screen offers **See review**, **Rematch** and **Home**. When both players choose a rematch, it opens with the ready check.
 
 ### Review
@@ -185,7 +185,7 @@ The tables sit in a private schema that the app cannot reach, with row level sec
 
 ## Testing
 
-- **Rules:** run the real database functions in an embedded Postgres inside Vitest. This computer has no Docker, which Supabase's own local setup needs. Sign-in and live messages are stand-ins there, so `bun run test:live` covers the real ones on the Supabase project. Cover both players solving at nearly the same time, wrong turn, late guess, both failing, 15 rounds, and leaving.
+- **Rules:** run the real database functions in an embedded Postgres inside Vitest. This computer has no Docker, which Supabase's own local setup needs. Sign-in and live messages are stand-ins there, so `bun run test:live` covers the real ones on the Supabase project. Cover both players solving at nearly the same time, wrong turn, late guess, running out of guesses, 15 rounds, and leaving.
 - **Access:** a guest outside the match, and someone not signed in, are refused by every function, table and channel.
 - **Secrets:** check every function's output and every message during a round for the secret word and the other player's letters.
 - **Whole matches:** Playwright drives two browsers against the local server: private matches, reload mid-round, lost connection, rematch, holding and tapping to see the other board, a small phone and keyboard-only play. One whole match and a rematch are played on Supabase too.

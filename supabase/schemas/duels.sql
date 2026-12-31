@@ -785,10 +785,9 @@ begin
 
   if v_score = '22222' then
     perform duel.end_round(p_match, p_round, p_seat, v_now);
-  elsif (
-    select count(*) from duel.guesses g where g.match_id = p_match and g.round = p_round
-  ) = 12 then
-    perform duel.end_round(p_match, p_round, null, v_now);
+  elsif p_turn = 6 then
+    -- Out of guesses, so the round goes to the other player.
+    perform duel.end_round(p_match, p_round, (3 - p_seat)::smallint, v_now);
   else
     perform duel.changed(p_match);
   end if;

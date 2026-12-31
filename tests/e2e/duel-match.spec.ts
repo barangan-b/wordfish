@@ -131,23 +131,26 @@ test('a refused word says why in the place of the hold button, and nothing moves
   expect((await tiles(alex, 1))[0]).toBe('Z');
 });
 
-test('out of guesses, you wait without learning the word', async ({ browser }) => {
-  const { alex, maya } = await startMatch(browser);
+test('running out of guesses gives the other player the round', async ({ browser }) => {
+  const { alex, maya } = await startMatch(browser, { alexSize: { width: 320, height: 568 } });
   const answer = await secretWord(alex);
   for (const [i, word] of missesFor(answer).slice(0, 6).entries()) {
     await guess(alex, word);
-    await expect(side(alex, 'You')).toContainText(`${i + 1} of 6 guesses`);
+    if (i < 5) await expect(side(alex, 'You')).toContainText(`${i + 1} of 6 guesses`);
   }
-  await expect(alex.getByRole('heading', { name: 'Out of guesses' })).toBeVisible();
-  await expect(alex.getByText('Maya is still playing', { exact: true })).toBeVisible();
-  expect((await alex.content()).toLowerCase()).not.toContain(answer);
-  await expect(holdButton(alex, 'Maya')).toBeVisible();
-
-  await guess(maya, answer);
-  await expect(alex.getByRole('heading', { name: 'Maya got it first' })).toBeVisible();
-  await expect(
-    alex.getByText(`The word was ${answer.toUpperCase()}`, { exact: true }),
-  ).toBeVisible();
+  await Promise.all(
+    [
+      [alex, 'You ran out, so Maya gets the point'] as const,
+      [maya, 'Alex ran out, so you get the point'] as const,
+    ].map(async ([page, text]) => {
+      await expect(page.getByRole('heading', { name: text })).toBeInViewport({ ratio: 1 });
+      await expect(
+        page.getByText(`The word was ${answer.toUpperCase()}`, { exact: true }),
+      ).toBeInViewport({ ratio: 1 });
+    }),
+  );
+  await expect(side(maya, 'You').getByRole('img', { name: '1 point' })).toBeVisible();
+  await roundIsOpen(alex, 2);
 });
 
 test('the end of a round names the winner, the word and the other letters', async ({ browser }) => {

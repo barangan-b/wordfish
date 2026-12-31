@@ -52,12 +52,6 @@ describe('phaseOf', () => {
     expect(phaseOf(playing, 190_000)).toEqual({ kind: 'playing', secondsLeft: 0 });
   });
 
-  test('says when your guesses are used', () => {
-    const mine = Array(6).fill({ word: 'crane', colors: '00000' });
-    const spent = matchView({ rounds: [{ ...first, mine }] });
-    expect(phaseOf(spent, 10_000)).toEqual({ kind: 'spent', secondsLeft: 173 });
-  });
-
   test('reveals a finished round for five seconds, then counts down to the next', () => {
     const ended = roundView({ ...first, endedAt: 20_000, winner: 'me', word: 'light' });
     const next = roundView({ number: 2, startsAt: 28_000, endsAt: 208_000 });
