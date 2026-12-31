@@ -12,6 +12,17 @@ import { DEFAULT_SETTINGS, loadSettings, type Settings, saveSettings } from './s
 import { useIsOnline } from './useIsOnline.ts';
 
 const backend = duelBackend();
+function readInvite() {
+  const code = new URLSearchParams(location.search).get('join')?.toUpperCase();
+  return code && /^[A-Z0-9]{5}$/.test(code) ? code : '';
+}
+
+function clearInvite() {
+  if (!readInvite()) return;
+  const url = new URL(location.href);
+  url.searchParams.delete('join');
+  history.replaceState(history.state, '', url);
+}
 
 // Solo players never download the duel screens at the start. A failed download must not take solo
 // play down with it.
@@ -24,8 +35,10 @@ export function App() {
   const [game, dispatch] = useReducer(gameReducer, DEFAULT_SETTINGS.hardMode, newGame);
   const [settings, setSettings] = useState<Settings>(DEFAULT_SETTINGS);
   /** The app was closed during a duel, and opened there again by itself. */
-  const [isReopened, setIsReopened] = useState(wasInDuel);
-  const [screen, setScreen] = useState<'home' | 'solo' | 'duel'>(isReopened ? 'duel' : 'home');
+  const [isReopened, setIsReopened] = useState(() => !readInvite() && wasInDuel());
+  const [screen, setScreen] = useState<'home' | 'solo' | 'duel'>(
+    isReopened || readInvite() ? 'duel' : 'home',
+  );
   const [isReady, setIsReady] = useState(false);
   const [canSave, setCanSave] = useState(true);
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
@@ -59,6 +72,7 @@ export function App() {
 
   if (!isReady) return null;
   const goHome = () => {
+    clearInvite();
     setIsReopened(false);
     setScreen('home');
   };
@@ -93,6 +107,8 @@ export function App() {
         <Suspense>
           <DuelApp
             api={backend}
+            inviteCode={readInvite()}
+            onInviteHandled={clearInvite}
             isReopened={isReopened}
             settings={settings}
             onSettingsChange={changeSettings}

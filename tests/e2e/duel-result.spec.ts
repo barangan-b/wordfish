@@ -8,6 +8,7 @@ import {
   slowHeartbeats,
   startMatch,
   test,
+  typeReady,
   WIDE,
 } from './duels.ts';
 import { button, guess, openGame } from './helpers.ts';
@@ -116,8 +117,9 @@ test('a rematch starts once both want it', async ({ browser }) => {
   await expect(alex.getByText('Waiting for Maya')).toBeVisible();
   await expect(maya.getByText('Alex wants a rematch')).toBeVisible();
   await button(maya, 'Rematch').click();
+  await typeReady(alex, maya);
   for (const page of [alex, maya]) {
-    await expect(page.getByRole('timer')).toBeVisible({ timeout: 2_000 });
+    await expect(page.getByRole('timer')).toBeVisible({ timeout: 3_000 });
     await page.unrouteAll({ behavior: 'ignoreErrors' });
   }
   for (const page of [alex, maya]) {
@@ -148,7 +150,7 @@ test('going home just as the other accepts a rematch leaves nobody waiting', asy
   // Alex's app doesn't hear that Maya accepted.
   await alex.route(/duel_(get_match|heartbeat)/, () => {});
   await button(maya, 'Rematch').click();
-  await expect(maya.getByText('Waiting for Alex')).toBeVisible();
+  await expect(heading(maya, 'Get ready')).toBeVisible();
   await button(alex, 'Home').click();
   await expect(maya.getByText('The room was closed')).toBeVisible({ timeout: 2_000 });
 });

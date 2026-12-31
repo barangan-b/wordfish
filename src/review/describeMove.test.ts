@@ -4,7 +4,7 @@ import answers from '../data/answers.json' with { type: 'json' };
 import openers from '../data/turn1_scores.json' with { type: 'json' };
 import { createLexicon } from '../engine/lexicon.ts';
 import { reviewGame } from '../engine/review.ts';
-import { BADGE_NAMES, describeMove } from './describeMove.ts';
+import { BADGE_NAMES, describeMove, explainRating } from './describeMove.ts';
 
 const lexicon = createLexicon(allowed, answers);
 const movesOf = (answer: string, ...guesses: string[]) =>
@@ -125,8 +125,25 @@ describe('what the guess taught', () => {
 
 test('explains a word that fits every clue but is not a likely answer', () => {
   const [, dight, light] = movesOf('light', 'bight', 'dight', 'light');
-  expect(rowsOf(dight, false)['About your guess']).toBe('Valid, but not a likely answer');
+  expect(rowsOf(dight, false)['About your guess']).toBe(
+    'Accepted guess only. Outside the secret word list.',
+  );
   expect(rowsOf(light, true)).not.toHaveProperty('About your guess');
+});
+
+test('explains why a clue earned Good and either 50/50 choice earns Best', () => {
+  const moves = movesOf('float', 'cloud', 'atone', 'bloat', 'gloat', 'float');
+  expect(explainRating(moves[2])).toContain('enough turns to try every remaining answer');
+  expect(explainRating(moves[3])).toContain('Either had a 50/50 chance');
+  expect(explainRating(moves[4])).toContain('only answer');
+});
+
+test('shows both equally strong choices when BLOAT leaves both answers', () => {
+  const move = movesOf('float', 'cloud', 'atone', 'bloat', 'float')[2];
+  expect(move.badge).toBe('good');
+  const rows = rowsOf(move, false);
+  expect(rows['50/50 before this guess']).toBe('FLOAT or GLOAT');
+  expect(rows).not.toHaveProperty('Better guess');
 });
 
 describe('when guesses run out', () => {

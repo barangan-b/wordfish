@@ -46,7 +46,8 @@ async function startMatch() {
   const [alex, maya] = [player(), player()];
   const room = matchOf(await alex.createRoom('Alex', false));
   await maya.joinRoom(room.code ?? '', 'Maya');
-  const { id } = matchOf(await alex.heartbeat(room.id));
+  await maya.ready(room.id, 'ready');
+  const { id } = matchOf(await alex.ready(room.id, 'ready'));
   return { alex, maya, id };
 }
 

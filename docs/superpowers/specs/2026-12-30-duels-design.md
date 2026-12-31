@@ -36,6 +36,7 @@ Wordfish opens on a small home screen, because there is now more than one way to
 
 - No sign-up. A player picks a name of 2 to 12 letters or numbers, and the device remembers it.
 - **Private room:** the creator picks Normal or Hard and gets a 5-character code, with buttons to copy or share it. The code leaves out lookalikes such as 0 and O. It works for one other player and expires after 10 minutes. If the friend joins while the creator is in another app, such as the chat they sent the code from, round 1 waits until the creator is back.
+- **Ready check:** once both are in the room, each types READY and presses Enter. Each letter gets its color as it is typed, in the chosen tile colors, and each player sees whether the other is ready, getting ready or away. The countdown starts when both are ready and both apps are open. A rematch has the same check.
 - **Public match:** pairs a player with whoever has waited longest in the same mode. While waiting, the screen says so and offers Cancel and Play solo.
 - **Strangers never see typed names.** Public matches show a made-up name such as "Swift Otter", so nobody has to moderate names.
 
@@ -94,7 +95,7 @@ A word never repeats within a match.
 
 - First to 5 points wins.
 - After 15 rounds without a winner, the higher score wins, and equal scores are a draw **(proposed)**. This only matters if many rounds have no solver.
-- The result screen offers **See review**, **Rematch** and **Home**. A rematch starts when both players choose it.
+- The result screen offers **See review**, **Rematch** and **Home**. When both players choose a rematch, it opens with the ready check.
 
 ### Review
 
@@ -144,6 +145,7 @@ The tables sit in a private schema that the app cannot reach, with row level sec
 | `find_match(mode)` / `cancel_search()` | Joins the longest-waiting player, or waits |
 | `get_match(id)` | The match as this player may see it: their own letters, the other player's colors, and words from finished rounds only |
 | `submit_guess(id, round, turn, word)` | Locks the match, checks the word, mode, turn and clock, stores the colors, and ends the round if needed |
+| `ready(id, word)` | Notes that the player typed READY. Round 1 starts once both have, and both apps have just answered |
 | `heartbeat(id)` | Shows the player is still there, every 10 seconds. It also ends a round whose time is up. Only the server's clock counts |
 | `leave_match(id)` / `rematch(id)` | As named. Going home, or into another duel, takes a player out of the running for a rematch |
 | `current_match()` | Finds the match to return to after the app was closed |

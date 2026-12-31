@@ -23,6 +23,13 @@ test('reset protects the current game and saves a fresh word before the next gue
   await page.keyboard.type('abc');
   await page.keyboard.press('Escape');
   expect((await tiles(page, 2)).slice(0, 3)).toEqual(['L', 'I', 'Empty']);
+  const firstGuess = await tiles(page, 1);
+  await reset.click();
+  await page.mouse.click(4, 280);
+  await expect(page.getByRole('dialog')).toBeHidden();
+  await expect(reset).toBeFocused();
+  expect(await tiles(page, 1)).toEqual(firstGuess);
+  expect((await tiles(page, 2)).slice(0, 3)).toEqual(['L', 'I', 'Empty']);
   await reset.click();
   await button(page, 'New word').click();
   await expect(reset).toHaveCount(0);
@@ -108,6 +115,57 @@ test('the color choice is remembered, and typing in settings leaves the board al
   await expect(page.locator('html')).toHaveAttribute('data-contrast', 'high');
   await page.reload();
   await expect(page.locator('html')).toHaveAttribute('data-contrast', 'high');
+});
+
+test('Settings closes outside and keeps Close visible while scrolling', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await openGame(page, 'light');
+  const settings = button(page, 'Settings');
+  const dialog = page.getByRole('dialog');
+  await settings.click();
+  await page.mouse.click(4, 280);
+  await expect(dialog).toBeHidden();
+  await expect(settings).toBeFocused();
+  await settings.click();
+  await page.getByText('Word lists and grading').click();
+  await page.getByText('How to get each badge').click();
+  await page.getByText('See example for Blunder').click();
+  await dialog.evaluate((element) => {
+    element.scrollTop = element.scrollHeight;
+  });
+  await expect(button(page, 'Close')).toBeInViewport({ ratio: 1 });
+  await button(page, 'Close').click();
+  await expect(dialog).toBeHidden();
+  await settings.click();
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+});
+
+test('settings distinguishes accepted guesses from secret words', async ({ page }) => {
+  await openGame(page, 'light');
+  await button(page, 'Settings').click();
+  await page.getByText('Word lists and grading').click();
+  const guide = page.getByText('How to get each badge');
+  await guide.click();
+  await expect(page.getByRole('term')).toHaveCount(8);
+  await expect(page.getByText(/Either answer in a 50\/50 counts/)).toBeVisible();
+  await page.setViewportSize({ width: 320, height: 568 });
+  const midst = page.getByRole('group', { name: 'Guess 3: MIDST' });
+  await expect(midst).toBeHidden();
+  await page.getByText('See example for Brilliant').click();
+  await expect(midst).toBeVisible();
+  await expect(midst.getByRole('img', { name: 'D, wrong spot' })).toBeVisible();
+  await page.getByText('See example for Good', { exact: true }).click();
+  await expect(midst).toBeHidden();
+  await expect(page.getByRole('group', { name: 'Guess 2: HUMID' })).toBeVisible();
+  await guide.click();
+  await page.getByRole('searchbox').fill('BLOAT');
+  await page.getByText('Accepted guesses (1)').click();
+  await expect(page.getByRole('region', { name: 'Accepted guesses' })).toHaveText('BLOAT');
+  await page.getByText('Secret words (0)').click();
+  await expect(page.getByRole('region', { name: 'Secret words' })).toHaveText('No matches');
+  await page.getByRole('searchbox').fill('float');
+  await expect(page.getByRole('region', { name: 'Secret words' })).toHaveText('FLOAT');
 });
 
 test('credits are short, with the full license one click away', async ({ page }) => {

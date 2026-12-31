@@ -10,6 +10,7 @@ import type { Settings } from '../storage/settings.ts';
 import { vibrate } from '../vibration.ts';
 import { useReviews } from '../worker/useReviews.ts';
 import { Board } from './Board.tsx';
+import { closeIfOutside } from './closeIfOutside.ts';
 import { HomeTitle } from './HomeTitle.tsx';
 import { Keyboard } from './Keyboard.tsx';
 import { ModePicker } from './ModePicker.tsx';
@@ -144,11 +145,13 @@ export function SoloGame({
           Settings
         </button>
       </header>
+      {/* biome-ignore lint/a11y/useKeyWithClickEvents: Escape already closes it */}
       <dialog
         ref={resetDialog}
         aria-labelledby="reset-title"
         aria-describedby="reset-note"
         onClose={() => setConfirming(false)}
+        onClick={closeIfOutside}
         className="m-auto w-[min(92vw,24rem)] rounded-lg border-2 border-line bg-panel p-5 text-ink backdrop:bg-black/60"
       >
         <h2 id="reset-title" className="text-3xl font-semibold">

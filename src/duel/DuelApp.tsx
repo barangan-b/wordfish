@@ -3,7 +3,7 @@ import { HomeTitle } from '../components/HomeTitle.tsx';
 import type { Settings } from '../storage/settings.ts';
 import type { DuelApi } from './api.ts';
 import { DuelMatch } from './DuelMatch.tsx';
-import { NO_ANSWER } from './problems.ts';
+import { NO_ANSWER, problemText } from './problems.ts';
 import { mayStillPlay, rememberDuel } from './resume.ts';
 import { StartScreen } from './StartScreen.tsx';
 import type { DuelView } from './types.ts';
@@ -13,6 +13,8 @@ const RETRY_EVERY = 1_000;
 
 interface DuelAppProps {
   api: DuelApi;
+  inviteCode: string;
+  onInviteHandled: () => void;
   /** The app opened here by itself, to return to a match. */
   isReopened: boolean;
   settings: Settings;
@@ -22,16 +24,24 @@ interface DuelAppProps {
 
 /** Everything behind the Duel button. */
 export default function DuelApp(props: DuelAppProps) {
-  const { api, isReopened, settings, onSettingsChange, onHome } = props;
+  const { api, isReopened, settings, onSettingsChange, onHome, onInviteHandled } = props;
+  const [invite, setInvite] = useState(props.inviteCode);
   const [match, setMatch] = useState<DuelView | null>(null);
   const [isLooking, setIsLooking] = useState(true);
   /** Something to say on the start screen. */
   const [notice, setNotice] = useState('');
 
-  const open = useCallback((next: DuelView | null) => {
-    rememberDuel(next);
-    setMatch(next);
-  }, []);
+  const open = useCallback(
+    (next: DuelView | null) => {
+      if (next) {
+        setInvite('');
+        onInviteHandled();
+      }
+      rememberDuel(next);
+      setMatch(next);
+    },
+    [onInviteHandled],
+  );
 
   // Looks for a match that was still going when the app was closed.
   // biome-ignore lint/correctness/useExhaustiveDependencies: only when the duel screens open
@@ -42,7 +52,14 @@ export default function DuelApp(props: DuelAppProps) {
     const look = async () => {
       const reply = await api.current().catch(() => null);
       if (isGone) return;
-      if (reply) {
+      if (reply && invite && (!reply.match || reply.match.status === 'finished')) {
+        if (settings.duelName) {
+          const joined = await api.joinRoom(invite, settings.duelName).catch(() => null);
+          if (isGone) return;
+          if (joined?.match) open(joined.match);
+          else setNotice(joined?.problem ? problemText(joined.problem) : NO_ANSWER);
+        }
+      } else if (reply) {
         open(reply.match);
         // There is nothing to return to.
         if (!reply.match && isReopened) onHome();
@@ -88,6 +105,7 @@ export default function DuelApp(props: DuelAppProps) {
     return (
       <StartScreen
         api={api}
+        inviteCode={invite}
         name={settings.duelName}
         notice={notice}
         onMatch={(next, name) => {

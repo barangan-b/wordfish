@@ -85,6 +85,8 @@ export function DuelMatch({ vibration, api, initial, onMatch, onExit, onHome }: 
     return (
       <WaitingRoom
         view={view}
+        onReady={duel.ready}
+        vibration={vibration}
         isExpired={phase.isExpired}
         isConnected={duel.isConnected}
         onRenew={async () => {

@@ -37,7 +37,8 @@ export function matchOf({ match, problem }: DuelReply): DuelView {
 export async function startMatch(host: LiveGuest, friend: LiveGuest): Promise<string> {
   const room = matchOf(await host.api.createRoom('Alex', false));
   matchOf(await friend.api.joinRoom(room.code ?? '', 'Maya'));
-  const match = matchOf(await host.api.heartbeat(room.id));
+  await friend.api.ready(room.id, 'ready');
+  const match = matchOf(await host.api.ready(room.id, 'ready'));
   if (match.status !== 'playing') throw new Error(`The match is ${match.status}`);
   return match.id;
 }

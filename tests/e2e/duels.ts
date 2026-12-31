@@ -5,7 +5,7 @@ import {
   expect,
   type Page,
 } from '@playwright/test';
-import { button } from './helpers.ts';
+import { button, guess } from './helpers.ts';
 
 // Helpers for tests with two players, each in their own browser.
 
@@ -48,6 +48,14 @@ export async function joinRoom(page: Page, code: string, name = 'Maya'): Promise
   await button(page, 'Join').click();
 }
 
+/** Passes the ready check, one player after the other. */
+export async function typeReady(...players: Page[]): Promise<void> {
+  for (const page of players) {
+    await expect(page.getByRole('heading', { name: 'Get ready' })).toBeVisible();
+    await guess(page, 'ready');
+  }
+}
+
 export const PHONE = { width: 390, height: 844 };
 export const WIDE = { width: 1280, height: 800 };
 
@@ -61,6 +69,7 @@ export async function startMatch(
     openDuel(browser, { viewport: mayaSize }),
   ]);
   await joinRoom(maya, await createRoom(alex, 'Alex', isHard));
+  await typeReady(alex, maya);
   for (const page of [alex, maya]) await roundIsOpen(page, 1);
   return { alex, maya };
 }

@@ -65,6 +65,7 @@ create table duel.players (
   seen_at timestamptz not null,
   -- When the app last answered while both players were in the room, before round 1.
   ready_at timestamptz,
+  is_ready boolean not null default false,
   wants_rematch boolean not null default false,
   -- Went home or to another duel after this one.
   has_left boolean not null default false,
@@ -179,6 +180,7 @@ as $$
     'score', p.score,
     'isAway', p.seen_at < duel.clock() - s.away_after,
     'wantsRematch', p.wants_rematch,
+    'isReady', p.is_ready,
     'hasLeft', p.has_left
   )
   from duel.players p, duel.settings s
@@ -651,7 +653,7 @@ begin
   select * into v_settings from duel.settings;
   if (
     select count(*) from duel.players p
-    where p.match_id = p_match and p.ready_at >= v_now - v_settings.ready_for
+    where p.match_id = p_match and p.is_ready and p.ready_at >= v_now - v_settings.ready_for
   ) < 2 then
     return false;
   end if;
@@ -704,6 +706,29 @@ begin
   if duel.begin_if_ready(p_match) or v_was_away or (v_can_start and not v_was_ready) then
     perform duel.changed(p_match);
   end if;
+end
+$$;
+
+/* A heartbeat confirms presence, but only an explicit READY confirms intent. */
+create function duel.ready(p_match uuid, p_word text) returns jsonb
+language plpgsql security definer set search_path = ''
+as $$
+declare
+  v_seat smallint := duel.enter(p_match);
+begin
+  if p_word is distinct from 'ready' or not exists (
+    select 1 from duel.matches m where m.id = p_match and m.status = 'waiting'
+    and (select count(*) from duel.players p where p.match_id = p_match) = 2
+  ) then
+    return duel.reply(p_match, v_seat);
+  end if;
+  update duel.players set is_ready = true
+  where match_id = p_match and seat = v_seat and not is_ready;
+  if found then
+    perform duel.arrive(p_match, v_seat);
+    perform duel.changed(p_match);
+  end if;
+  return duel.reply(p_match, v_seat);
 end
 $$;
 
@@ -940,6 +965,10 @@ create function public.duel_submit_guess(
 ) returns jsonb
 language sql security invoker set search_path = ''
 as $$ select duel.submit_guess(match_id, round_number, turn_number, guess) $$;
+
+create function public.duel_ready(match_id uuid, word text) returns jsonb
+language sql security invoker set search_path = ''
+as $$ select duel.ready(match_id, word) $$;
 
 create function public.duel_heartbeat(match_id uuid) returns jsonb
 language sql security invoker set search_path = ''

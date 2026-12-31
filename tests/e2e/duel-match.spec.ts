@@ -284,6 +284,18 @@ test('leaving asks first', async ({ browser }) => {
   expect(await tiles(alex, 1)).toEqual(Array(5).fill('Empty'));
   await expect(button(alex, 'Leave')).toBeFocused();
 
+  // A click beside the popup keeps playing, and doesn't press the key that is there.
+  await button(alex, 'Leave').click();
+  const popup = await dialog.boundingBox();
+  const key = await alex.locator('.key', { hasText: /^q$/ }).boundingBox();
+  if (!popup || !key) throw new Error('The popup and the keyboard are both on screen');
+  await alex.mouse.click(popup.x + 6, popup.y + 6);
+  await expect(dialog).toBeVisible();
+  await alex.mouse.click(key.x + 5, key.y + 5);
+  await expect(dialog).toBeHidden();
+  expect(await tiles(alex, 1)).toEqual(Array(5).fill('Empty'));
+  await expect(button(alex, 'Leave')).toBeFocused();
+
   await button(alex, 'Leave').click();
   await dialog.getByRole('button', { name: 'Leave' }).click();
   await expect(button(alex, 'Create a private room')).toBeVisible();

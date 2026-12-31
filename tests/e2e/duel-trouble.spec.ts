@@ -10,6 +10,7 @@ import {
   setScore,
   startMatch,
   test,
+  typeReady,
 } from './duels.ts';
 import { button, guess, tiles } from './helpers.ts';
 
@@ -252,6 +253,7 @@ test('a match can be played with only a keyboard', async ({ browser }) => {
   await tabTo(maya, 'Code');
   await maya.keyboard.type(code);
   await maya.keyboard.press('Enter');
+  await typeReady(alex, maya);
   await Promise.all([roundIsOpen(alex, 1), roundIsOpen(maya, 1)]);
 
   await setScore(alex, 4, 0);
@@ -270,6 +272,7 @@ test('a match can be played with only a keyboard', async ({ browser }) => {
     await tabTo(page, 'Rematch');
     await page.keyboard.press('Enter');
   }
+  await typeReady(alex, maya);
   await Promise.all([roundIsOpen(alex, 1), roundIsOpen(maya, 1)]);
 });
 
@@ -290,6 +293,7 @@ test('a delayed Enter reply stays silent after a new round opens', async ({ brow
   await button(alex, 'Duel').click();
   const maya = await openDuel(browser);
   await joinRoom(maya, await createRoom(alex));
+  await typeReady(alex, maya);
   await roundIsOpen(alex, 1);
   const answer = await secretWord(alex);
   let release = () => {};

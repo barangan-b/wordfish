@@ -331,6 +331,17 @@
   .duel-controls {
     flex: 1;
   }
+  .ready-check {
+    max-width: 60rem;
+  }
+  .ready-main {
+    flex-direction: row;
+    gap: 1.5rem;
+  }
+  .ready-main > div {
+    flex: 1;
+    min-width: 0;
+  }
 }
 
 @media (hover: hover) {
@@ -436,6 +447,10 @@
   .row-reveal .tile {
     animation: reveal 420ms ease-in-out backwards;
     animation-delay: calc(var(--i) * 170ms);
+  }
+  /* These have their color from the start. */
+  .ready-check .tile:not([data-state="empty"]) {
+    animation: pop 130ms ease-out;
   }
   .row-refused {
     animation: refuse 320ms ease-in-out;

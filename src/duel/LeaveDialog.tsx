@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react';
+import { closeIfOutside } from '../components/closeIfOutside.ts';
 
 interface LeaveDialogProps {
   /** The player who wins if you leave. */
@@ -14,10 +15,12 @@ export function LeaveDialog({ name, onStay, onLeave }: LeaveDialogProps) {
   }, []);
 
   return (
+    // biome-ignore lint/a11y/useKeyWithClickEvents: Escape already closes it
     <dialog
       ref={dialog}
       aria-labelledby="leave-title"
       onClose={onStay}
+      onClick={closeIfOutside}
       className="m-auto w-[min(92vw,24rem)] border-2 border-line bg-panel p-5 text-ink backdrop:bg-black/60"
     >
       <h2 id="leave-title" className="text-3xl font-semibold">

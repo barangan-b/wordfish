@@ -24,12 +24,13 @@ export function matchOf(reply: DuelReply): DuelView {
   return reply.match;
 }
 
-/** Two guests in a new match, which starts once the host's app has answered. */
+/** Two guests in a new match, which starts once both have typed READY. */
 export async function startMatch(db: DuelDatabase, isHard = false) {
   const [alex, maya] = [guest(), guest()];
   const room = matchOf(await create(db, alex, 'Alex', isHard));
   await join(db, maya, room.code);
-  const match = matchOf(await heartbeat(db, alex, room.id));
+  await ready(db, maya, room.id);
+  const match = matchOf(await ready(db, alex, room.id));
   return { alex, maya, id: match.id, code: room.code };
 }
 
@@ -41,6 +42,9 @@ export interface Match {
 
 export const heartbeat = (db: DuelDatabase, id: string, matchId: string) =>
   db.call(id, 'duel_heartbeat', { match_id: matchId });
+
+export const ready = (db: DuelDatabase, id: string, matchId: string, word = 'ready') =>
+  db.call(id, 'duel_ready', { match_id: matchId, word });
 
 /** Lets time go by while both players keep the app open. */
 export async function pass(db: DuelDatabase, match: Match, ms: number) {

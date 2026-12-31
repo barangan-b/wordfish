@@ -7,6 +7,7 @@ import type { DuelReply, DuelView, ProblemCode } from './types.ts';
 
 interface StartScreenProps {
   api: DuelApi;
+  inviteCode: string;
   /** The name used last time, or empty. */
   name: string;
   notice: string;
@@ -21,9 +22,16 @@ interface Problem {
   text: string;
 }
 
-export function StartScreen({ api, name: lastName, notice, onMatch, onHome }: StartScreenProps) {
+export function StartScreen({
+  api,
+  inviteCode,
+  name: lastName,
+  notice,
+  onMatch,
+  onHome,
+}: StartScreenProps) {
   const [name, setName] = useState(lastName);
-  const [code, setCode] = useState('');
+  const [code, setCode] = useState(inviteCode);
   const [isHard, setIsHard] = useState(false);
   const [problem, setProblem] = useState<Problem>({ field: 'none', text: notice });
   const [isBusy, setIsBusy] = useState(false);
@@ -72,7 +80,7 @@ export function StartScreen({ api, name: lastName, notice, onMatch, onHome }: St
         <HomeTitle onHome={onHome} />
       </header>
       <main className="flex flex-col gap-2">
-        <h2 className="text-3xl font-semibold">Duel</h2>
+        <h2 className="text-3xl font-semibold">{inviteCode ? 'Join a private room' : 'Duel'}</h2>
         <p role="status" className="empty:hidden">
           {errorIn('none')}
         </p>
@@ -83,23 +91,27 @@ export function StartScreen({ api, name: lastName, notice, onMatch, onHome }: St
           input={nameInput}
           onChange={(value) => edit(() => setName(value))}
         />
-        <div className="flex items-center justify-between gap-3">
-          <span aria-hidden="true" className="text-xl">
-            Mode
-          </span>
-          <ModePicker isHard={isHard} isLocked={false} onPick={setIsHard} />
-        </div>
-        <button
-          type="button"
-          className="action action-main"
-          onClick={() => enter(() => api.createRoom(name.trim(), isHard))}
-        >
-          Create a private room
-        </button>
+        {!inviteCode && (
+          <>
+            <div className="flex items-center justify-between gap-3">
+              <span aria-hidden="true" className="text-xl">
+                Mode
+              </span>
+              <ModePicker isHard={isHard} isLocked={false} onPick={setIsHard} />
+            </div>
+            <button
+              type="button"
+              className="action action-main"
+              onClick={() => enter(() => api.createRoom(name.trim(), isHard))}
+            >
+              Create a private room
+            </button>
+          </>
+        )}
         <form className="mt-2 flex flex-col gap-2 border-t-2 border-line pt-3" onSubmit={join}>
           <Field
             label="Code"
-            hint="From a friend who created a room"
+            hint={inviteCode ? 'From your invite link' : 'From a friend who created a room'}
             value={code}
             error={errorIn('code')}
             input={codeInput}
@@ -109,7 +121,7 @@ export function StartScreen({ api, name: lastName, notice, onMatch, onHome }: St
               edit(() => setCode(value.replace(/[^a-z0-9]/gi, '').slice(0, 5)))
             }
           />
-          <button type="submit" className="action">
+          <button type="submit" className={inviteCode ? 'action action-main' : 'action'}>
             Join
           </button>
         </form>

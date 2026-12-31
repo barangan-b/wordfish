@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
 import { createDuelDatabase, type DuelDatabase } from '../local/database.ts';
-import { create, guest, heartbeat, join, matchOf, startMatch } from './helpers.ts';
+import { create, guest, join, matchOf, ready, startMatch } from './helpers.ts';
 
 let db: DuelDatabase;
 beforeAll(async () => {
@@ -20,8 +20,8 @@ describe('a private room', () => {
     const [alex, maya] = [guest(), guest()];
     const room = matchOf(await create(db, alex));
     expect((await join(db, maya, ` ${room.code?.toLowerCase()} `)).problem).toBeUndefined();
-    await heartbeat(db, alex, room.id);
-    const joined = matchOf(await heartbeat(db, maya, room.id));
+    await ready(db, alex, room.id);
+    const joined = matchOf(await ready(db, maya, room.id));
     const seenByAlex = matchOf(await db.call(alex, 'duel_get_match', { match_id: room.id }));
     expect(joined).toMatchObject({ id: room.id, status: 'playing', code: null });
     expect([joined.me.name, joined.them?.name]).toEqual(['Maya', 'Alex']);

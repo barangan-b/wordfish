@@ -25,6 +25,7 @@ export interface MoveReview extends Rating {
   isUnlikelyAnswer: boolean;
   /** Listed answers that were still possible before this guess. */
   candidateCount: number;
+  finalPair?: string[];
   /** Listed answers still possible after it, or 0 once solved. */
   remainingCount: number;
   learned: Learned;
@@ -109,6 +110,7 @@ export function reviewMove(
     best: suggest(top.bestId),
     everyday: suggest(top.everydayId),
     isUnlikelyAnswer: !isFirstTurn && fitsClues && !isCandidate.has(guessId),
+    finalPair: candidateCount === 2 ? candidateIds.map((id) => lexicon.words[id]) : undefined,
     candidateCount,
     remainingCount,
     learned,

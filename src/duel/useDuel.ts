@@ -23,6 +23,7 @@ export interface Duel extends DuelState {
   vibration: boolean;
   submit(onScreen?: boolean): void;
   leave(): Promise<void>;
+  ready(word: string): Promise<void>;
   rematch(): void;
 }
 
@@ -202,6 +203,7 @@ export function useDuel(api: DuelApi, initial: DuelView, vibration: boolean): Du
     vibration,
     submit,
     leave: () => update(() => api.leave(id)),
+    ready: (word) => update(() => api.ready(id, word)),
     rematch: () => update(() => api.rematch(id)),
   };
 }

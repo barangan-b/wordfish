@@ -43,6 +43,13 @@ test('a win is reviewed guess by guess', async ({ page }) => {
   await expect(page.getByText(/\bbits\b/i)).toHaveCount(0);
   await expect(card(page, 3).getByRole('heading')).toHaveAccessibleName('Solved');
   await expect(card(page, 3).getByRole('definition').first()).toContainText('Great');
+  const good = card(page, 2).getByRole('button', { name: 'Good' });
+  await good.click();
+  await expect(card(page, 2).getByText(/HUMID narrowed the list from 86 to 14/)).toBeVisible();
+  await good.press('Enter');
+  await expect(good).toHaveAttribute('aria-expanded', 'false');
+  await card(page, 3).getByRole('button', { name: 'Great' }).click();
+  await expect(card(page, 3).getByText(/LIGHT solved it with 14/)).toBeVisible();
 });
 
 test('rare badges say why, and still fit on a small phone', async ({ page }) => {

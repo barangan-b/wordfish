@@ -6,6 +6,7 @@ const player = (name: string): DuelPlayer => ({
   name,
   score: 0,
   isAway: false,
+  isReady: false,
   wantsRematch: false,
   hasLeft: false,
 });

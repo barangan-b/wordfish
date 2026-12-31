@@ -10,6 +10,7 @@ import {
   missesFor,
   pass,
   play,
+  ready,
   startMatch,
   startRound,
 } from './helpers.ts';
@@ -33,6 +34,78 @@ async function passAlone(player: string, id: string, ms: number) {
   }
 }
 
+describe('typing READY', () => {
+  async function bothInRoom() {
+    const [alex, maya] = [guest(), guest()];
+    const room = matchOf(await create(db, alex));
+    await join(db, maya, room.code);
+    return { alex, maya, id: room.id };
+  }
+
+  test('is needed from both, however long their apps stay open', async () => {
+    const match = await bothInRoom();
+    const { alex, maya, id } = match;
+    await pass(db, match, 30_000);
+    expect(await see(alex, id)).toMatchObject({
+      status: 'waiting',
+      me: { isReady: false },
+      them: { isReady: false },
+    });
+
+    expect(matchOf(await ready(db, maya, id))).toMatchObject({
+      status: 'waiting',
+      me: { isReady: true },
+    });
+    await pass(db, match, 30_000);
+    expect(await see(alex, id)).toMatchObject({
+      status: 'waiting',
+      me: { isReady: false },
+      them: { isReady: true },
+    });
+
+    const started = matchOf(await ready(db, alex, id));
+    expect(started.status).toBe('playing');
+    expect(started.rounds[0].startsAt - started.serverNow).toBeGreaterThan(2_500);
+  });
+
+  test('tells the other player, once', async () => {
+    const { alex, maya, id } = await bothInRoom();
+    await heartbeat(db, alex, id);
+    const before = (await see(alex, id)).version;
+    await ready(db, maya, id);
+    const after = (await see(alex, id)).version;
+    expect(after).toBeGreaterThan(before);
+    // Sent again after a lost reply.
+    await ready(db, maya, id);
+    expect((await see(alex, id)).version).toBe(after);
+  });
+
+  test.each(['READY', 'reads', '', null])('does not take %j', async (word) => {
+    const { alex, id } = await bothInRoom();
+    const reply = await db.call(alex, 'duel_ready', { match_id: id, word });
+    expect(matchOf(reply).me.isReady).toBe(false);
+  });
+
+  test('does nothing before a friend has joined, or once the match is on', async () => {
+    const alex = guest();
+    const room = matchOf(await create(db, alex));
+    expect(matchOf(await ready(db, alex, room.id)).me.isReady).toBe(false);
+
+    const match = await startMatch(db);
+    const { version } = await see(match.alex, match.id);
+    expect(matchOf(await ready(db, match.alex, match.id)).version).toBe(version);
+  });
+
+  test('is remembered while away, but the match waits for the return', async () => {
+    const { alex, maya, id } = await bothInRoom();
+    await ready(db, maya, id);
+    await passAlone(alex, id, 25_000);
+    const alone = matchOf(await ready(db, alex, id));
+    expect(alone).toMatchObject({ status: 'waiting', them: { isReady: true, isAway: true } });
+    expect(matchOf(await heartbeat(db, maya, id)).status).toBe('playing');
+  });
+});
+
 describe('a friend who joins while the host is in another app', () => {
   async function joinSleepingHost(asleepFor = 25_000) {
     const [alex, maya] = [guest(), guest()];
@@ -47,9 +120,11 @@ describe('a friend who joins while the host is in another app', () => {
     async (ms) => {
       const { alex, maya, id, joined } = await joinSleepingHost(ms);
       expect(joined).toMatchObject({ status: 'waiting', rounds: [] });
+      await ready(db, maya, id);
       await passAlone(maya, id, 70_000);
       expect((await see(maya, id)).status).toBe('waiting');
-      expect(matchOf(await heartbeat(db, alex, id)).status).toBe('playing');
+      expect(matchOf(await heartbeat(db, alex, id)).status).toBe('waiting');
+      expect(matchOf(await ready(db, alex, id)).status).toBe('playing');
     },
   );
 
@@ -60,7 +135,8 @@ describe('a friend who joins while the host is in another app', () => {
       them: { name: 'Alex', isAway: true },
       rounds: [],
     });
-    const back = matchOf(await heartbeat(db, alex, id));
+    await ready(db, maya, id);
+    const back = matchOf(await ready(db, alex, id));
     expect(back).toMatchObject({ status: 'playing', them: { name: 'Maya' } });
     expect(back.rounds[0].startsAt - back.serverNow).toBeGreaterThan(2_500);
     expect((await see(maya, id)).status).toBe('playing');
@@ -68,6 +144,7 @@ describe('a friend who joins while the host is in another app', () => {
 
   test('does not start for the host alone if the friend is away by then', async () => {
     const { alex, maya, id } = await joinSleepingHost();
+    await ready(db, maya, id);
     // The friend was here moments ago, but may have switched to the chat as well.
     await db.moveClock(7_000);
     const heard: number[] = [];
@@ -78,6 +155,7 @@ describe('a friend who joins while the host is in another app', () => {
     await heartbeat(db, alex, id);
     expect(heard).toHaveLength(1);
     stop();
+    expect(matchOf(await ready(db, alex, id)).status).toBe('waiting');
     expect(matchOf(await heartbeat(db, maya, id)).status).toBe('playing');
   });
 
@@ -255,8 +333,12 @@ describe('a rematch', () => {
     const next = matchOf(await rematch(maya, id)).nextMatchId;
     expect(next).toEqual(expect.any(String));
     expect(matchOf(await rematch(alex, id)).nextMatchId).toBe(next);
-    await heartbeat(db, maya, next as string);
-    await heartbeat(db, alex, next as string);
+    expect(await see(alex, next as string)).toMatchObject({
+      me: { isReady: false },
+      them: { isReady: false },
+    });
+    await ready(db, maya, next as string);
+    await ready(db, alex, next as string);
     expect(await see(alex, next as string)).toMatchObject({
       status: 'playing',
       isHard: true,
@@ -271,8 +353,8 @@ describe('a rematch', () => {
     await rematch(alex, id);
     await passAlone(maya, id, 30_000);
     const next = matchOf(await rematch(maya, id)).nextMatchId as string;
-    expect(matchOf(await heartbeat(db, maya, next)).status).toBe('waiting');
-    expect(matchOf(await heartbeat(db, alex, next)).status).toBe('playing');
+    expect(matchOf(await ready(db, maya, next)).status).toBe('waiting');
+    expect(matchOf(await ready(db, alex, next)).status).toBe('playing');
   });
 
   test('is off once a player goes home or starts another duel', async () => {

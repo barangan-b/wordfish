@@ -23,6 +23,7 @@ afterAll(async () => {
 const aboutMatch = (): [string, object][] => [
   ['duel_get_match', { match_id: id }],
   ['duel_submit_guess', { match_id: id, round_number: 1, turn_number: 1, guess: 'crane' }],
+  ['duel_ready', { match_id: id, word: 'ready' }],
   ['duel_heartbeat', { match_id: id }],
   ['duel_leave', { match_id: id }],
   ['duel_rematch', { match_id: id }],

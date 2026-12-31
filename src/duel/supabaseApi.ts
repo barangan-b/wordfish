@@ -115,6 +115,7 @@ export function createSupabaseApi(load: () => Promise<SupabaseClient>): DuelApi 
         turn_number: turn,
         guess: word,
       }),
+    ready: (id, word) => call('duel_ready', { match_id: id, word }),
     heartbeat: (id) => call('duel_heartbeat', { match_id: id }),
     leave: (id) => call('duel_leave', { match_id: id }),
     rematch: (id) => call('duel_rematch', { match_id: id }),

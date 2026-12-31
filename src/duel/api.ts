@@ -13,6 +13,8 @@ export interface DuelApi {
   current(): Promise<DuelReply>;
   getMatch(id: string): Promise<DuelReply>;
   submitGuess(id: string, round: number, turn: number, word: string): Promise<DuelReply>;
+  /** Says the player typed READY. Round 1 starts once both have. */
+  ready(id: string, word: string): Promise<DuelReply>;
   /** Says the player is still here, and lets the server end a round whose time ran out. */
   heartbeat(id: string): Promise<DuelReply>;
   leave(id: string): Promise<DuelReply>;
