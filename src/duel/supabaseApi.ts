@@ -61,7 +61,7 @@ export function createSupabaseApi(
     return null;
   }
 
-  /** What to answer without a guest. Only creating and joining a room make one. */
+  /** What to answer without a guest. Only creating or joining a room and searching make one. */
   function withoutGuest(name: string, args: object): DuelReply | null {
     if ('match_id' in args) return { match: null, problem: 'no-match' };
     return name === 'duel_current' ? { match: null } : null;
@@ -150,6 +150,8 @@ export function createSupabaseApi(
         player_name: name,
         list_version: wordListVersion,
       }),
+    findMatch: (isHard) =>
+      call('duel_find_match', { is_hard: isHard, list_version: wordListVersion }),
     current: () => call('duel_current'),
     getMatch: (id) => call('duel_get_match', { match_id: id }),
     submitGuess: (id, round, turn, word) =>

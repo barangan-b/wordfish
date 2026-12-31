@@ -117,6 +117,18 @@ export function useDuel(api: DuelApi, initial: DuelView, vibration: boolean): Du
     };
   }, [api, id, isStarting, isConnected, heartbeat, update]);
 
+  // Asks the server to call off the match once the time to get ready is up, until it has.
+  useEffect(() => {
+    if (view.readyBy === null) return;
+    const timeLeft = view.readyBy - serverNow();
+    const beat = () => {
+      // Answering would say that this player is here to start.
+      if (!document.hidden) update(() => api.heartbeat(id));
+    };
+    const timer = setTimeout(beat, timeLeft > 0 ? timeLeft + 100 : RETRY_EVERY);
+    return () => clearTimeout(timer);
+  }, [api, id, view, serverNow, update]);
+
   // Asks the server to end the round once its time is up, until it has.
   useEffect(() => {
     if (view.status !== 'playing') return;

@@ -10,6 +10,8 @@ import type { DuelReply } from './types.ts';
 export interface DuelApi {
   createRoom(name: string, isHard: boolean): Promise<DuelReply>;
   joinRoom(code: string, name: string): Promise<DuelReply>;
+  /** Joins a stranger who waits, or waits for one. Asking again keeps the place in line. */
+  findMatch(isHard: boolean): Promise<DuelReply>;
   /** The match to go back to after the app was closed. */
   current(): Promise<DuelReply>;
   getMatch(id: string): Promise<DuelReply>;

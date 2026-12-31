@@ -21,13 +21,16 @@ interface DuelMatchProps {
   onMatch: (match: DuelView) => void;
   /** Back to the start screen, which may give a reason. */
   onExit: (reason?: string) => void;
+  /** Looks for another stranger, saying what became of this one. */
+  onSearch: (isHard: boolean, notice: string) => void;
   onHome: () => void;
 }
 
 const DUEL_OVER = 'That duel is over';
 
 /** One match, from the waiting room to the result. */
-export function DuelMatch({ vibration, api, initial, onMatch, onExit, onHome }: DuelMatchProps) {
+export function DuelMatch(props: DuelMatchProps) {
+  const { vibration, api, initial, onMatch, onExit, onSearch, onHome } = props;
   const duel = useDuel(api, initial, vibration);
   const { view, phase } = duel;
   // Rounds are analyzed as they end, so the review is usually ready when the match is over.
@@ -58,7 +61,11 @@ export function DuelMatch({ vibration, api, initial, onMatch, onExit, onHome }: 
   const isClosed = view.result?.reason === 'cancelled';
   // biome-ignore lint/correctness/useExhaustiveDependencies: only when the room closes
   useEffect(() => {
-    if (isClosed) onExit('The room was closed');
+    if (!isClosed) return;
+    if (!view.isPublic) onExit('The room was closed');
+    else if (view.them?.hasLeft) onSearch(view.isHard, 'Your opponent left');
+    else if (view.me.isReady) onSearch(view.isHard, "Your opponent wasn't ready");
+    else onExit("You weren't ready in time");
   }, [isClosed]);
 
   const { isGone } = duel;
@@ -88,6 +95,7 @@ export function DuelMatch({ vibration, api, initial, onMatch, onExit, onHome }: 
         onReady={duel.ready}
         vibration={vibration}
         isExpired={phase.isExpired}
+        secondsLeft={phase.secondsLeft}
         isConnected={duel.isConnected}
         onRenew={async () => {
           const reply = await api.createRoom(view.me.name, view.isHard).catch(() => null);

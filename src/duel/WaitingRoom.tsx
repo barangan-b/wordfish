@@ -12,6 +12,8 @@ interface WaitingRoomProps {
   onReady: (word: string) => Promise<void>;
   view: DuelView;
   isExpired: boolean;
+  /** How long strangers still have to get ready. Null among friends. */
+  secondsLeft: number | null;
   isConnected: boolean;
   /** Replaces an expired code. Says why if that failed. */
   onRenew: () => Promise<string>;
@@ -66,6 +68,7 @@ export function WaitingRoom(props: WaitingRoomProps) {
 }
 
 const READY = 'ready';
+const TYPE_READY = 'Type READY and press Enter';
 
 /** Colors each letter as it is typed, the way a whole guess would be. */
 function liveColors(typed: string): TileState[] {
@@ -75,15 +78,18 @@ function liveColors(typed: string): TileState[] {
 }
 
 /** Both players type READY, so nobody is caught out by round 1. */
-function ReadyCheck({ view, onReady, onCancel, vibration, isConnected }: WaitingRoomProps) {
+function ReadyCheck(props: WaitingRoomProps) {
+  const { view, onReady, onCancel, vibration, isConnected, secondsLeft } = props;
+  /** Said once, because a screen reader would talk over the typing if it counted down. */
+  const [timeToSay] = useState(secondsLeft);
   const [draft, setDraft] = useState('');
-  const [hint, setHint] = useState('Type READY and press Enter');
+  const [hint, setHint] = useState(TYPE_READY);
   const [isSending, setIsSending] = useState(false);
   const { me, them } = view;
   const isLocked = me.isReady || isSending;
   const edit = (change: (word: string) => string) => {
     if (isLocked) return;
-    setHint('Type READY and press Enter');
+    setHint(TYPE_READY);
     setDraft(change);
   };
   const keys = {
@@ -127,7 +133,15 @@ function ReadyCheck({ view, onReady, onCancel, vibration, isConnected }: Waiting
           <WordRow label="Ready check" word={word} states={liveColors(word)} />
           <p role="status" className="text-xl">
             {status}
+            {timeToSay !== null && status === TYPE_READY && (
+              <span className="sr-only">. You have {timeToSay} seconds.</span>
+            )}
           </p>
+          {secondsLeft !== null && (
+            <p aria-hidden="true" className="text-muted">
+              {secondsLeft} {secondsLeft === 1 ? 'second' : 'seconds'} left
+            </p>
+          )}
           <div className="my-2 grid w-full grid-cols-2 items-end gap-3" aria-live="polite">
             <Readiness player={me} label={`${me.name} (you)`} />
             <Readiness player={them} label={them.name} />

@@ -12,6 +12,8 @@ interface StartScreenProps {
   name: string;
   notice: string;
   onMatch: (match: DuelView, name: string) => void;
+  /** Looks for a stranger. The name isn't used, but stays in its field for later. */
+  onSearch: (isHard: boolean, name: string) => void;
   onHome: () => void;
 }
 
@@ -28,6 +30,7 @@ export function StartScreen({
   name: lastName,
   notice,
   onMatch,
+  onSearch,
   onHome,
 }: StartScreenProps) {
   const [name, setName] = useState(lastName);
@@ -86,6 +89,7 @@ export function StartScreen({
         </p>
         <Field
           label="Name"
+          hint={inviteCode ? undefined : 'Strangers see a made-up name'}
           value={name}
           error={errorIn('name')}
           input={nameInput}
@@ -102,6 +106,15 @@ export function StartScreen({
             <button
               type="button"
               className="action action-main"
+              onClick={() => {
+                if (!isBusy) onSearch(isHard, name);
+              }}
+            >
+              Find a match
+            </button>
+            <button
+              type="button"
+              className="action"
               onClick={() => enter(() => api.createRoom(name.trim(), isHard))}
             >
               Create a private room

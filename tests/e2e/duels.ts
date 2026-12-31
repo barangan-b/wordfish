@@ -1,4 +1,5 @@
 import {
+  type APIRequestContext,
   type Browser,
   type BrowserContextOptions,
   test as base,
@@ -47,6 +48,15 @@ export async function joinRoom(page: Page, code: string, name = 'Maya'): Promise
   await codeField(page).fill(code);
   await button(page, 'Join').click();
 }
+
+/** Looks for a match against a stranger. */
+export async function findMatch(page: Page, isHard = false): Promise<void> {
+  if (isHard) await page.getByRole('radio', { name: 'Hard' }).check();
+  await button(page, 'Find a match').click();
+}
+
+/** Ends every search on the server, so no test meets a player of the one before. */
+export const clearSearches = (request: APIRequestContext) => request.get('/duel-api/test/clear');
 
 /** Passes the ready check, one player after the other. */
 export async function typeReady(...players: Page[]): Promise<void> {

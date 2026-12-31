@@ -26,7 +26,8 @@ export function addSample(
 export const serverTime = (clock: ServerClock, now: number): number => now + clock.offset;
 
 export type Phase =
-  | { kind: 'waiting'; isExpired: boolean }
+  /** Strangers have only so long to get ready. */
+  | { kind: 'waiting'; isExpired: boolean; secondsLeft: number | null }
   | { kind: 'countdown'; seconds: number }
   | { kind: 'playing'; secondsLeft: number }
   | { kind: 'reveal'; round: DuelRound; secondsLeft: number }
@@ -38,7 +39,11 @@ const secondsUntil = (time: number, now: number) => Math.max(0, Math.ceil((time 
 export function phaseOf(view: DuelView, now: number): Phase {
   const { status, rounds, result, timing } = view;
   if (status === 'waiting') {
-    return { kind: 'waiting', isExpired: !view.them && now >= view.expiresAt };
+    return {
+      kind: 'waiting',
+      isExpired: !view.them && now >= view.expiresAt,
+      secondsLeft: view.readyBy === null ? null : secondsUntil(view.readyBy, now),
+    };
   }
 
   const isDecided = result?.reason === 'points' || result?.reason === 'rounds';

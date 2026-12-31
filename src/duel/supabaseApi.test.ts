@@ -107,6 +107,7 @@ describe('calls', () => {
     const api = createSupabaseApi(client.load, captcha);
     await api.createRoom('Ana', true);
     await api.joinRoom('BCDFG', 'Ben');
+    await api.findMatch(true);
     await api.current();
     await api.getMatch('m1');
     await api.submitGuess('m1', 2, 3, 'crane');
@@ -117,6 +118,7 @@ describe('calls', () => {
     expect(client.rpc.mock.calls).toEqual([
       ['duel_create_room', { player_name: 'Ana', is_hard: true, list_version }],
       ['duel_join_room', { room_code: 'BCDFG', player_name: 'Ben', list_version }],
+      ['duel_find_match', { is_hard: true, list_version }],
       ['duel_current', {}],
       ['duel_get_match', { match_id: 'm1' }],
       ['duel_submit_guess', { match_id: 'm1', round_number: 2, turn_number: 3, guess: 'crane' }],
@@ -132,12 +134,16 @@ describe('calls', () => {
     expect(await createSupabaseApi(client.load, captcha).joinRoom('BCDFG', 'Ben')).toEqual(reply);
   });
 
-  test('to create and to join sign a new guest in, together only once', async () => {
+  test('to create, to join and to search sign a new guest in, together only once', async () => {
     const client = fakeClient({ hasGuest: false });
     const api = createSupabaseApi(client.load, captcha);
-    await Promise.all([api.createRoom('Ana', false), api.joinRoom('BCDFG', 'Ana')]);
+    await Promise.all([
+      api.createRoom('Ana', false),
+      api.joinRoom('BCDFG', 'Ana'),
+      api.findMatch(false),
+    ]);
     expect(client.auth.signInAnonymously).toHaveBeenCalledTimes(1);
-    expect(client.rpc).toHaveBeenCalledTimes(2);
+    expect(client.rpc).toHaveBeenCalledTimes(3);
   });
 
   test('reject when signing in is refused, and try again next time', async () => {

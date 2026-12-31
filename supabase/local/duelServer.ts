@@ -120,6 +120,14 @@ export function createDuelHandler(
       response.end();
       return;
     }
+    if (kind === 'test' && isTest && rest[0] === 'clear') {
+      // Ends every search and unstarted public match.
+      await db.sql.query(
+        "select duel.finish(id, null, 'cancelled') from duel.matches where is_public and status = 'waiting'",
+      );
+      response.end();
+      return;
+    }
     throw new Refusal(404);
   }
 

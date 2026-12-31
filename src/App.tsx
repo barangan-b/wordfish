@@ -76,6 +76,11 @@ export function App() {
     setIsReopened(false);
     setScreen('home');
   };
+  const openSolo = () => {
+    clearInvite();
+    setIsReopened(false);
+    setScreen('solo');
+  };
   const openSettings = () => setIsSettingsOpen(true);
 
   return (
@@ -85,7 +90,7 @@ export function App() {
         <HomeScreen
           canContinue={game.status === 'playing' && game.guesses.length > 0}
           duel={isOnline ? 'ready' : 'offline'}
-          onSolo={() => setScreen('solo')}
+          onSolo={openSolo}
           onDuel={() => setScreen('duel')}
           onSettings={openSettings}
         />
@@ -112,6 +117,7 @@ export function App() {
             isReopened={isReopened}
             settings={settings}
             onSettingsChange={changeSettings}
+            onSolo={openSolo}
             onHome={goHome}
           />
         </Suspense>

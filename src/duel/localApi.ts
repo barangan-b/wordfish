@@ -40,6 +40,8 @@ export function createLocalApi({ base = '', guest = tabGuest() }: LocalApiOption
         player_name: name,
         list_version: wordListVersion,
       }),
+    findMatch: (isHard) =>
+      call('duel_find_match', { is_hard: isHard, list_version: wordListVersion }),
     current: () => call('duel_current'),
     getMatch: (id) => call('duel_get_match', { match_id: id }),
     submitGuess: (id, round, turn, word) =>

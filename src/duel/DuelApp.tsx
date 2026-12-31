@@ -5,6 +5,7 @@ import type { DuelApi } from './api.ts';
 import { DuelMatch } from './DuelMatch.tsx';
 import { NO_ANSWER, problemText } from './problems.ts';
 import { mayStillPlay, rememberDuel } from './resume.ts';
+import { SearchScreen } from './SearchScreen.tsx';
 import { StartScreen } from './StartScreen.tsx';
 import type { DuelView } from './types.ts';
 
@@ -19,14 +20,19 @@ interface DuelAppProps {
   isReopened: boolean;
   settings: Settings;
   onSettingsChange: (settings: Settings) => void;
+  onSolo: () => void;
   onHome: () => void;
 }
 
 /** Everything behind the Duel button. */
 export default function DuelApp(props: DuelAppProps) {
-  const { api, isReopened, settings, onSettingsChange, onHome, onInviteHandled } = props;
+  const { api, isReopened, settings, onSettingsChange, onSolo, onHome, onInviteHandled } = props;
   const [invite, setInvite] = useState(props.inviteCode);
   const [match, setMatch] = useState<DuelView | null>(null);
+  /** Set while looking for a stranger. */
+  const [search, setSearch] = useState<{ isHard: boolean; notice: string } | null>(null);
+  /** A name that was typed, but not used yet. */
+  const [typedName, setTypedName] = useState<string | null>(null);
   const [isLooking, setIsLooking] = useState(true);
   /** Something to say on the start screen. */
   const [notice, setNotice] = useState('');
@@ -38,7 +44,9 @@ export default function DuelApp(props: DuelAppProps) {
         onInviteHandled();
       }
       rememberDuel(next);
-      setMatch(next);
+      const isSearch = next?.status === 'waiting' && next.isPublic && !next.them;
+      setSearch(isSearch ? { isHard: next.isHard, notice: '' } : null);
+      setMatch(isSearch ? null : next);
     },
     [onInviteHandled],
   );
@@ -101,17 +109,52 @@ export default function DuelApp(props: DuelAppProps) {
     );
   }
 
+  const startSearch = (isHard: boolean, reason = '') => {
+    setNotice('');
+    setMatch(null);
+    setSearch({ isHard, notice: reason });
+  };
+
+  if (search) {
+    return (
+      <SearchScreen
+        api={api}
+        isHard={search.isHard}
+        notice={search.notice}
+        onMatch={open}
+        onProblem={(problem) => {
+          setNotice(problemText(problem));
+          open(null);
+        }}
+        onCancel={() => open(null)}
+        onSolo={() => {
+          open(null);
+          onSolo();
+        }}
+        onHome={() => {
+          open(null);
+          onHome();
+        }}
+      />
+    );
+  }
+
   if (!match) {
     return (
       <StartScreen
         api={api}
         inviteCode={invite}
-        name={settings.duelName}
+        name={typedName ?? settings.duelName}
         notice={notice}
         onMatch={(next, name) => {
           setNotice('');
+          setTypedName(null);
           onSettingsChange({ ...settings, duelName: name });
           open(next);
+        }}
+        onSearch={(isHard, name) => {
+          setTypedName(name);
+          startSearch(isHard);
         }}
         onHome={onHome}
       />
@@ -130,6 +173,7 @@ export default function DuelApp(props: DuelAppProps) {
         setNotice(reason);
         open(null);
       }}
+      onSearch={startSearch}
       onHome={() => {
         open(null);
         onHome();

@@ -32,11 +32,31 @@ describe('phaseOf', () => {
 
   test('waits until the room fills', () => {
     const waiting = matchView({ status: 'waiting', them: null, rounds: [], expiresAt: 600_000 });
-    expect(phaseOf(waiting, 599_999)).toEqual({ kind: 'waiting', isExpired: false });
-    expect(phaseOf(waiting, 600_000)).toEqual({ kind: 'waiting', isExpired: true });
+    expect(phaseOf(waiting, 599_999)).toEqual({
+      kind: 'waiting',
+      isExpired: false,
+      secondsLeft: null,
+    });
+    expect(phaseOf(waiting, 600_000)).toEqual({
+      kind: 'waiting',
+      isExpired: true,
+      secondsLeft: null,
+    });
     // Once a friend has joined, the code no longer matters.
     const joined = matchView({ status: 'waiting', rounds: [] });
-    expect(phaseOf(joined, 600_000)).toEqual({ kind: 'waiting', isExpired: false });
+    expect(phaseOf(joined, 600_000)).toEqual({
+      kind: 'waiting',
+      isExpired: false,
+      secondsLeft: null,
+    });
+  });
+
+  test('shows strangers how long they have to get ready', () => {
+    const paired = matchView({ status: 'waiting', rounds: [], isPublic: true, readyBy: 20_000 });
+    const secondsLeft = (now: number) => phaseOf(paired, now);
+    expect(secondsLeft(0)).toEqual({ kind: 'waiting', isExpired: false, secondsLeft: 20 });
+    expect(secondsLeft(19_001)).toMatchObject({ secondsLeft: 1 });
+    expect(secondsLeft(25_000)).toMatchObject({ secondsLeft: 0 });
   });
 
   test('counts down to the start, then plays', () => {

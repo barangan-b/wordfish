@@ -365,7 +365,7 @@ for (const [width, height] of [
       });
     expect(await isTooWide()).toBe(false);
     if (height > 500) await expect(button(page, 'Join')).toBeInViewport({ ratio: 1 });
-    await expect(button(page, 'Find a match')).toHaveCount(0);
+    await expect(button(page, 'Find a match')).toBeInViewport({ ratio: 1 });
     const code = await createRoom(page);
     expect(await isTooWide()).toBe(false);
     await expect(button(page, 'Cancel')).toBeInViewport({ ratio: 1 });
