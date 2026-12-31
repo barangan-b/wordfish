@@ -150,3 +150,20 @@ export async function passGroup(db: DuelDatabase, { id, guests }: Group, ms: num
     for (const player of guests) await heartbeat(db, player, id);
   }
 }
+
+export const startIt = (db: DuelDatabase, host: string, id: string) =>
+  db.call(host, 'duel_start', { match_id: id });
+
+/** A group whose first round has begun. */
+export async function startGroup(db: DuelDatabase, size: number): Promise<Group> {
+  const { id, guests } = await fillGroup(db, size);
+  groupOf(await startIt(db, guests[0], id));
+  await passGroup(db, { id, guests }, 3_000);
+  return { id, guests };
+}
+
+/** Sends a guess in a group's newest round, on the player's next turn. */
+export async function playGroup(db: DuelDatabase, player: string, id: string, word: string) {
+  const round = groupOf(await db.call(player, 'duel_get_match', { match_id: id })).rounds.at(-1);
+  return submit(db, player, id, round?.number ?? 1, (round?.mine.length ?? 0) + 1, word);
+}

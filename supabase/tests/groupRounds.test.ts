@@ -1,0 +1,386 @@
+import { afterAll, beforeAll, describe, expect, test } from 'vitest';
+import type { DuelReply } from '../../src/duel/types.ts';
+import { createDuelDatabase, type DuelDatabase } from '../local/database.ts';
+import {
+  createGroup,
+  fillGroup,
+  type Group,
+  groupOf,
+  guest,
+  heartbeat,
+  joinGroup,
+  matchOf,
+  missesFor,
+  passGroup,
+  playGroup,
+  ready,
+  startGroup,
+  startIt,
+} from './helpers.ts';
+
+let db: DuelDatabase;
+beforeAll(async () => {
+  db = await createDuelDatabase();
+}, 30_000);
+afterAll(() => db.close());
+
+const get = async (player: string, id: string) =>
+  groupOf(await db.call(player, 'duel_get_match', { match_id: id }));
+const current = (player: string) => db.call(player, 'duel_current');
+const leave = (player: string, id: string) => db.call(player, 'duel_leave', { match_id: id });
+const again = (player: string, id: string) => db.call(player, 'duel_play_again', { match_id: id });
+const solve = async (player: string, id: string) =>
+  playGroup(db, player, id, await db.currentWord(id));
+async function runOut(player: string, id: string) {
+  let reply: DuelReply = { match: null };
+  for (const word of missesFor(await db.currentWord(id))) {
+    reply = await playGroup(db, player, id, word);
+  }
+  return reply;
+}
+/** From the end of one round to the start of the next. */
+const toNextRound = (group: Group) => passGroup(db, group, 11_100);
+/** Lets the open round run out of time. */
+const timeUp = (group: Group) => passGroup(db, group, 180_000);
+async function finishMatch(group: Group) {
+  while ((await get(group.guests[0], group.id)).status === 'playing') {
+    await timeUp(group);
+    await toNextRound(group);
+  }
+}
+const scores = async (player: string, id: string) =>
+  (await get(player, id)).players.map(({ score }) => score);
+const places = async (player: string, id: string) =>
+  (await get(player, id)).players.map(({ place }) => place);
+
+describe('starting', () => {
+  test('only the host can start', async () => {
+    const { id, guests } = await fillGroup(db, 3);
+    expect(await startIt(db, guests[1], id)).toMatchObject({
+      problem: 'not-host',
+      group: { status: 'waiting' },
+    });
+  });
+
+  test('a match needs two players who are here', async () => {
+    const { id, guests } = await fillGroup(db, 3);
+    await passGroup(db, { id, guests: [guests[0]] }, 21_000);
+    expect(await startIt(db, guests[0], id)).toMatchObject({
+      problem: 'not-enough-players',
+      group: { status: 'waiting' },
+    });
+    await heartbeat(db, guests[1], id);
+    // The third is away and still counts.
+    expect(groupOf(await startIt(db, guests[0], id)).players).toHaveLength(3);
+  });
+
+  test('three start at once, without a ready check', async () => {
+    const { id, code, guests } = await fillGroup(db, 3);
+    const view = groupOf(await startIt(db, guests[0], id));
+    expect(view).toMatchObject({ status: 'playing', code: null });
+    expect(view.rounds).toHaveLength(1);
+    const [round] = view.rounds;
+    expect(round.startsAt - view.serverNow).toBeGreaterThan(2_800);
+    expect(round.startsAt - view.serverNow).toBeLessThanOrEqual(3_000);
+    expect(round.boards).toEqual([
+      { seat: 2, colors: [], points: null },
+      { seat: 3, colors: [], points: null },
+    ]);
+    // Four more rounds of three minutes, with eight seconds and a countdown before each.
+    expect(view.lastsUntil).toBe(round.endsAt + 4 * 191_000);
+    expect(await joinGroup(db, guest(), code)).toEqual({ match: null, problem: 'started' });
+    expect((await startIt(db, guests[0], id)).problem).toBe('started');
+  });
+
+  test.each([0, 1])("two players get today's duel, after %i others left", async (others) => {
+    const room = await fillGroup(db, 2 + others);
+    if (others) await leave(room.guests[0], room.id);
+    const [host, friend] = room.guests.slice(others);
+    const duel = matchOf(await startIt(db, host, room.id));
+    expect(duel).toMatchObject({ id: room.id, status: 'waiting', readyBy: null });
+    expect(duel.expiresAt).toBeGreaterThan(duel.serverNow);
+    expect([duel.me.name, duel.them?.name]).toEqual([`Player${1 + others}`, `Player${2 + others}`]);
+    expect(matchOf(await current(friend)).id).toBe(room.id);
+    expect((await joinGroup(db, guest(), room.code)).problem).toBe('started');
+    await ready(db, host, room.id);
+    const begun = matchOf(await ready(db, friend, room.id));
+    expect(begun).toMatchObject({ status: 'playing', me: { name: `Player${2 + others}` } });
+    expect(begun.rounds).toHaveLength(1);
+  });
+});
+
+describe('a round', () => {
+  test('gives points in the order of solving', async () => {
+    const group = await startGroup(db, 4);
+    const { id, guests } = group;
+    const first = groupOf(await solve(guests[2], id));
+    expect(first.rounds[0]).toMatchObject({ endedAt: null, word: null, myPoints: 4 });
+    expect((await playGroup(db, guests[2], id, 'crane')).problem).toBe('no-guesses-left');
+    await solve(guests[0], id);
+    await solve(guests[3], id);
+    // Points show at once, but scores change only when the round ends.
+    const open = await get(guests[1], id);
+    expect(open.rounds[0].boards.map(({ points }) => points)).toEqual([3, 4, 2]);
+    expect(open.rounds[0].boards[0].colors).toEqual(['22222']);
+    expect(open.players.map(({ score, place }) => [score, place])).toEqual([
+      [0, 0],
+      [0, 0],
+      [0, 0],
+      [0, 0],
+    ]);
+    await timeUp(group);
+    expect(await scores(guests[1], id)).toEqual([3, 0, 4, 2]);
+    expect(await places(guests[1], id)).toEqual([2, 4, 1, 3]);
+    expect((await get(guests[1], id)).rounds[0].myPoints).toBeNull();
+  });
+
+  test('ends when everyone here is done, and the next follows by itself', async () => {
+    const group = await startGroup(db, 3);
+    const { id, guests } = group;
+    await solve(guests[0], id);
+    const out = groupOf(await runOut(guests[1], id));
+    // They could tell someone in the same room.
+    expect(out.rounds[0]).toMatchObject({ endedAt: null, word: null });
+    const over = groupOf(await solve(guests[2], id));
+    expect(over.rounds).toHaveLength(2);
+    const [round, next] = over.rounds;
+    expect(round.word).toMatch(/^[a-z]{5}$/);
+    expect(next.word).toBeNull();
+    expect(next.startsAt - (round.endedAt ?? 0)).toBe(11_000);
+    expect(over.timing.reveal).toBe(8_000);
+    expect(over.players.map(({ score }) => score)).toEqual([3, 0, 2]);
+  });
+
+  test('does not wait for someone who is away', async () => {
+    const { id, guests } = await startGroup(db, 3);
+    const here = { id, guests: guests.slice(0, 2) };
+    await solve(guests[0], id);
+    await solve(guests[1], id);
+    await passGroup(db, here, 19_000);
+    expect((await get(guests[0], id)).rounds[0].endedAt).toBeNull();
+    await passGroup(db, here, 2_000);
+    expect((await get(guests[0], id)).rounds[0].endedAt).not.toBeNull();
+  });
+
+  test('ends after 3 minutes, without points for the rest', async () => {
+    const group = await startGroup(db, 3);
+    await solve(group.guests[1], group.id);
+    await passGroup(db, group, 170_000);
+    expect((await get(group.guests[0], group.id)).rounds).toHaveLength(1);
+    await passGroup(db, group, 10_000);
+    expect(await scores(group.guests[0], group.id)).toEqual([0, 3, 0]);
+  });
+});
+
+describe('the ranking', () => {
+  test('is decided by five rounds', async () => {
+    const group = await startGroup(db, 3);
+    const { id, guests } = group;
+    for (let round = 1; round <= 5; round++) {
+      const view = await get(guests[0], id);
+      expect(view.rounds).toHaveLength(round);
+      expect(view.status).toBe('playing');
+      for (const player of [guests[1], guests[0], guests[2]]) await solve(player, id);
+      if (round < 5) await toNextRound(group);
+    }
+    const end = await get(guests[0], id);
+    expect(end).toMatchObject({ status: 'finished', result: { reason: 'rounds' }, lastsUntil: 0 });
+    expect(end.players.map(({ score }) => score)).toEqual([10, 15, 5]);
+    expect(end.players.map(({ place }) => place)).toEqual([2, 1, 3]);
+    expect(end.rounds).toHaveLength(5);
+  });
+
+  test('puts more solved words first when points are equal', async () => {
+    const group = await startGroup(db, 4);
+    const { id, guests } = group;
+    for (const at of [0, 2, 1]) await solve(guests[at], id);
+    await timeUp(group);
+    await toNextRound(group);
+    for (const at of [2, 3, 1]) await solve(guests[at], id);
+    await timeUp(group);
+    expect(await scores(guests[0], id)).toEqual([4, 4, 7, 3]);
+    expect(await places(guests[0], id)).toEqual([3, 2, 1, 4]);
+  });
+
+  test('then puts less time first, then shares the place', async () => {
+    const group = await startGroup(db, 4);
+    const { id, guests } = group;
+    await solve(guests[0], id);
+    await passGroup(db, group, 5_000);
+    await solve(guests[1], id);
+    await timeUp(group);
+    await toNextRound(group);
+    await solve(guests[1], id);
+    await passGroup(db, group, 20_000);
+    await solve(guests[0], id);
+    await timeUp(group);
+    expect(await scores(guests[0], id)).toEqual([7, 7, 0, 0]);
+    expect(await places(guests[0], id)).toEqual([2, 1, 3, 3]);
+  });
+});
+
+describe('leaving a match', () => {
+  test('drops the player to the bottom, and the match goes on', async () => {
+    const group = await startGroup(db, 4);
+    const { id, guests } = group;
+    await solve(guests[0], id);
+    await solve(guests[1], id);
+    await solve(guests[2], id);
+    // The last one who was still guessing leaves, which ends the round.
+    expect(await leave(guests[3], id)).toEqual({ match: null });
+    expect((await get(guests[1], id)).rounds).toHaveLength(2);
+    expect(await leave(guests[0], id)).toEqual({ match: null });
+    const view = await get(guests[1], id);
+    expect(view.status).toBe('playing');
+    expect(view.players.map(({ hasLeft }) => hasLeft)).toEqual([true, false, false, true]);
+    expect(view.players.map(({ place }) => place)).toEqual([3, 1, 2, 4]);
+    const left = { id, guests: guests.slice(1, 3) };
+    await toNextRound(left);
+    expect(groupOf(await solve(guests[1], id)).rounds[1].myPoints).toBe(4);
+  });
+
+  test('is final, and frees the player for another match', async () => {
+    const { id, guests } = await startGroup(db, 3);
+    await leave(guests[2], id);
+    await expect(get(guests[2], id)).rejects.toThrow('Not in this match');
+    await expect(solve(guests[2], id)).rejects.toThrow('Not in this match');
+    expect(await current(guests[2])).toEqual({ match: null });
+    const other = await fillGroup(db, 1);
+    expect((await joinGroup(db, guests[2], other.code)).problem).toBeUndefined();
+  });
+
+  test('by going home after the result changes no ranking', async () => {
+    const group = await startGroup(db, 3);
+    const { id, guests } = group;
+    await solve(guests[0], id);
+    await finishMatch(group);
+    expect(await places(guests[1], id)).toEqual([1, 2, 2]);
+    await leave(guests[0], id);
+    const view = await get(guests[1], id);
+    expect(view.players.map(({ place }) => place)).toEqual([1, 2, 2]);
+    expect(view.players[0].hasLeft).toBe(false);
+    expect(await current(guests[0])).toEqual({ match: null });
+  });
+
+  test('a player who was gone for two rounds can come back', async () => {
+    const group = await startGroup(db, 3);
+    const { id, guests } = group;
+    await solve(guests[2], id);
+    const here = { id, guests: guests.slice(0, 2) };
+    await timeUp(here);
+    await toNextRound(here);
+    await timeUp(here);
+    await toNextRound(here);
+    expect(groupOf(await current(guests[2])).id).toBe(id);
+    const back = groupOf(await heartbeat(db, guests[2], id));
+    expect(back.players[2]).toMatchObject({ score: 3, place: 1, isAway: false, hasLeft: false });
+    expect(groupOf(await solve(guests[2], id)).rounds[2].myPoints).toBe(3);
+  });
+});
+
+describe('the last player', () => {
+  test('wins when the others left, with the points of the open round', async () => {
+    const { id, guests } = await startGroup(db, 3);
+    await solve(guests[0], id);
+    await solve(guests[1], id);
+    await leave(guests[0], id);
+    await leave(guests[2], id);
+    const end = await get(guests[1], id);
+    expect(end).toMatchObject({ status: 'finished', result: { reason: 'left' } });
+    expect(end.players.map(({ score }) => score)).toEqual([3, 2, 0]);
+    expect(end.players.map(({ place }) => place)).toEqual([2, 1, 3]);
+    expect(end.rounds[0].word).toMatch(/^[a-z]{5}$/);
+  });
+
+  test('wins when the others lost their connection, whatever the points', async () => {
+    const { id, guests } = await startGroup(db, 3);
+    await solve(guests[0], id);
+    await passGroup(db, { id, guests: [guests[1]] }, 61_000);
+    const end = await get(guests[1], id);
+    expect(end).toMatchObject({ status: 'finished', result: { reason: 'disconnected' } });
+    expect(end.players.map(({ place }) => place)).toEqual([2, 1, 3]);
+    // The others can still see how it ended.
+    expect(groupOf(await current(guests[0])).id).toBe(id);
+  });
+
+  test('wins even before the first round', async () => {
+    const { id, guests } = await fillGroup(db, 3);
+    await startIt(db, guests[0], id);
+    await leave(guests[0], id);
+    await leave(guests[1], id);
+    const end = await get(guests[2], id);
+    expect(end).toMatchObject({ status: 'finished', rounds: [], result: { reason: 'left' } });
+    expect(end.players[2].place).toBe(1);
+  });
+
+  test('is missing when everyone is gone', async () => {
+    const { id, guests } = await startGroup(db, 3);
+    await db.moveClock(61_000);
+    await db.sql.query('select duel.sweep()');
+    expect(groupOf(await current(guests[0]))).toMatchObject({
+      id,
+      status: 'finished',
+      result: { reason: 'abandoned' },
+    });
+  });
+});
+
+describe('playing again', () => {
+  async function finished(size = 3) {
+    const group = await startGroup(db, size);
+    await finishMatch(group);
+    return group;
+  }
+
+  test('the first to press it hosts a new room, and the next one joins it', async () => {
+    const { id, guests } = await finished();
+    const room = groupOf(await again(guests[1], id));
+    expect(room).toMatchObject({ status: 'waiting', mySeat: 1, hostSeat: 1 });
+    expect(room.id).not.toBe(id);
+    expect(room.code).toMatch(/^[2-9BCDFGHJKMNPQRSTVWXZ]{5}$/);
+    // Nobody else is moved, and the result stays for them, even after a reload.
+    expect(room.players.map(({ name }) => name)).toEqual(['Player2']);
+    expect(groupOf(await current(guests[0])).id).toBe(id);
+    const joined = groupOf(await again(guests[0], id));
+    expect(joined).toMatchObject({ id: room.id, mySeat: 2, hostSeat: 1 });
+    expect(groupOf(await again(guests[0], id)).players).toHaveLength(2);
+    expect(groupOf(await current(guests[0])).id).toBe(room.id);
+  });
+
+  test('makes a new room if the first one has started', async () => {
+    const { id, guests } = await finished(4);
+    const room = groupOf(await again(guests[0], id));
+    await again(guests[1], id);
+    await again(guests[2], id);
+    await startIt(db, guests[0], room.id);
+    const next = groupOf(await again(guests[3], id));
+    expect(next).toMatchObject({ status: 'waiting', mySeat: 1, players: [{ name: 'Player4' }] });
+    expect(next.id).not.toBe(room.id);
+  });
+
+  test('gives someone the host removed a room of their own', async () => {
+    const { id, guests } = await finished();
+    const room = groupOf(await again(guests[0], id));
+    await again(guests[1], id);
+    await db.call(guests[0], 'duel_remove_player', { match_id: room.id, seat: 2 });
+    expect(groupOf(await again(guests[1], id)).id).not.toBe(room.id);
+    // The others still find each other.
+    expect(groupOf(await again(guests[2], id)).id).toBe(room.id);
+  });
+
+  test('keeps names as they were typed', async () => {
+    const [alex, other, third] = [guest(), guest(), guest()];
+    const { id, code } = groupOf(await createGroup(db, alex, 'Alex'));
+    await joinGroup(db, other, code, 'Alex');
+    await joinGroup(db, third, code, 'Leo');
+    await startIt(db, alex, id);
+    await finishMatch({ id, guests: [alex, other, third] });
+    expect(groupOf(await again(other, id)).players[0].name).toBe('Alex');
+    expect(groupOf(await again(alex, id)).players[1].name).toBe('Alex 2');
+  });
+
+  test('does nothing while the match is being played', async () => {
+    const { id, guests } = await startGroup(db, 3);
+    expect((await again(guests[0], id)).group).toMatchObject({ id, status: 'playing' });
+  });
+});
