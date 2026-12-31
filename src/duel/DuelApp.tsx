@@ -175,6 +175,7 @@ export default function DuelApp(props: DuelAppProps) {
         name={typedName ?? settings.duelName}
         code={typedCode}
         notice={notice}
+        vibration={settings.vibration}
         onMatch={(next, name) => {
           setNotice('');
           setTypedName(null);

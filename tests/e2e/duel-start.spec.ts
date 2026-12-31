@@ -159,6 +159,71 @@ test('problems show next to their field and go away when you type', async ({ bro
   await expect(codeField(noah)).toHaveAccessibleDescription('That game has already started');
 });
 
+/** Counts how often each field wiggles from now on. */
+const countWiggles = (page: Page) =>
+  page.evaluate(() => {
+    document.body.dataset.wiggles = '';
+    document.addEventListener('animationstart', ({ target }) => {
+      if (target instanceof HTMLInputElement) document.body.dataset.wiggles += `${target.id} `;
+    });
+  });
+const wiggles = (page: Page) => page.locator('body');
+
+test('a missing name or code is pointed out at once', async ({ browser }) => {
+  const page = await openDuel(browser);
+  const calls: string[] = [];
+  page.on('request', (request) => calls.push(request.url()));
+  await countWiggles(page);
+
+  await button(page, 'Create a room').click();
+  await expect(nameField(page)).toHaveAccessibleDescription('Type your name first');
+  await expect(nameField(page)).toHaveAttribute('aria-invalid', 'true');
+  await expect(nameField(page)).toBeFocused();
+  await expect(codeField(page)).toHaveAttribute('aria-invalid', 'false');
+  await expect(wiggles(page)).toHaveAttribute('data-wiggles', 'duel-name ');
+
+  // The same mistake again must not look as if nothing happened.
+  await button(page, 'Create a room').click();
+  await expect(wiggles(page)).toHaveAttribute('data-wiggles', 'duel-name duel-name ');
+
+  await button(page, 'Join').click();
+  await expect(nameField(page)).toHaveAccessibleDescription('Type your name first');
+  await expect(codeField(page)).toHaveAccessibleDescription('Type the room code first');
+  await expect(nameField(page)).toBeFocused();
+
+  await page.keyboard.type('Alex');
+  await expect(nameField(page)).toHaveAccessibleDescription('');
+  await expect(codeField(page)).toHaveAccessibleDescription('Type the room code first');
+  await button(page, 'Join').click();
+  await expect(codeField(page)).toBeFocused();
+  await page.keyboard.type('ab2');
+  await expect(codeField(page)).toHaveAccessibleDescription('');
+  await page.keyboard.press('Enter');
+  await expect(codeField(page)).toHaveAccessibleDescription('Type all 5 characters');
+  expect(calls.filter((url) => url.includes('/call/'))).toEqual([]);
+});
+
+test('with reduced motion a missing name is shown without a wiggle', async ({ browser }) => {
+  const page = await openDuel(browser, { reducedMotion: 'reduce' });
+  await countWiggles(page);
+  await button(page, 'Create a room').click();
+  await expect(nameField(page)).toHaveAccessibleDescription('Type your name first');
+  await page.waitForTimeout(300);
+  await expect(wiggles(page)).toHaveAttribute('data-wiggles', '');
+});
+
+test('an invitation asks for the missing name', async ({ browser }) => {
+  const page = await browser.newPage();
+  await page.goto('/?join=AB2CD');
+  await button(page, 'Join').click();
+  await expect(nameField(page)).toHaveAccessibleDescription('Type your name first');
+  await expect(codeField(page)).toHaveAttribute('aria-invalid', 'false');
+  // Enter is enough, because joining is all there is to do here.
+  await page.keyboard.type('Maya');
+  await page.keyboard.press('Enter');
+  await expect(codeField(page)).toHaveAccessibleDescription('No room has that code');
+});
+
 test('an app that cannot reach the server says so', async ({ browser }) => {
   const page = await openDuel(browser);
   await page.route('**/duel-api/**', (route) => route.abort());

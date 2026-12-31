@@ -1,7 +1,9 @@
 import { type FormEvent, useEffect, useRef, useState } from 'react';
 import { HomeTitle } from '../components/HomeTitle.tsx';
 import { ModePicker } from '../components/ModePicker.tsx';
+import { vibrate } from '../vibration.ts';
 import type { DuelApi } from './api.ts';
+import { CODE_LENGTH, codeProblem, nameProblem } from './fieldProblems.ts';
 import { NO_ANSWER, problemText, TOO_OLD } from './problems.ts';
 import {
   type DuelReply,
@@ -20,6 +22,7 @@ interface StartScreenProps {
   /** What to fill in when there is no invite. */
   code: string;
   notice: string;
+  vibration: boolean;
   onMatch: (match: DuelView | GroupView, name: string) => void;
   /** Looks for a stranger. The name isn't used, but stays in its field for later. */
   onSearch: (isHard: boolean, name: string) => void;
@@ -28,10 +31,14 @@ interface StartScreenProps {
 
 const CODE_PROBLEMS: ProblemCode[] = ['not-found', 'expired', 'room-full', 'own-room', 'started'];
 
-interface Problem {
-  field: 'name' | 'code' | 'none';
-  text: string;
+/** What is wrong with each field, and with neither of them. Empty where all is well. */
+interface Problems {
+  name: string;
+  code: string;
+  other: string;
 }
+
+const NO_PROBLEMS: Problems = { name: '', code: '', other: '' };
 
 export function StartScreen({
   api,
@@ -39,6 +46,7 @@ export function StartScreen({
   name: lastName,
   code: lastCode,
   notice,
+  vibration,
   onMatch,
   onSearch,
   onHome,
@@ -46,7 +54,9 @@ export function StartScreen({
   const [name, setName] = useState(lastName);
   const [code, setCode] = useState(inviteCode || lastCode);
   const [isHard, setIsHard] = useState(false);
-  const [problem, setProblem] = useState<Problem>({ field: 'none', text: notice });
+  const [problems, setProblems] = useState<Problems>({ ...NO_PROBLEMS, other: notice });
+  /** Counts refused tries, so each one can replay the wiggle. */
+  const [refusals, setRefusals] = useState(0);
   const [isBusy, setIsBusy] = useState(false);
   /** Calls off the request that is on its way, for a player who goes home meanwhile. */
   const giveUp = useRef<AbortController>(null);
@@ -54,23 +64,25 @@ export function StartScreen({
   const nameInput = useRef<HTMLInputElement>(null);
   const codeInput = useRef<HTMLInputElement>(null);
 
+  /** Points out every field that is wrong, and puts the cursor in the first. */
+  const refuse = (wrong: Partial<Problems>) => {
+    setProblems({ ...NO_PROBLEMS, ...wrong });
+    if (!wrong.name && !wrong.code) return;
+    setRefusals((count) => count + 1);
+    vibrate(vibration, 'refusal');
+    (wrong.name ? nameInput : codeInput).current?.focus();
+  };
+
   const showProblem = (code: ProblemCode) => {
     const text = problemText(code);
-    if (code === 'bad-name') {
-      setProblem({ field: 'name', text });
-      nameInput.current?.focus();
-    } else if (CODE_PROBLEMS.includes(code)) {
-      setProblem({ field: 'code', text });
-      codeInput.current?.focus();
-    } else {
-      setProblem({ field: 'none', text });
-    }
+    if (code === 'bad-name') refuse({ name: text });
+    else if (CODE_PROBLEMS.includes(code)) refuse({ code: text });
+    else refuse({ other: text });
   };
 
   const enter = async (request: (signal: AbortSignal) => Promise<DuelReply>) => {
-    if (isBusy) return;
     setIsBusy(true);
-    setProblem({ field: 'none', text: '' });
+    setProblems(NO_PROBLEMS);
     giveUp.current = new AbortController();
     const reply = await request(giveUp.current.signal).catch(() => null);
     setIsBusy(false);
@@ -78,21 +90,28 @@ export function StartScreen({
     const match = reply && matchIn(reply);
     if (match) onMatch(match, name.trim());
     else if (reply?.problem) showProblem(reply.problem);
-    else setProblem({ field: 'none', text: NO_ANSWER });
+    else refuse({ other: NO_ANSWER });
+  };
+
+  const create = () => {
+    if (isBusy) return;
+    const wrong = { name: nameProblem(name) };
+    if (wrong.name) refuse(wrong);
+    else enter((signal) => api.createGroup(name.trim(), isHard, signal));
   };
 
   const join = (event: FormEvent) => {
     event.preventDefault();
-    enter((signal) => api.joinGroup(code, name.trim(), signal));
+    if (isBusy) return;
+    const wrong = { name: nameProblem(name), code: codeProblem(code) };
+    if (wrong.name || wrong.code) refuse(wrong);
+    else enter((signal) => api.joinGroup(code, name.trim(), signal));
   };
 
-  const edit = (change: () => void) => {
-    setProblem({ field: 'none', text: '' });
-    change();
-  };
-  const isTooOld = problem.text === TOO_OLD;
+  /** A field is no longer wrong once the player works on it. */
+  const fixed = (field: 'name' | 'code') => setProblems({ ...problems, [field]: '', other: '' });
+  const isTooOld = problems.other === TOO_OLD;
   const updateLine = <UpdateLine isTooOld={isTooOld} name={name} code={code} />;
-  const errorIn = (field: Problem['field']) => (problem.field === field ? problem.text : '');
 
   return (
     <div className="mx-auto min-h-dvh max-w-[26rem] px-4 pb-4">
@@ -102,18 +121,26 @@ export function StartScreen({
       <main className="flex flex-col">
         <h2 className="pb-2 text-3xl font-semibold">{inviteCode ? 'Join a room' : 'Duel'}</h2>
         <p role="status" className="pb-2 empty:hidden">
-          {!isTooOld && errorIn('none')}
+          {!isTooOld && problems.other}
         </p>
         {isTooOld && updateLine}
-        <div className="grid grid-cols-1 gap-x-3 min-[360px]:grid-cols-[minmax(0,1fr)_auto]">
+        <div
+          className={`grid grid-cols-1 gap-x-3 ${inviteCode ? '' : 'min-[360px]:grid-cols-[minmax(0,1fr)_auto]'}`}
+        >
           <Field
             id="duel-name"
             label="Name"
+            // With an invitation there is only one thing to do, so Enter does it.
+            form={inviteCode ? 'duel-join' : undefined}
             hint={inviteCode ? undefined : "Strangers won't see this name"}
             value={name}
-            error={errorIn('name')}
+            error={problems.name}
+            refusals={refusals}
             input={nameInput}
-            onChange={(value) => edit(() => setName(value))}
+            onChange={(value) => {
+              fixed('name');
+              setName(value);
+            }}
           />
           {!inviteCode && (
             <div className="duel-mode">
@@ -134,28 +161,30 @@ export function StartScreen({
               Find a match, 1 against 1
             </button>
             <h3 className="pt-4 pb-1 text-muted">Play with friends</h3>
-            <button
-              type="button"
-              className="action mb-2"
-              onClick={() => enter((signal) => api.createGroup(name.trim(), isHard, signal))}
-            >
+            <button type="button" className="action mb-2" onClick={create}>
               Create a room
             </button>
           </>
         )}
-        <form className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-3" onSubmit={join}>
+        <form
+          id="duel-join"
+          className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-3"
+          onSubmit={join}
+        >
           <Field
             id="duel-code"
             label="Room code"
             hint={inviteCode ? 'From your invite link' : undefined}
             value={code}
-            error={errorIn('code')}
+            error={problems.code}
+            refusals={refusals}
             input={codeInput}
             className="uppercase tracking-[0.2em] placeholder:normal-case placeholder:tracking-normal"
-            onChange={(value) =>
+            onChange={(value) => {
+              fixed('code');
               // Room for spaces and dashes that came along with a pasted code.
-              edit(() => setCode(value.replace(/[^a-z0-9]/gi, '').slice(0, 5)))
-            }
+              setCode(value.replace(/[^a-z0-9]/gi, '').slice(0, CODE_LENGTH));
+            }}
           />
           <button type="submit" className={inviteCode ? 'action action-main' : 'action'}>
             Join
@@ -172,14 +201,18 @@ interface FieldProps {
   id: string;
   label: string;
   hint?: string;
+  /** The form that Enter sends, for a field outside it. */
+  form?: string;
   value: string;
   error: string;
+  refusals: number;
   input: React.Ref<HTMLInputElement>;
   className?: string;
   onChange: (value: string) => void;
 }
 
-function Field({ id, label, hint, value, error, input, className = '', onChange }: FieldProps) {
+function Field(props: FieldProps) {
+  const { id, label, hint, form, value, error, refusals, input, className = '', onChange } = props;
   return (
     <div>
       <label htmlFor={id} className="sr-only">
@@ -188,6 +221,7 @@ function Field({ id, label, hint, value, error, input, className = '', onChange 
       <input
         ref={input}
         id={id}
+        form={form}
         className={`field placeholder:text-muted placeholder:opacity-100 ${className}`}
         placeholder={label}
         value={value}
@@ -195,12 +229,19 @@ function Field({ id, label, hint, value, error, input, className = '', onChange 
         autoCapitalize="off"
         spellCheck={false}
         aria-invalid={error !== ''}
+        data-wiggle={error ? (refusals % 2 ? 'odd' : 'even') : undefined}
         aria-describedby={`${id}-error`}
         onChange={(event) => onChange(event.target.value)}
       />
       {/* The hint gives its place to the problem, so nothing moves. */}
       <p className="min-h-7">
-        <span id={`${id}-error`} role="alert">
+        <span id={`${id}-error`} role="alert" className="field-error">
+          {error && (
+            <svg aria-hidden="true" viewBox="0 0 24 24">
+              <circle cx="12" cy="12" r="11" fill="currentColor" />
+              <path d="M12 6v7M12 17v.5" strokeLinecap="round" strokeWidth="3" />
+            </svg>
+          )}
           {error}
         </span>
         {!error && hint && <span className="text-muted">{hint}</span>}
