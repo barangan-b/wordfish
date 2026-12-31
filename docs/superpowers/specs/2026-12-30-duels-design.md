@@ -1,6 +1,6 @@
 # Live Duels Design
 
-**Status:** approved by the owner on 2026-12-30. Private rooms and public matches are built. They run on Supabase, and on a local server for development.
+**Status:** approved by the owner on 2026-12-30. Private rooms and public matches are built. They run on Supabase, and on a local server for development. Rooms for up to ten are in [Group Rooms](2026-12-31-group-rooms-design.md), which adds functions to those below and changes how a private duel starts.
 
 Items marked **(proposed)** were the builder's suggestions. The owner approved them with the rest of the design.
 

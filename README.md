@@ -6,7 +6,8 @@ You get six guesses to find the secret word. Afterwards, Wordfish goes through t
 
 - **Normal and Hard modes.** Hard makes you use every clue you find. Your first guess locks the mode.
 - **Fair ratings.** A guess is judged by what it ruled out, not only by how close it was to the computer's favorite.
-- **Live duels.** Two players race on the same words, and the first to 5 points wins. They need internet, and are played in private rooms joined with a code.
+- **Live duels.** Two players race on the same words, and the first to 5 points wins. Play a random stranger, or make a room and share its code. They need internet.
+- **Rooms for up to 10.** With three or more in a room, everyone plays the same 5 words, and faster solves score more.
 - **Works offline.** It installs like an app, and an unfinished game is still there when you come back.
 - **Private.** Solo games stay on your device. There is no account and no tracking. A duel stores a random guest ID, the name you type, and your guesses. Matches are deleted after 7 days, and guests who don't come back after 30.
 - **Made for everyone.** It can be played with only a keyboard, works with screen readers, and has a high contrast theme.
@@ -34,7 +35,8 @@ To play against a phone on the same Wi-Fi, add `--host` to either command and op
 | :--- | :--- |
 | `bun run check` | Type check, lint and unit tests |
 | `bun run test:e2e` | Browser tests. Needs Google Chrome |
-| `bun run test:live` | Plays real matches on `wordfish-dev`. Takes about 3 minutes and makes 5 guests. Supabase allows 30 new ones an hour |
+| `bun run test:live` | Plays real matches on `wordfish-dev`. Takes several minutes and makes 6 guests. Supabase allows 30 new ones an hour |
+| `bun tests/live/load.ts 1` | Plays one full room of 10 on `wordfish-dev`, and says how the server kept up. Give a higher number for more rooms. Its first run makes 10 guests for each room and one more, and later runs use them again |
 | `bun run build` | Builds the app into `dist/` |
 | `bun run build:data` | Rebuilds the word lists and opener scores |
 

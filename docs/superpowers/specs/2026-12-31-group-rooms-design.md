@@ -1,6 +1,6 @@
 # Group Rooms Design
 
-**Status:** approved by the owner on 2026-12-31. Nothing is built yet.
+**Status:** approved by the owner on 2026-12-31. Step 1, rooms with a code, is built and tested on the builder's computer. It hasn't run on a real server yet. Step 2, open rooms, isn't built.
 
 Builds on [Live Duels](2026-12-30-duels-design.md). Whatever this document doesn't mention stays as it is there. Items marked **(proposed)** were the builder's suggestions. The owner approved them with the rest of the design.
 
