@@ -739,12 +739,6 @@
     animation: light 5.5s ease-in-out -1s infinite alternate-reverse;
     rotate: -20deg;
   }
-  .water[data-scene="play"]::before {
-    animation-duration: 12s;
-  }
-  .water[data-scene="play"]::after {
-    animation-duration: 9s;
-  }
   .water span {
     animation: drift 18s linear infinite;
   }

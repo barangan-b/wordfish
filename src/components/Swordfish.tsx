@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import fish from '../assets/swordfish.webp';
+import fish from '../assets/swordfish.svg';
 import win from '../assets/victory.webp';
 
 export function Swordfish({ pose }: { pose: 'home' | 'win' }) {

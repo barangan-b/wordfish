@@ -110,6 +110,23 @@ test('underwater Home reacts to keyboard and respects motion changes', async ({ 
   await expect(page.locator('.mascot img')).toHaveCSS('animation-name', 'none');
 });
 
+test('solo keeps the same surface and ray speeds as Home', async ({ page }) => {
+  await page.goto('/');
+  const speeds = () =>
+    page.locator('.water').evaluate((water) =>
+      water
+        .getAnimations({ subtree: true })
+        .filter((a) => a instanceof CSSAnimation && a.animationName !== 'drift')
+        .map((a) => a.effect?.getTiming().duration)
+        .sort(),
+    );
+  await expect(page.locator('.mascot img')).toHaveAttribute('src', /\.svg$/);
+  const home = await speeds();
+  expect(home).toHaveLength(4);
+  await button(page, 'Play solo').click();
+  await expect.poll(speeds).toEqual(home);
+});
+
 test('enabled home actions respond to hover', async ({ page }) => {
   await page.goto('/');
   for (const label of ['Play solo', 'Duel']) {
