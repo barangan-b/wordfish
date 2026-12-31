@@ -601,9 +601,27 @@ describe('playing again', () => {
     expect(players.map(({ isReady }) => isReady)).toEqual([false, false, false]);
     await getReady(db, { id: room.id, guests: guests.slice(0, 3) });
     await startIt(db, guests[0], room.id);
-    const next = groupOf(await again(guests[3], id));
+    const { group: next, problem } = await again(guests[3], id);
     expect(next).toMatchObject({ status: 'waiting', mySeat: 1, players: [{ name: 'Player4' }] });
-    expect(next.id).not.toBe(room.id);
+    expect(next?.id).not.toBe(room.id);
+    // Or they would wait there for friends who are playing.
+    expect(problem).toBe('started');
+  });
+
+  test('says so when the others started a duel or filled the room', async () => {
+    const { id, guests } = await finished();
+    const room = groupOf(await again(guests[1], id));
+    await again(guests[2], id);
+    await getReady(db, { id: room.id, guests: guests.slice(1) });
+    await startIt(db, guests[1], room.id);
+    const late = await again(guests[0], id);
+    expect([late.problem, late.group?.players.length]).toEqual(['started', 1]);
+
+    const other = await finished();
+    const { code } = groupOf(await again(other.guests[1], other.id));
+    for (let i = 2; i <= 10; i++) groupOf(await joinGroup(db, guest(), code, `Extra${i}`));
+    const full = await again(other.guests[0], other.id);
+    expect([full.problem, full.group?.players.length]).toEqual(['room-full', 1]);
   });
 
   test('gives someone the host removed a room of their own', async () => {

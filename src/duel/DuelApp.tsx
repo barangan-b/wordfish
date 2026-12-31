@@ -39,7 +39,7 @@ export default function DuelApp(props: DuelAppProps) {
   /** A name that was typed, but not used yet. */
   const [typedName, setTypedName] = useState<string | null>(null);
   const [isLooking, setIsLooking] = useState(true);
-  /** Something to say on the start screen. */
+  /** Something to say on the start screen or in a new room. */
   const [notice, setNotice] = useState('');
 
   const open = useCallback(
@@ -194,7 +194,11 @@ export default function DuelApp(props: DuelAppProps) {
         vibration={settings.vibration}
         api={api}
         initial={match}
-        onMatch={open}
+        notice={notice}
+        onMatch={(next, reason = '') => {
+          setNotice(reason);
+          open(next);
+        }}
         onExit={exit}
         onHome={() => {
           open(null);

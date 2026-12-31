@@ -12,6 +12,7 @@ import {
   typeReady,
 } from './duels.ts';
 import {
+  addPlayers,
   groupRoundIsOpen,
   play,
   playerList,
@@ -163,6 +164,36 @@ test('Play again brings friends back together', async ({ browser }) => {
   await expect(button(maya, 'Start')).toHaveCount(0);
   await expect(button(maya, 'New code')).toHaveCount(0);
   await expect(button(leo, 'Play solo')).toBeVisible();
+});
+
+test('a host who comes back too late hears why the new room is empty', async ({ browser }) => {
+  const alex = await openDuel(browser, { viewport: PHONE });
+  const code = await createRoom(alex);
+  const [maya, leo] = await Promise.all([openDuel(browser), openDuel(browser)]);
+  await joinRoom(maya, code, 'Maya');
+  await joinRoom(leo, code, 'Leo');
+  await expect(playerList(alex).getByRole('listitem')).toHaveCount(3);
+  await typeReady(maya, leo);
+  await startGroup(alex);
+  await groupRoundIsOpen(alex, 1);
+  await skipToLastRound(alex);
+  await groupRoundIsOpen(alex, 5);
+  await hurryRound(alex);
+  await button(maya, 'Play again').click();
+  await expect(button(maya, 'New code')).toBeVisible();
+  await button(leo, 'Play again').click();
+  await expect(playerList(maya).getByRole('listitem')).toHaveCount(2);
+  await typeReady(leo, maya);
+  await button(maya, 'Start').click();
+  await expect(playerList(maya)).toHaveCount(0);
+
+  await button(alex, 'Play again').click();
+  const why = alex.getByText('The others have already started, so this is a new room');
+  await expect(why).toBeVisible();
+  // It has nothing to say to someone who isn't alone any more.
+  await addPlayers(alex, await alex.getByTestId('room-code').innerText(), ['Ana']);
+  await expect(playerList(alex).getByRole('listitem')).toHaveCount(2);
+  await expect(why).toHaveCount(0);
 });
 
 test('Play again says when the server is out of reach, and works afterwards', async ({

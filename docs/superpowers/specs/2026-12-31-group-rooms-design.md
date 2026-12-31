@@ -159,7 +159,7 @@ The owner asked for points from the colors after a first match, so that a round 
 
 ### Playing again **(proposed)**
 
-- **Play again** takes you to a new room. The first to press it opens the room, and others from the match join by pressing it too. **The host stays host:** a friend who was faster only looks after the room until the host presses it, and keeps it if the host goes home. Nobody is moved without asking.
+- **Play again** takes you to a new room. The first to press it opens the room, and others from the match join by pressing it too. **The host stays host:** a friend who was faster only looks after the room until the host presses it, and keeps it if the host goes home. Someone who presses it after the others have started, or when their room is full, gets a new room that says so. Nobody is moved without asking.
 - The new room is private, with a new code. Strangers from the match can still come along with **Play again**, and stay strangers there.
 
 ### Reading aloud
@@ -213,7 +213,7 @@ Today every guess makes both apps fetch the whole match. With 10 players that wo
 An open tab can run the old app for a while after the release.
 
 - Today's functions keep working for it, and never return a group.
-- The new app creates rooms only with the new functions. An old app that enters such a room's code is told "Update Wordfish to play duels".
+- The new app creates rooms only with the new functions. An old app that enters such a room's code is told "Update Wordfish to play duels". Newer apps say how: "To update Wordfish, close it everywhere and open it again".
 - The new app can still join a room made by an old one.
 
 ## Free plan limits

@@ -11,11 +11,13 @@ interface GroupRoomProps {
   vibration: boolean;
   group: Group;
   isExpired: boolean;
+  /** Said while nobody else is here. */
+  notice: string;
   onLeave: () => void;
 }
 
 /** Before round 1: who is here and ready, and the code that lets in more. */
-export function GroupRoom({ vibration, group, isExpired, onLeave }: GroupRoomProps) {
+export function GroupRoom({ vibration, group, isExpired, notice, onLeave }: GroupRoomProps) {
   const { view } = group;
   const { code, players, hostSeat, mySeat, maxPlayers, isHard } = view;
   const isHost = hostSeat === mySeat;
@@ -111,7 +113,7 @@ export function GroupRoom({ vibration, group, isExpired, onLeave }: GroupRoomPro
         <RoomStart
           group={group}
           vibration={vibration}
-          problem={problem}
+          problem={problem || (players.length === 1 ? notice : '')}
           isPaused={isAsking}
           onStart={() => run(group.start())}
         />

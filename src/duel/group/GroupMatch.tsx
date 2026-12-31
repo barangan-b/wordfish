@@ -3,7 +3,7 @@ import { useReviews } from '../../worker/useReviews.ts';
 import type { DuelApi } from '../api.ts';
 import { NO_ANSWER, problemText } from '../problems.ts';
 import { rememberDuel } from '../resume.ts';
-import { type DuelView, type GroupView, matchIn } from '../types.ts';
+import { type DuelView, type GroupView, matchIn, type ProblemCode } from '../types.ts';
 import { GroupResult } from './GroupResult.tsx';
 import { GroupRoom } from './GroupRoom.tsx';
 import { GroupScreen } from './GroupScreen.tsx';
@@ -14,8 +14,10 @@ interface GroupMatchProps {
   vibration: boolean;
   api: DuelApi;
   initial: GroupView;
+  /** Said in the room while nobody else is there. */
+  notice: string;
   /** Another match takes this one's place: a new room, or a duel if only two players started. */
-  onMatch: (match: DuelView | GroupView) => void;
+  onMatch: (match: DuelView | GroupView, notice?: string) => void;
   /** Back to the start screen, which may give a reason. */
   onExit: (reason?: string) => void;
   onHome: () => void;
@@ -23,10 +25,16 @@ interface GroupMatchProps {
 
 const MATCH_OVER = 'That match is over';
 
+/** Why Play again led to an empty room and not to the others. */
+const APART: Partial<Record<ProblemCode, string>> = {
+  started: 'The others have already started, so this is a new room',
+  'room-full': "The others' room is full, so this is a new one",
+};
+
 /** One group, from the room to the result. */
 export function GroupMatch(props: GroupMatchProps) {
-  const { vibration, api, initial, onMatch, onExit, onHome } = props;
-  const group = useGroup(api, initial, vibration, onMatch);
+  const { vibration, api, initial, notice, onMatch, onExit, onHome } = props;
+  const group = useGroup(api, initial, vibration, (duel) => onMatch(duel));
   const { view, phase, isGone } = group;
   // Rounds are analyzed as they end, so the review is usually ready when the match is over.
   const reviews = useReviews(useMemo(() => groupGames(view), [view]));
@@ -56,7 +64,7 @@ export function GroupMatch(props: GroupMatchProps) {
     const reply = await api.playAgain(view.id).catch(() => null);
     if (!reply) return NO_ANSWER;
     const next = matchIn(reply);
-    if (next && next.id !== view.id) onMatch(next);
+    if (next && next.id !== view.id) onMatch(next, reply.problem && APART[reply.problem]);
     else if (reply.problem === 'no-match') onExit(MATCH_OVER);
     else if (reply.problem) return problemText(reply.problem);
     return '';
@@ -64,7 +72,13 @@ export function GroupMatch(props: GroupMatchProps) {
 
   if (phase.kind === 'waiting') {
     return (
-      <GroupRoom vibration={vibration} group={group} isExpired={phase.isExpired} onLeave={leave} />
+      <GroupRoom
+        vibration={vibration}
+        group={group}
+        isExpired={phase.isExpired}
+        notice={notice}
+        onLeave={leave}
+      />
     );
   }
   const round = phase.kind === 'reveal' ? phase.round : view.rounds.at(-1);

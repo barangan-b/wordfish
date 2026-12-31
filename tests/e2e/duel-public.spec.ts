@@ -253,7 +253,9 @@ test('an app with other word lists is told to update', async ({ browser }) => {
     route.fulfill({ json: { match: null, problem: 'old-version' } }),
   );
   await findMatch(page);
-  await expect(page.getByText('Update Wordfish to play duels')).toBeVisible();
+  await expect(
+    page.getByText('To update Wordfish, close it everywhere and open it again'),
+  ).toBeVisible();
   await expect(startScreen(page)).toBeVisible();
 });
 

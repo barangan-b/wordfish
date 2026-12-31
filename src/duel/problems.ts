@@ -11,7 +11,7 @@ const TEXTS: Partial<Record<ProblemCode, string>> = {
   'room-full': 'That room is full',
   'own-room': "That's your own room",
   'already-playing': "You're already in a duel",
-  'old-version': 'Update Wordfish to play duels',
+  'old-version': 'To update Wordfish, close it everywhere and open it again',
   started: 'That room has already started',
   'not-ready': 'Type READY first',
   'not-enough-players': 'Wait for another player to get ready',
