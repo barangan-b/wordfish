@@ -125,7 +125,7 @@ describe('starting', () => {
 });
 
 describe('a round', () => {
-  test('gives more points for solving the word earlier, but never less than 30', async () => {
+  test('gives more points for solving the word earlier, but never less than 40', async () => {
     const group = await startGroup(db, 7);
     const { id, guests } = group;
     const won: unknown[] = [];
@@ -134,12 +134,12 @@ describe('a round', () => {
       won.push([myPlace, myPoints]);
     }
     expect(won).toEqual([
-      [1, 50],
-      [2, 45],
-      [3, 40],
-      [4, 35],
-      [5, 30],
-      [6, 30],
+      [1, 100],
+      [2, 75],
+      [3, 60],
+      [4, 50],
+      [5, 40],
+      [6, 40],
     ]);
     expect((await get(guests[6], id)).rounds[0]).toMatchObject({ myPoints: null, myPlace: null });
   });
@@ -158,11 +158,11 @@ describe('a round', () => {
     ];
     // Before that, they could tell which letters someone has.
     expect(pointsIn(await get(guests[0], id))).toEqual([null, null, null]);
-    expect(pointsIn(groupOf(await solve(guests[1], id)))).toEqual([50, null, null]);
+    expect(pointsIn(groupOf(await solve(guests[1], id)))).toEqual([100, null, null]);
     await timeUp(group);
-    expect(pointsIn(await get(guests[0], id))).toEqual([12, 50, null]);
+    expect(pointsIn(await get(guests[0], id))).toEqual([12, 100, null]);
     expect((await get(guests[0], id)).rounds[0].myPlace).toBeNull();
-    expect(await scores(guests[0], id)).toEqual([12, 50, 0]);
+    expect(await scores(guests[0], id)).toEqual([12, 100, 0]);
     expect(await places(guests[0], id)).toEqual([2, 1, 3]);
   });
 
@@ -170,13 +170,13 @@ describe('a round', () => {
     const group = await startGroup(db, 4);
     const { id, guests } = group;
     const first = groupOf(await solve(guests[2], id));
-    expect(first.rounds[0]).toMatchObject({ endedAt: null, word: null, myPoints: 50 });
+    expect(first.rounds[0]).toMatchObject({ endedAt: null, word: null, myPoints: 100 });
     expect((await playGroup(db, guests[2], id, 'crane')).problem).toBe('no-guesses-left');
     await solve(guests[0], id);
     await solve(guests[3], id);
     // Points show at once, but scores change only when the round ends.
     const open = await get(guests[1], id);
-    expect(open.rounds[0].boards.map(({ points }) => points)).toEqual([45, 50, 40]);
+    expect(open.rounds[0].boards.map(({ points }) => points)).toEqual([75, 100, 60]);
     expect(open.rounds[0].boards[0].colors).toEqual(['22222']);
     expect(open.players.map(({ score, place }) => [score, place])).toEqual([
       [0, 0],
@@ -185,7 +185,7 @@ describe('a round', () => {
       [0, 0],
     ]);
     await timeUp(group);
-    expect(await scores(guests[1], id)).toEqual([45, 0, 50, 40]);
+    expect(await scores(guests[1], id)).toEqual([75, 0, 100, 60]);
     expect(await places(guests[1], id)).toEqual([2, 4, 1, 3]);
     expect((await get(guests[1], id)).rounds[0].myPoints).toBeNull();
   });
@@ -204,7 +204,7 @@ describe('a round', () => {
     expect(next.word).toBeNull();
     expect(next.startsAt - (round.endedAt ?? 0)).toBe(11_000);
     expect(over.timing.reveal).toBe(8_000);
-    expect(over.players.map(({ score }) => score)).toEqual([50, expect.any(Number), 45]);
+    expect(over.players.map(({ score }) => score)).toEqual([100, expect.any(Number), 75]);
   });
 
   test('does not wait for someone who is away', async () => {
@@ -239,11 +239,11 @@ describe('a round', () => {
 
     await passGroup(db, group, 10_000);
     // The second one doesn't give more time.
-    expect(groupOf(await solve(guests[0], id)).rounds[0]).toMatchObject({ endsAt, myPoints: 45 });
+    expect(groupOf(await solve(guests[0], id)).rounds[0]).toMatchObject({ endsAt, myPoints: 75 });
     expect((await get(guests[2], id)).rounds).toHaveLength(1);
     await passGroup(db, group, 6_000);
     expect((await get(guests[2], id)).rounds).toHaveLength(2);
-    expect(await scores(guests[2], id)).toEqual([45, 50, 0]);
+    expect(await scores(guests[2], id)).toEqual([75, 100, 0]);
   });
 
   test('never gets longer when someone solves it near the end', async () => {
@@ -305,7 +305,7 @@ describe('the ranking', () => {
     }
     const end = await get(guests[0], id);
     expect(end).toMatchObject({ status: 'finished', result: { reason: 'rounds' }, lastsUntil: 0 });
-    expect(end.players.map(({ score }) => score)).toEqual([225, 250, 200]);
+    expect(end.players.map(({ score }) => score)).toEqual([375, 500, 300]);
     expect(end.players.map(({ place }) => place)).toEqual([2, 1, 3]);
     expect(end.rounds).toHaveLength(5);
   });
@@ -313,15 +313,15 @@ describe('the ranking', () => {
   test('puts more solved words first when points are equal', async () => {
     const group = await startGroup(db, 6);
     const { id, guests } = group;
-    for (const player of guests.slice(0, 5)) await solve(player, id);
+    for (const at of [1, 0, 2, 3, 4]) await solve(guests[at], id);
     await timeUp(group);
     await toNextRound(group);
     await setWord(id, 'crane');
-    await playGroup(db, guests[0], id, 'crimp');
+    await playGroup(db, guests[0], id, 'comfy');
     for (const at of [1, 2, 3, 5, 4]) await solve(guests[at], id);
     await timeUp(group);
-    // The first has 50 and 10 for letters, and the fifth has 30 twice.
-    expect(await scores(guests[0], id)).toEqual([60, 95, 85, 75, 60, 35]);
+    // One was second and has 5 for a letter. The other was fifth twice.
+    expect(await scores(guests[0], id)).toEqual([80, 200, 135, 110, 80, 50]);
     expect(await places(guests[0], id)).toEqual([5, 1, 2, 3, 4, 6]);
   });
 
@@ -337,7 +337,7 @@ describe('the ranking', () => {
     await passGroup(db, group, 10_000);
     await solve(guests[0], id);
     await timeUp(group);
-    expect(await scores(guests[0], id)).toEqual([95, 95, 0, 0]);
+    expect(await scores(guests[0], id)).toEqual([175, 175, 0, 0]);
     expect(await places(guests[0], id)).toEqual([2, 1, 3, 3]);
   });
 });
@@ -359,7 +359,7 @@ describe('leaving a match', () => {
     expect(view.players.map(({ place }) => place)).toEqual([3, 1, 2, 4]);
     const left = { id, guests: guests.slice(1, 3) };
     await toNextRound(left);
-    expect(groupOf(await solve(guests[1], id)).rounds[1].myPoints).toBe(50);
+    expect(groupOf(await solve(guests[1], id)).rounds[1].myPoints).toBe(100);
   });
 
   test('is final, and frees the player for another match', async () => {
@@ -399,8 +399,8 @@ describe('leaving a match', () => {
     await toNextRound(here);
     expect(groupOf(await current(guests[2])).id).toBe(id);
     const back = groupOf(await heartbeat(db, guests[2], id));
-    expect(back.players[2]).toMatchObject({ score: 50, place: 1, isAway: false, hasLeft: false });
-    expect(groupOf(await solve(guests[2], id)).rounds.at(-1)?.myPoints).toBe(50);
+    expect(back.players[2]).toMatchObject({ score: 100, place: 1, isAway: false, hasLeft: false });
+    expect(groupOf(await solve(guests[2], id)).rounds.at(-1)?.myPoints).toBe(100);
   });
 });
 
@@ -413,7 +413,7 @@ describe('the last player', () => {
     await leave(guests[2], id);
     const end = await get(guests[1], id);
     expect(end).toMatchObject({ status: 'finished', result: { reason: 'left' } });
-    expect(end.players.map(({ score }) => score)).toEqual([50, 45, 0]);
+    expect(end.players.map(({ score }) => score)).toEqual([100, 75, 0]);
     expect(end.players.map(({ place }) => place)).toEqual([2, 1, 3]);
     expect(end.rounds[0].word).toMatch(/^[a-z]{5}$/);
   });
@@ -480,7 +480,7 @@ describe('live messages', () => {
     expect(second).toEqual({
       version: first.version + 1,
       // When the last call is over.
-      guess: { round: 1, seat: 2, turn: 2, colors: '22222', points: 50, endsAt: round.endsAt },
+      guess: { round: 1, seat: 2, turn: 2, colors: '22222', points: 100, endsAt: round.endsAt },
     });
   });
 

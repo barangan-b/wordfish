@@ -44,8 +44,8 @@ test('the result shows the final ranking', async ({ browser }) => {
   await runOut(others[1], missesFor(word));
   await expect(heading(host, 'You came 2nd')).toBeFocused();
   await expect(rows(host)).toHaveText([
-    /1\s*Maya, 50 points/,
-    /2\s*You, 45 points/,
+    /1\s*Maya, 100 points/,
+    /2\s*You, 75 points/,
     /3\s*Leo, \d+ points/,
   ]);
   await expect(rows(host).nth(1)).toHaveAttribute('aria-current', 'true');

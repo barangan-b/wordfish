@@ -9,7 +9,7 @@ test('leaving counts for more than solving, and solving for more than being away
     const colors = Array(guesses).fill('00000');
     if (isSolved) colors[guesses - 1] = '22222';
     // After the round, letters are worth points too.
-    const points = isSolved ? 50 : 4;
+    const points = isSolved ? 100 : 4;
     const round = groupRound({ boards: [{ seat: maya.seat, colors, points }] });
     const players = view.players.map((p) => (p === maya ? { ...p, isAway, hasLeft } : p));
     return standings({ ...view, players }, round)[0];
@@ -49,8 +49,8 @@ test('places read as people say them', () => {
 test('the first solver has the most points', () => {
   const view = groupView();
   const boards = [
-    { seat: 2, colors: ['22222'], points: 45 },
-    { seat: 3, colors: ['22222'], points: 50 },
+    { seat: 2, colors: ['22222'], points: 75 },
+    { seat: 3, colors: ['22222'], points: 100 },
   ];
   expect(firstSolver(view, groupRound({ boards }))?.seat).toBe(3);
   expect(firstSolver(view, groupRound())).toBeNull();

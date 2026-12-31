@@ -136,11 +136,11 @@ The owner asked for points from the colors after a first match, so that a round 
 | --- | --- |
 | Each letter of the word found in the right spot | 5 |
 | Each letter found only in the wrong spot | 2 |
-| Solving the word 1st, 2nd, 3rd or 4th | 25, 20, 15 or 10 more |
-| Solving it later | 5 more |
+| Solving the word 1st, 2nd, 3rd or 4th | 75, 50, 35 or 25 more |
+| Solving it later | 15 more |
 
 - Every letter of the word counts once, at its best. Repeating a green gives nothing.
-- A solved word always has 25 for its letters, so solving gives 50, 45, 40, 35 and then 30. Without solving, 25 is the most.
+- A solved word always has 25 for its letters, so solving gives 100, 75, 60, 50 and then 40. Without solving, 25 is the most. The owner asked for these wide gaps, so that being first pays and not solving costs.
 - Order counts, not seconds or the number of guesses. The server's order decides, as today.
 - The points are the same in a room of any size, and when someone leaves.
 - Points for solving show at once. Points for letters show when the round ends, because before that they could tell which letters someone has.

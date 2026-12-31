@@ -80,7 +80,7 @@ test('joining at the moment of Start is in or refused, never half', async () => 
     const found = await findWord(id, round);
     if (found) {
       const reply = groupOf(await alex.api.submitGuess(id, round, found.turn, found.word));
-      expect(reply.rounds[0].myPoints).toBe(50);
+      expect(reply.rounds[0].myPoints).toBe(100);
     }
     await Promise.all(everyone.map(leaveOpen));
   }
@@ -102,7 +102,7 @@ test('two who solve at the same moment get different points', async () => {
         maya.api.submitGuess(id, round, 1, word),
       ]);
       const points = replies.map((reply) => groupOf(reply).rounds.find(isRound(i))?.myPoints);
-      expect(points.sort(), `Round ${i}`).toEqual([45, 50]);
+      expect(new Set(points), `Round ${i}`).toEqual(new Set([100, 75]));
     } else {
       await alex.api.submitGuess(id, round, 6, MISS);
       await runOut(maya, id, round);

@@ -1378,8 +1378,8 @@ begin
   if v_match.kind = 'group' and v_score = '22222' then
     select count(*) into v_before from duel.guesses g
     where g.match_id = p_match and g.round = p_round and g.colors = '22222';
-    -- Five letters in the right spot, and a bonus of 25, 20, 15, 10 and then 5.
-    v_points := 25 + greatest(25 - 5 * v_before, 5);
+    -- Five letters in the right spot, and a bonus that makes being early worth a lot.
+    v_points := 25 + (array[75, 50, 35, 25, 15])[least(v_before + 1, 5)];
   end if;
   insert into duel.guesses (match_id, round, seat, turn, word, colors, received_at, points)
   values (p_match, p_round, p_seat, p_turn, v_word, v_score, v_now, v_points);
