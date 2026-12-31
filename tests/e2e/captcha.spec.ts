@@ -4,12 +4,14 @@ import { button, openSolo } from './helpers.ts';
 const SCRIPT = 'https://challenges.cloudflare.com/turnstile/v0/api.js*';
 const FAILED = "Couldn't check that you're human. An ad blocker may be in the way.";
 
-type Outcome = 'pass' | 'error' | 'unsupported' | 'puzzle' | 'silence';
+type Outcome = 'pass' | 'error' | 'unsupported' | 'puzzle' | 'late-puzzle' | 'silence';
 
 /** Stands in for Cloudflare and Supabase. The outcomes are used in order, and the last one again. */
 async function serve(page: Page, ...outcomes: (Outcome | 'blocked')[]) {
   const scripts: string[] = [];
   const tokens: unknown[] = [];
+  /** What was asked of the duel server. */
+  const calls: string[] = [];
   let isBlocked = outcomes[0] === 'blocked';
   const answers = outcomes.filter((outcome) => outcome !== 'blocked');
 
@@ -33,6 +35,7 @@ async function serve(page: Page, ...outcomes: (Outcome | 'blocked')[]) {
     const request = route.request();
     if (request.method() === 'OPTIONS') return route.fulfill({ status: 200, headers });
     if (!request.url().includes('/auth/v1/signup')) {
+      calls.push(request.url().split('/').at(-1) ?? '');
       return route.fulfill({ headers, json: { match: null, problem: 'bad-name' } });
     }
     tokens.push(request.postDataJSON().gotrue_meta_security?.captcha_token);
@@ -45,7 +48,7 @@ async function serve(page: Page, ...outcomes: (Outcome | 'blocked')[]) {
       json: { access_token, refresh_token: 'r1', token_type: 'bearer', expires_in: 3600, user },
     });
   });
-  return { scripts, tokens };
+  return { scripts, tokens, calls };
 }
 
 /** Runs in the page, in place of Cloudflare's script. */
@@ -59,19 +62,22 @@ function fakeTurnstile(outcomes: string[]) {
         const outcome = outcomes[Math.min(count, outcomes.length) - 1];
         const token = `token-${count}`;
         boxes.set(id, box);
-        setTimeout(() => {
-          if (outcome === 'pass') options.callback(token);
-          if (outcome === 'error') options['error-callback']('300010');
-          if (outcome === 'unsupported') options['unsupported-callback']();
-          if (outcome === 'puzzle') {
-            const puzzle = document.createElement('button');
-            puzzle.textContent = 'Verify you are human';
-            puzzle.style.cssText = 'width: 300px; height: 65px';
-            puzzle.onclick = () => options.callback(token);
-            box.append(puzzle);
-            options['before-interactive-callback']();
-          }
-        }, 50);
+        setTimeout(
+          () => {
+            if (outcome === 'pass') options.callback(token);
+            if (outcome === 'error') options['error-callback']('300010');
+            if (outcome === 'unsupported') options['unsupported-callback']();
+            if (outcome.endsWith('puzzle')) {
+              const puzzle = document.createElement('button');
+              puzzle.textContent = 'Verify you are human';
+              puzzle.style.cssText = 'width: 300px; height: 65px';
+              puzzle.onclick = () => options.callback(token);
+              box.append(puzzle);
+              options['before-interactive-callback']();
+            }
+          },
+          outcome === 'late-puzzle' ? 1_000 : 50,
+        );
         return id;
       },
       remove: (id: string) => boxes.get(id)?.replaceChildren(),
@@ -147,6 +153,66 @@ test('Escape gives up on the puzzle', async ({ page }) => {
   await page.keyboard.press('Escape');
   await expect(page.getByText(FAILED)).toBeVisible();
   await expect(page.locator('.captcha')).toHaveCount(0);
+});
+
+test('Play solo ends a check that was still running', async ({ page }) => {
+  const { tokens, calls } = await serve(page, 'late-puzzle');
+  await openDuel(page);
+  await button(page, 'Find a match').click();
+  await expect(page.locator('.captcha')).toHaveCount(1);
+  await button(page, 'Play solo').click();
+  await expect(page.locator('.captcha')).toHaveCount(0);
+  await page.waitForTimeout(1_500);
+  await expect(puzzle(page)).toHaveCount(0);
+  expect(tokens).toEqual([]);
+  expect(calls).toEqual([]);
+});
+
+test('going home ends the check for a private room', async ({ page }) => {
+  const { tokens, calls } = await serve(page, 'late-puzzle');
+  await openDuel(page);
+  await createRoom(page);
+  await expect(page.locator('.captcha')).toHaveCount(1);
+  await page.getByRole('banner').getByRole('button').click();
+  await expect(button(page, 'Duel')).toBeVisible();
+  await expect(page.locator('.captcha')).toHaveCount(0);
+  await page.waitForTimeout(1_500);
+  await expect(puzzle(page)).toHaveCount(0);
+  expect(tokens).toEqual([]);
+  expect(calls).toEqual([]);
+});
+
+test('a room made after a search was cancelled is all that is asked for', async ({ page }) => {
+  const { calls } = await serve(page, 'late-puzzle', 'pass');
+  await openDuel(page);
+  await button(page, 'Find a match').click();
+  await expect(page.locator('.captcha')).toHaveCount(1);
+  await button(page, 'Cancel').click();
+  await createRoom(page);
+  await expect(signedIn(page)).toBeVisible();
+  await page.waitForTimeout(1_500);
+  expect(calls).toEqual(['duel_create_room']);
+});
+
+test('a search that can make no guest gives up instead of checking again', async ({ page }) => {
+  const { scripts } = await serve(page, 'pass');
+  let signUps = 0;
+  await page.route('https://*.supabase.co/auth/v1/signup*', (route) => {
+    if (route.request().method() === 'OPTIONS') return route.fallback();
+    signUps++;
+    return route.fulfill({
+      status: 429,
+      headers: { 'access-control-allow-origin': '*' },
+      json: { code: 429, error_code: 'over_request_rate_limit', msg: 'Too many' },
+    });
+  });
+  await openDuel(page);
+  await button(page, 'Find a match').click();
+  await expect(page.getByText('Duels are unavailable right now')).toBeVisible();
+  await expect(button(page, 'Find a match')).toBeVisible();
+  await page.waitForTimeout(1_500);
+  expect(signUps).toBe(1);
+  expect(scripts).toHaveLength(1);
 });
 
 test('a check without an answer ends after two minutes', async ({ page }) => {

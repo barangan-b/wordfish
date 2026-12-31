@@ -11,7 +11,7 @@ import {
   test,
   typeReady,
 } from './duels.ts';
-import { button, guess, row } from './helpers.ts';
+import { button, row } from './helpers.ts';
 
 // One at a time, or players of two tests would find each other.
 test.describe.configure({ mode: 'default' });
@@ -128,6 +128,58 @@ test('Cancel before the server answers leaves no search behind', async ({ browse
   answer();
   await left;
   await expectNobodyWaits(maya);
+});
+
+test('Cancel leaves no search behind when the answer gets lost', async ({ browser }) => {
+  const [alex, maya] = await Promise.all([openDuel(browser), openDuel(browser)]);
+  let lose = () => {};
+  const held = new Promise<void>((done) => {
+    lose = done;
+  });
+  const reached = new Promise<void>((done) => {
+    alex.route('**/duel_find_match', async (route: Route) => {
+      await route.fetch();
+      done();
+      await held;
+      await route.abort();
+    });
+  });
+  await findMatch(alex);
+  await reached;
+  await button(alex, 'Cancel').click();
+  await expect(startScreen(alex)).toBeVisible();
+  const left = alex.waitForResponse('**/duel_leave');
+  lose();
+  await left;
+  await expectNobodyWaits(maya);
+});
+
+test('a server that is down from the start is not searched forever', async ({ browser }) => {
+  const page = await openDuel(browser);
+  await page.route('**/duel_find_match', (route) => route.abort());
+  await findMatch(page);
+  await expect(page.getByText('Duels are unavailable right now')).toBeVisible();
+  await expect(startScreen(page)).toBeVisible();
+});
+
+test('a link from a friend goes before a search that is still open', async ({ browser }) => {
+  const [alex, maya, noah] = await Promise.all([
+    openDuel(browser),
+    openDuel(browser),
+    openDuel(browser),
+  ]);
+  const code = await createRoom(alex);
+  await findMatch(maya);
+  await expect(looking(maya)).toBeVisible();
+  // She never typed a name, so she is asked for one first.
+  await maya.goto(`/?join=${code}`);
+  await expect(maya.getByRole('heading', { name: 'Join a private room' })).toBeVisible();
+  // Nobody meets the search she gave up.
+  await expectNobodyWaits(noah);
+  await nameField(maya).fill('Maya');
+  await button(maya, 'Join').click();
+  await expect(gettingReady(alex)).toBeVisible();
+  await expect(maya.getByRole('group', { name: 'Alex', exact: true })).toBeVisible();
 });
 
 test('Play solo ends the search and opens the solo game', async ({ browser }) => {
@@ -280,6 +332,7 @@ for (const [width, height] of [
     await roundIsOpen(alex, 1);
     expect(await isTooWide(alex)).toBe(false);
     await expect(button(alex, 'Enter')).toBeInViewport({ ratio: 1 });
-    await guess(alex, 'crane');
+    // Lets the requests on their way finish before the browser closes.
+    await alex.unrouteAll({ behavior: 'wait' });
   });
 }

@@ -1,4 +1,4 @@
-import { type FormEvent, useRef, useState } from 'react';
+import { type FormEvent, useEffect, useRef, useState } from 'react';
 import { HomeTitle } from '../components/HomeTitle.tsx';
 import { ModePicker } from '../components/ModePicker.tsx';
 import type { DuelApi } from './api.ts';
@@ -38,6 +38,9 @@ export function StartScreen({
   const [isHard, setIsHard] = useState(false);
   const [problem, setProblem] = useState<Problem>({ field: 'none', text: notice });
   const [isBusy, setIsBusy] = useState(false);
+  /** Calls off the request that is on its way, for a player who goes home meanwhile. */
+  const giveUp = useRef<AbortController>(null);
+  useEffect(() => () => giveUp.current?.abort(), []);
   const nameInput = useRef<HTMLInputElement>(null);
   const codeInput = useRef<HTMLInputElement>(null);
 
@@ -54,11 +57,12 @@ export function StartScreen({
     }
   };
 
-  const enter = async (request: () => Promise<DuelReply>) => {
+  const enter = async (request: (signal: AbortSignal) => Promise<DuelReply>) => {
     if (isBusy) return;
     setIsBusy(true);
     setProblem({ field: 'none', text: '' });
-    const reply = await request().catch(() => null);
+    giveUp.current = new AbortController();
+    const reply = await request(giveUp.current.signal).catch(() => null);
     setIsBusy(false);
     // A player who is already in a match goes back to it, whatever they asked for.
     if (reply?.match) onMatch(reply.match, name.trim());
@@ -68,7 +72,7 @@ export function StartScreen({
 
   const join = (event: FormEvent) => {
     event.preventDefault();
-    enter(() => api.joinRoom(code, name.trim()));
+    enter((signal) => api.joinRoom(code, name.trim(), signal));
   };
 
   const edit = (change: () => void) => {
@@ -115,7 +119,7 @@ export function StartScreen({
             <button
               type="button"
               className="action"
-              onClick={() => enter(() => api.createRoom(name.trim(), isHard))}
+              onClick={() => enter((signal) => api.createRoom(name.trim(), isHard, signal))}
             >
               Create a private room
             </button>

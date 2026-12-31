@@ -5,13 +5,14 @@ import type { DuelReply } from './types.ts';
 
 /**
  * How the app talks to the server that judges duels. Every call rejects when the server can't be
- * reached, and resolves with a `problem` when it said no.
+ * reached, and resolves with a `problem` when it said no. `giveUp` calls a request off for as long as
+ * it wasn't sent, such as during the captcha. After that the answer still comes.
  */
 export interface DuelApi {
-  createRoom(name: string, isHard: boolean): Promise<DuelReply>;
-  joinRoom(code: string, name: string): Promise<DuelReply>;
+  createRoom(name: string, isHard: boolean, giveUp?: AbortSignal): Promise<DuelReply>;
+  joinRoom(code: string, name: string, giveUp?: AbortSignal): Promise<DuelReply>;
   /** Joins a stranger who waits, or waits for one. Asking again keeps the place in line. */
-  findMatch(isHard: boolean): Promise<DuelReply>;
+  findMatch(isHard: boolean, giveUp?: AbortSignal): Promise<DuelReply>;
   /** The match to go back to after the app was closed. */
   current(): Promise<DuelReply>;
   getMatch(id: string): Promise<DuelReply>;
@@ -44,9 +45,9 @@ export function duelBackend(): DuelApi {
       // While developing, each tab is its own player, so two tabs can duel.
       return connect(import.meta.env.DEV ? sessionStorage : undefined);
     },
-    async () => {
+    async (signal) => {
       const { askCaptcha } = await import('./captcha.ts');
-      return askCaptcha(DUEL_PROJECT.captchaKey);
+      return askCaptcha(DUEL_PROJECT.captchaKey, signal);
     },
   );
   return backend;

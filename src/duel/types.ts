@@ -78,3 +78,7 @@ export interface DuelGuess {
   /** One digit per letter: 0 not in the word, 1 wrong spot, 2 right spot. */
   colors: string;
 }
+
+/** Whether this is a player who still waits for a stranger. */
+export const isSearch = ({ status, isPublic, them }: DuelView): boolean =>
+  status === 'waiting' && isPublic && !them;

@@ -35,9 +35,11 @@ function turnstile(): Promise<Turnstile> {
 
 /**
  * Asks Cloudflare whether a person is playing, and returns the proof for one sign-in. Most people
- * see nothing. For the others a popup opens with something to click.
+ * see nothing. For the others a popup opens with something to click. `signal` calls it off, so the
+ * popup can't open over another screen.
  */
-export async function askCaptcha(siteKey: string): Promise<string> {
+export async function askCaptcha(siteKey: string, signal: AbortSignal): Promise<string> {
+  signal.throwIfAborted();
   const dialog = document.createElement('dialog');
   dialog.className =
     'captcha m-auto w-fit max-w-full border-2 border-line bg-panel p-1.5 text-ink backdrop:bg-black/60';
@@ -59,6 +61,7 @@ export async function askCaptcha(siteKey: string): Promise<string> {
       const fail = (reason: string) => reject(new Error(`The captcha ${reason}`));
       timer = setTimeout(() => fail('took too long'), TIMEOUT);
       dialog.onclose = () => fail('was closed');
+      signal.addEventListener('abort', () => fail('was called off'), { once: true });
       turnstile().then((api) => {
         // Given up on while the script was loading.
         if (!dialog.isConnected) return;

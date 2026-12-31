@@ -553,8 +553,8 @@ begin
   select * into v_open from duel.matches m where m.id = v_target;
   if v_open.status = 'playing' then
     return duel.reply(v_open.id, duel.seat_of(v_open.id, v_user), 'already-playing');
-  elsif v_open.is_public
-    and exists (select 1 from duel.players p where p.match_id = v_open.id and p.seat = 2) then
+  elsif exists (select 1 from duel.players p where p.match_id = v_open.id and p.seat = 2) then
+    -- Paired already, or with a friend while another tab was still searching.
     return duel.reply(v_open.id, duel.seat_of(v_open.id, v_user));
   end if;
 
@@ -967,6 +967,8 @@ begin
     select m.id into v_next from duel.matches m
     where m.id = v_next and m.status = 'waiting' for update;
     if v_next is not null then
+      update duel.players p set has_left = true
+      where p.match_id = v_next and p.user_id = duel.caller();
       perform duel.finish(v_next, null, 'cancelled');
     end if;
   end if;

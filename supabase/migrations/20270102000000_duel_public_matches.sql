@@ -243,8 +243,8 @@ begin
   select * into v_open from duel.matches m where m.id = v_target;
   if v_open.status = 'playing' then
     return duel.reply(v_open.id, duel.seat_of(v_open.id, v_user), 'already-playing');
-  elsif v_open.is_public
-    and exists (select 1 from duel.players p where p.match_id = v_open.id and p.seat = 2) then
+  elsif exists (select 1 from duel.players p where p.match_id = v_open.id and p.seat = 2) then
+    -- Paired already, or with a friend while another tab was still searching.
     return duel.reply(v_open.id, duel.seat_of(v_open.id, v_user));
   end if;
 
@@ -325,6 +325,41 @@ begin
       end if;
     end if;
   end if;
+end
+$$;
+
+/* Ends the match for both, closes a waiting room, or goes home after the result. */
+create or replace function duel.leave(p_match uuid) returns jsonb
+language plpgsql security definer set search_path = ''
+as $$
+declare
+  v_seat smallint := duel.require_seat(p_match);
+  v_status text;
+  v_next uuid;
+begin
+  -- Guests first, as in duel.rematch, because this may close the next match too.
+  perform duel.lock_guest(u.user_id)
+  from (select p.user_id from duel.players p where p.match_id = p_match order by p.user_id) u;
+  perform duel.enter(p_match);
+  update duel.players p set has_left = true, wants_rematch = false
+  where p.match_id = p_match and p.seat = v_seat;
+  select m.status, m.next_match_id into v_status, v_next from duel.matches m where m.id = p_match;
+  if v_status = 'playing' then
+    perform duel.finish(p_match, (3 - v_seat)::smallint, 'left');
+  elsif v_status = 'waiting' then
+    perform duel.finish(p_match, null, 'cancelled');
+  else
+    perform duel.changed(p_match);
+    -- The other player may have accepted a rematch just before, and would wait for nobody.
+    select m.id into v_next from duel.matches m
+    where m.id = v_next and m.status = 'waiting' for update;
+    if v_next is not null then
+      update duel.players p set has_left = true
+      where p.match_id = v_next and p.user_id = duel.caller();
+      perform duel.finish(v_next, null, 'cancelled');
+    end if;
+  end if;
+  return duel.reply(p_match, v_seat);
 end
 $$;
 

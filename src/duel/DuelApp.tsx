@@ -7,7 +7,7 @@ import { NO_ANSWER, problemText } from './problems.ts';
 import { mayStillPlay, rememberDuel } from './resume.ts';
 import { SearchScreen } from './SearchScreen.tsx';
 import { StartScreen } from './StartScreen.tsx';
-import type { DuelView } from './types.ts';
+import { type DuelView, isSearch } from './types.ts';
 
 /** How often to look for the open match while the server can't be reached. */
 const RETRY_EVERY = 1_000;
@@ -44,9 +44,9 @@ export default function DuelApp(props: DuelAppProps) {
         onInviteHandled();
       }
       rememberDuel(next);
-      const isSearch = next?.status === 'waiting' && next.isPublic && !next.them;
-      setSearch(isSearch ? { isHard: next.isHard, notice: '' } : null);
-      setMatch(isSearch ? null : next);
+      const mustSearch = next !== null && isSearch(next);
+      setSearch(mustSearch ? { isHard: next.isHard, notice: '' } : null);
+      setMatch(mustSearch ? null : next);
     },
     [onInviteHandled],
   );
@@ -60,7 +60,11 @@ export default function DuelApp(props: DuelAppProps) {
     const look = async () => {
       const reply = await api.current().catch(() => null);
       if (isGone) return;
-      if (reply && invite && (!reply.match || reply.match.status === 'finished')) {
+      const last = reply?.match;
+      if (reply && invite && (!last || last.status === 'finished' || isSearch(last))) {
+        // A friend goes before strangers.
+        if (last && isSearch(last)) await api.leave(last.id).catch(() => {});
+        if (isGone) return;
         if (settings.duelName) {
           const joined = await api.joinRoom(invite, settings.duelName).catch(() => null);
           if (isGone) return;
@@ -122,8 +126,8 @@ export default function DuelApp(props: DuelAppProps) {
         isHard={search.isHard}
         notice={search.notice}
         onMatch={open}
-        onProblem={(problem) => {
-          setNotice(problemText(problem));
+        onFail={(reason) => {
+          setNotice(reason);
           open(null);
         }}
         onCancel={() => open(null)}

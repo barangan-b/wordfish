@@ -185,6 +185,16 @@ describe('strangers', () => {
   });
 });
 
+test('a search left open elsewhere does not close the room of a friend', async () => {
+  const [alex, maya] = [guest(), guest()];
+  const room = matchOf(await create(db, alex));
+  await search(maya);
+  await join(db, maya, room.code);
+  // Her other tab asks again.
+  expect((await search(maya)).id).toBe(room.id);
+  expect((await see(alex, room.id)).status).toBe('waiting');
+});
+
 describe('the ready check', () => {
   test('gives strangers 20 seconds', async () => {
     const { alex, maya, id } = await pair();
@@ -233,6 +243,21 @@ describe('the ready check', () => {
     const mine = await see(alex, id);
     expect(mine).toMatchObject({ result: { reason: 'cancelled' }, them: { hasLeft: true } });
     expect(await search(alex)).toMatchObject({ status: 'waiting', them: null });
+  });
+
+  test('tells who left when a rematch is called off', async () => {
+    const { alex, maya, id } = await startPublicMatch(db);
+    await db.sql.query("select duel.finish($1, 1::smallint, 'points')", [id]);
+    await db.call(alex, 'duel_rematch', { match_id: id });
+    const { nextMatchId } = matchOf(await db.call(maya, 'duel_rematch', { match_id: id }));
+    // Alex goes home without having heard of the new match.
+    await leave(alex, id);
+    const theirs = await see(maya, nextMatchId ?? '');
+    expect(theirs).toMatchObject({
+      result: { reason: 'cancelled' },
+      me: { hasLeft: false },
+      them: { hasLeft: true },
+    });
   });
 
   test('is limited in a rematch too', async () => {

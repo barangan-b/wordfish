@@ -2,8 +2,9 @@ import { useEffect, useRef, useState } from 'react';
 import { HomeTitle } from '../components/HomeTitle.tsx';
 import { Water } from '../components/Water.tsx';
 import type { DuelApi } from './api.ts';
+import { NO_ANSWER, problemText } from './problems.ts';
 import { rememberDuel } from './resume.ts';
-import type { DuelView, ProblemCode } from './types.ts';
+import { type DuelView, isSearch } from './types.ts';
 
 /** How often to try again while the server can't be reached. */
 const RETRY_EVERY = 1_000;
@@ -16,7 +17,8 @@ interface SearchScreenProps {
   /** Why the player is searching again, or empty. */
   notice: string;
   onMatch: (match: DuelView) => void;
-  onProblem: (problem: ProblemCode) => void;
+  /** It can't search, for this reason. */
+  onFail: (reason: string) => void;
   onCancel: () => void;
   onSolo: () => void;
   onHome: () => void;
@@ -24,7 +26,7 @@ interface SearchScreenProps {
 
 /** Looks for a stranger to play against until there is one, or the player stops. */
 export function SearchScreen(props: SearchScreenProps) {
-  const { api, isHard, notice, onMatch, onProblem, onCancel, onSolo, onHome } = props;
+  const { api, isHard, notice, onMatch, onFail, onCancel, onSolo, onHome } = props;
   const [isConnected, setIsConnected] = useState(true);
   const [isQuiet, setIsQuiet] = useState(false);
   /** The search on the server, once it has answered. */
@@ -40,6 +42,8 @@ export function SearchScreen(props: SearchScreenProps) {
   useEffect(() => {
     let isGone = false;
     let isAsking = false;
+    let hasAnswered = false;
+    const giveUp = new AbortController();
     /** Something changed while the last request was on its way. */
     let isStale = false;
     let timer: ReturnType<typeof setTimeout>;
@@ -63,17 +67,24 @@ export function SearchScreen(props: SearchScreenProps) {
       clearTimeout(timer);
       isAsking = true;
       isStale = false;
-      const reply = await api.findMatch(isHard).catch(() => null);
+      const reply = await api.findMatch(isHard, giveUp.signal).catch(() => null);
       isAsking = false;
       if (isStopped.current) {
         // The player stopped before the answer came, and nobody should wait for them.
-        if (reply?.match) api.leave(reply.match.id).catch(() => {});
+        const { match } = reply ?? (await api.current().catch(() => null)) ?? {};
+        if (match && (reply || isSearch(match))) api.leave(match.id).catch(() => {});
         return;
       }
       if (isGone) return;
+      if (!reply && !hasAnswered && navigator.onLine !== false) {
+        // It never worked, so trying on would look like waiting for a player.
+        onFail(NO_ANSWER);
+        return;
+      }
+      hasAnswered ||= reply !== null;
       setIsConnected(reply !== null);
       if (reply && !reply.match) {
-        if (reply.problem) onProblem(reply.problem);
+        onFail(reply.problem ? problemText(reply.problem) : NO_ANSWER);
         return;
       }
       if (reply?.match?.them) {
@@ -92,6 +103,7 @@ export function SearchScreen(props: SearchScreenProps) {
     window.addEventListener('online', ask);
     return () => {
       isGone = true;
+      giveUp.abort();
       searchId.current = '';
       clearTimeout(timer);
       stopListening();

@@ -13,16 +13,26 @@ const CAPTCHA_FAILED: DuelReply = { match: null, problem: 'captcha-failed' };
 /** Waits for something that may take a while without it counting as a slow server. */
 type Untimed = <T>(work: Promise<T>) => Promise<T>;
 
+/** One guest being made, for everyone who asked for something meanwhile. */
+interface SignIn {
+  token: Promise<string | null>;
+  done: Promise<DuelReply | null>;
+  /** How many still want it. */
+  waiting: number;
+  /** Ends the captcha, if it is still running. */
+  callOff: () => void;
+}
+
 /**
  * Plays through Supabase. `load` gets the library, which is too big for the first download.
  * `captcha` gets the proof that a new guest is a person.
  */
 export function createSupabaseApi(
   load: () => Promise<SupabaseClient>,
-  captcha: () => Promise<string>,
+  captcha: (signal: AbortSignal) => Promise<string>,
 ): DuelApi {
   let loading: Promise<SupabaseClient> | undefined;
-  let signingIn: { token: Promise<unknown>; done: Promise<DuelReply | null> } | undefined;
+  let signingIn: SignIn | undefined;
   /** Done once the last live channel is gone. The library can't open a second one before. */
   let closing: Promise<unknown> = Promise.resolve();
 
@@ -34,20 +44,52 @@ export function createSupabaseApi(
     return loading;
   }
 
+  function startSignIn(client: SupabaseClient): SignIn {
+    const stop = new AbortController();
+    let isChecked = false;
+    const end = () => {
+      if (signingIn === started) signingIn = undefined;
+    };
+    const token = captcha(stop.signal)
+      .catch(() => null)
+      .finally(() => {
+        isChecked = true;
+      });
+    const done = token.then((captchaToken) => {
+      if (stop.signal.aborted) return null;
+      return makeGuest(client, captchaToken);
+    });
+    done.then(end, end);
+    const callOff = () => {
+      // Too late to stop, but the guest is of use to the next one.
+      if (isChecked) return;
+      end();
+      stop.abort();
+    };
+    const started: SignIn = { token, done, waiting: 0, callOff };
+    return started;
+  }
+
   /** Makes a guest, or returns why it can't. Calls at the same moment share it. */
-  async function signIn(client: SupabaseClient, untimed: Untimed): Promise<DuelReply | null> {
-    if (!signingIn) {
-      const token = captcha().catch(() => null);
-      const done = token
-        .then((captchaToken) => makeGuest(client, captchaToken))
-        .finally(() => {
-          signingIn = undefined;
-        });
-      signingIn = { token, done };
+  async function signIn(
+    client: SupabaseClient,
+    untimed: Untimed,
+    giveUp?: AbortSignal,
+  ): Promise<DuelReply | null> {
+    giveUp?.throwIfAborted();
+    signingIn ??= startSignIn(client);
+    const mine = signingIn;
+    mine.waiting++;
+    const leave = () => {
+      if (--mine.waiting === 0) mine.callOff();
+    };
+    giveUp?.addEventListener('abort', leave, { once: true });
+    try {
+      await untimed(mine.token);
+      return await mine.done;
+    } finally {
+      giveUp?.removeEventListener('abort', leave);
     }
-    const { token, done } = signingIn;
-    await untimed(token);
-    return done;
   }
 
   async function makeGuest({ auth }: SupabaseClient, captchaToken: string | null) {
@@ -72,6 +114,7 @@ export function createSupabaseApi(
     args: object,
     signal: AbortSignal,
     untimed: Untimed,
+    giveUp?: AbortSignal,
   ): Promise<DuelReply> {
     const client = await library();
     const { data: saved, error: lost } = await client.auth.getSession();
@@ -80,12 +123,13 @@ export function createSupabaseApi(
       const reply = withoutGuest(name, args);
       if (reply) return reply;
       signal.throwIfAborted();
-      const problem = await signIn(client, untimed);
+      const problem = await signIn(client, untimed, giveUp);
       if (problem) return problem;
     }
 
     const send = async () => {
       signal.throwIfAborted();
+      giveUp?.throwIfAborted();
       return client.rpc(name, args).abortSignal(signal);
     };
     let answer = await send();
@@ -98,7 +142,7 @@ export function createSupabaseApi(
         const reply = withoutGuest(name, args);
         if (reply) return reply;
         signal.throwIfAborted();
-        const problem = await signIn(client, untimed);
+        const problem = await signIn(client, untimed, giveUp);
         if (problem) return problem;
         answer = await send();
       }
@@ -113,7 +157,7 @@ export function createSupabaseApi(
     return data as DuelReply;
   }
 
-  function call(name: string, args: object = {}): Promise<DuelReply> {
+  function call(name: string, args: object = {}, giveUp?: AbortSignal): Promise<DuelReply> {
     const stop = new AbortController();
     return new Promise((resolve, reject) => {
       let timer: ReturnType<typeof setTimeout>;
@@ -131,27 +175,27 @@ export function createSupabaseApi(
         start();
         return result;
       };
-      ask(name, args, stop.signal, untimed)
+      ask(name, args, stop.signal, untimed, giveUp)
         .then(resolve, reject)
         .finally(() => clearTimeout(timer));
     });
   }
 
   return {
-    createRoom: (name, isHard) =>
-      call('duel_create_room', {
-        player_name: name,
-        is_hard: isHard,
-        list_version: wordListVersion,
-      }),
-    joinRoom: (code, name) =>
-      call('duel_join_room', {
-        room_code: code,
-        player_name: name,
-        list_version: wordListVersion,
-      }),
-    findMatch: (isHard) =>
-      call('duel_find_match', { is_hard: isHard, list_version: wordListVersion }),
+    createRoom: (name, isHard, giveUp) =>
+      call(
+        'duel_create_room',
+        { player_name: name, is_hard: isHard, list_version: wordListVersion },
+        giveUp,
+      ),
+    joinRoom: (code, name, giveUp) =>
+      call(
+        'duel_join_room',
+        { room_code: code, player_name: name, list_version: wordListVersion },
+        giveUp,
+      ),
+    findMatch: (isHard, giveUp) =>
+      call('duel_find_match', { is_hard: isHard, list_version: wordListVersion }, giveUp),
     current: () => call('duel_current'),
     getMatch: (id) => call('duel_get_match', { match_id: id }),
     submitGuess: (id, round, turn, word) =>

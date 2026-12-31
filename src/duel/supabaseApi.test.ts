@@ -6,7 +6,7 @@ import { connect } from './supabaseClient.ts';
 
 const REPLY = { match: null };
 const never = new Promise<never>(() => {});
-const captcha = vi.fn(async () => 'token');
+const captcha = vi.fn(async (_: AbortSignal) => 'token');
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -132,6 +132,65 @@ describe('calls', () => {
     const reply = { match: null, problem: 'room-full' };
     const client = fakeClient({ answers: [{ data: reply, status: 200 }] });
     expect(await createSupabaseApi(client.load, captcha).joinRoom('BCDFG', 'Ben')).toEqual(reply);
+  });
+
+  /** A captcha that a person takes their time for. */
+  function slowCaptcha() {
+    let pass = (_token: string) => {};
+    captcha.mockImplementationOnce(
+      (signal) =>
+        new Promise((resolve, reject) => {
+          pass = resolve;
+          signal.addEventListener('abort', () => reject(signal.reason));
+        }),
+    );
+    return { pass: () => pass('token') };
+  }
+
+  test('given up during the captcha end it, and send nothing', async () => {
+    const client = fakeClient({ hasGuest: false });
+    const api = createSupabaseApi(client.load, captcha);
+    slowCaptcha();
+    const giveUp = new AbortController();
+    const search = api.findMatch(false, giveUp.signal);
+    search.catch(() => {});
+    await settle();
+    expect(captcha).toHaveBeenCalledTimes(1);
+    giveUp.abort();
+    await expect(search).rejects.toThrow();
+    expect(captcha.mock.calls[0][0].aborted).toBe(true);
+    expect(client.auth.signInAnonymously).not.toHaveBeenCalled();
+    expect(client.rpc).not.toHaveBeenCalled();
+    // The next one starts afresh.
+    await api.createRoom('Ana', false);
+    expect(captcha).toHaveBeenCalledTimes(2);
+    expect(client.rpc.mock.calls.map(([name]) => name)).toEqual(['duel_create_room']);
+  });
+
+  test('given up leave the captcha to others who wait for it', async () => {
+    const client = fakeClient({ hasGuest: false });
+    const api = createSupabaseApi(client.load, captcha);
+    const { pass } = slowCaptcha();
+    const giveUp = new AbortController();
+    const search = api.findMatch(false, giveUp.signal);
+    search.catch(() => {});
+    const room = api.createRoom('Ana', false);
+    await settle();
+    giveUp.abort();
+    pass();
+    await room;
+    await expect(search).rejects.toThrow();
+    expect(captcha).toHaveBeenCalledTimes(1);
+    expect(client.rpc.mock.calls.map(([name]) => name)).toEqual(['duel_create_room']);
+  });
+
+  test('given up once they were sent still get their answer', async () => {
+    const client = fakeClient();
+    const giveUp = new AbortController();
+    const search = createSupabaseApi(client.load, captcha).findMatch(false, giveUp.signal);
+    await vi.waitFor(() => expect(client.rpc).toHaveBeenCalled());
+    giveUp.abort();
+    expect(await search).toEqual(REPLY);
   });
 
   test('to create, to join and to search sign a new guest in, together only once', async () => {
