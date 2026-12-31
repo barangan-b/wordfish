@@ -7,6 +7,12 @@
     <meta name="description" content="A word game that reviews every guess you make." />
     <link rel="icon" href="/icons/icon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
+    <!-- Known from the start, so the phone doesn't wait for the app to ask for them. -->
+    <link rel="preload" href="/node_modules/@fontsource/barlow-condensed/files/barlow-condensed-latin-600-normal.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="/node_modules/@fontsource/barlow-condensed/files/barlow-condensed-latin-500-normal.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="/src/assets/swordfish.svg" as="image" />
+    <!-- Dark before the styles arrive, instead of a white flash. -->
+    <style>html { background: #06132d; }</style>
     <title>Wordfish</title>
   </head>
   <body>

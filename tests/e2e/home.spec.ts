@@ -110,21 +110,46 @@ test('underwater Home reacts to keyboard and respects motion changes', async ({ 
   await expect(page.locator('.mascot img')).toHaveCSS('animation-name', 'none');
 });
 
-test('solo keeps the same surface and ray speeds as Home', async ({ page }) => {
+test('the water moves on Home without costly effects, and holds still during play', async ({
+  page,
+}) => {
   await page.goto('/');
-  const speeds = () =>
+  const moving = () =>
     page.locator('.water').evaluate((water) =>
-      water
-        .getAnimations({ subtree: true })
-        .filter((a) => a instanceof CSSAnimation && a.animationName !== 'drift')
-        .map((a) => a.effect?.getTiming().duration)
-        .sort(),
+      water.getAnimations({ subtree: true }).map(({ effect }) => {
+        const { target, pseudoElement } = effect as KeyframeEffect;
+        const { maskImage, mixBlendMode, filter } = getComputedStyle(
+          target as Element,
+          pseudoElement,
+        );
+        return [maskImage, mixBlendMode, filter].join();
+      }),
     );
-  await expect(page.locator('.mascot img')).toHaveAttribute('src', /\.svg$/);
-  const home = await speeds();
-  expect(home).toHaveLength(4);
+  // The surface, the ripple, two sets of beams and six bubbles.
+  await expect.poll(moving).toEqual(Array(10).fill('none,normal,none'));
+  await expect(page.locator('.sunbeams')).toHaveCSS('mask-image', 'none');
   await button(page, 'Play solo').click();
-  await expect.poll(speeds).toEqual(home);
+  await expect(page.locator('.water')).toHaveAttribute('data-scene', 'play');
+  await expect.poll(moving).toEqual([]);
+});
+
+test('nothing on Home moves when the swordfish arrives late', async ({ page }) => {
+  let arrive = () => {};
+  const wait = new Promise<void>((done) => {
+    arrive = done;
+  });
+  await page.route('**/swordfish*.svg', async (route) => {
+    await wait;
+    await route.continue();
+  });
+  await page.goto('/', { waitUntil: 'commit' });
+  const play = button(page, 'Play solo');
+  await expect(play).toBeVisible();
+  await page.evaluate(() => document.fonts.ready);
+  const before = await play.boundingBox();
+  arrive();
+  await page.locator('.mascot img').evaluate((img: HTMLImageElement) => img.decode());
+  expect(await play.boundingBox()).toEqual(before);
 });
 
 test('enabled home actions respond to hover', async ({ page }) => {

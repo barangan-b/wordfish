@@ -23,7 +23,8 @@
     "test:live:server": "vitest run --config vitest.live.config.ts",
     "test:live:browser": "playwright test --config playwright.live.config.ts",
     "test:live": "bun run test:live:server && bun run test:live:browser",
-    "build:icons": "node scripts/build-icons.ts"
+    "build:icons": "node scripts/build-icons.ts",
+    "build:water": "node scripts/build-water.ts"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.12",

@@ -559,19 +559,30 @@
   background:
     radial-gradient(ellipse at top, #0d2b51, transparent 62%), linear-gradient(#06132d, #030c22);
 }
+/* Drawn by scripts/build-water.ts. Masks and blending stay out of moving layers, because a phone
+   would work them out again for every frame. */
+.water {
+  --surface: url("./assets/water/surface-tall.webp");
+  --ripple: url("./assets/water/ripple-tall.webp");
+  --beams: url("./assets/water/beams-tall.webp");
+}
+@media (min-aspect-ratio: 1) {
+  .water {
+    --surface: url("./assets/water/surface-wide.webp");
+    --ripple: url("./assets/water/ripple-wide.webp");
+    --beams: url("./assets/water/beams-wide.webp");
+  }
+}
 .water::before,
 .water::after {
   content: "";
   position: absolute;
   inset: 0 -6% 25%;
-  mask-image: linear-gradient(black 10%, transparent);
+  transform-origin: 35% top;
 }
 .water::before {
-  background: url("./assets/surface.webp") 37% top / cover;
+  background: var(--surface) 0 0 / 100% 100%;
   opacity: 0.14;
-}
-.water[data-scene="play"]::after {
-  opacity: 0.07;
 }
 .water[data-scene="home"]::before {
   opacity: 1;
@@ -581,16 +592,16 @@
 }
 .water::after {
   /* A second ripple pattern catches the light where the two crests meet. */
-  background: url("./assets/surface.webp") 37% top / cover;
-  mask-image: linear-gradient(black, transparent 26%);
-  mix-blend-mode: screen;
+  bottom: 80.5%;
+  background: var(--ripple) 0 0 / 100% 100%;
   opacity: 0.32;
-  transform-origin: 35% top;
+}
+.water[data-scene="play"]::after {
+  opacity: 0.07;
 }
 .sunbeams {
   position: absolute;
   inset: 0 -10% 30%;
-  mask-image: linear-gradient(transparent, black 17%, transparent 95%);
 }
 .sunbeams::before,
 .sunbeams::after {
@@ -598,27 +609,10 @@
   position: absolute;
   inset: 0;
   transform-origin: 32% top;
-  /* The sides and bottom can swing into view as the rays turn. */
-  mask-image:
-    linear-gradient(90deg, transparent, black 16%, black 84%, transparent),
-    linear-gradient(black 64%, transparent);
-  mask-composite: intersect;
-  background: conic-gradient(
-    from 140deg at 32% -12%,
-    transparent,
-    #66eaff38 9deg,
-    transparent 15deg,
-    #8fedff1f 18deg,
-    transparent 21deg,
-    transparent 39deg,
-    #63deff3d 47deg,
-    transparent 55deg,
-    #57cfff25 61deg,
-    transparent 64deg
-  );
+  background: var(--beams) 0 0 / 100% 100%;
 }
 .sunbeams::after {
-  transform: rotate(-20deg);
+  rotate: -20deg;
   opacity: 0.5;
 }
 .water[data-scene="play"] .sunbeams {
@@ -700,6 +694,8 @@
 }
 .mascot img {
   width: 100%;
+  /* Keeps its place while the picture loads. */
+  aspect-ratio: 1;
   filter: drop-shadow(0 9px 12px #000e3266);
 }
 @media (orientation: landscape) and (max-height: 540px) {
@@ -740,19 +736,19 @@
   }
 }
 @media (prefers-reduced-motion: no-preference) {
-  .water::before {
-    transform-origin: 35% top;
+  /* Still during play. Anything moving behind the board makes the phone redraw the whole screen all
+     the time, and typing then feels slow. */
+  .water:not([data-scene="play"])::before {
     animation: swell 7s ease-in-out -3s infinite alternate;
   }
-  .water::after {
+  .water:not([data-scene="play"])::after {
     animation: ripple 4.6s ease-in-out -2s infinite alternate;
   }
-  .sunbeams::before {
+  .water:not([data-scene="play"]) .sunbeams::before {
     animation: light 8s ease-in-out -4s infinite alternate;
   }
-  .sunbeams::after {
+  .water:not([data-scene="play"]) .sunbeams::after {
     animation: light 5.5s ease-in-out -1s infinite alternate-reverse;
-    rotate: -20deg;
   }
   .water span {
     animation: drift 18s linear infinite;
