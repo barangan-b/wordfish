@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import { groupRound, groupView } from '../testViews.ts';
-import { gainsIn, ordinal, standings } from './standing.ts';
+import { firstSolver, gainsIn, ordinal, standings } from './standing.ts';
 
 test('leaving counts for more than solving, and solving for more than being away', () => {
   const view = groupView();
@@ -41,4 +41,14 @@ test('everyone has points for the round, also those who won none', () => {
 
 test('places read as people say them', () => {
   expect([1, 2, 3, 4, 10].map(ordinal)).toEqual(['1st', '2nd', '3rd', '4th', '10th']);
+});
+
+test('the first solver has the most points', () => {
+  const view = groupView();
+  const boards = [
+    { seat: 2, colors: ['22222'], points: 2 },
+    { seat: 3, colors: ['22222'], points: 3 },
+  ];
+  expect(firstSolver(view, groupRound({ boards }))?.seat).toBe(3);
+  expect(firstSolver(view, groupRound())).toBeNull();
 });

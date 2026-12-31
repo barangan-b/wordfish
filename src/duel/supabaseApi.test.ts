@@ -408,7 +408,7 @@ describe('live messages', () => {
     expect(client.channels[0]?.options).toEqual({ config: { private: true } });
     client.channels[0]?.report('SUBSCRIBED');
     expect(on.connection.mock.calls).toEqual([[true]]);
-    const guess = { round: 1, seat: 2, turn: 1, colors: '01200', points: null };
+    const guess = { round: 1, seat: 2, turn: 1, colors: '01200', points: null, endsAt: 180_000 };
     client.channels[0]?.send({ payload: { version: 7, id: 'x' } });
     client.channels[0]?.send({ payload: { version: 8, guess, id: 'y' } });
     expect(on.change.mock.calls).toEqual([

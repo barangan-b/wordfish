@@ -122,9 +122,9 @@ An invite link still opens the shorter page with only a name and the code.
 
 ### A round
 
-1. Everyone gets the same word at the same moment, six guesses and 3 minutes. Hard mode applies to everyone in a Hard room.
-2. Solving the word doesn't end the round for the others.
-3. The round ends when everyone who is here has solved it or run out of guesses, or when the 3 minutes are up. It doesn't wait for a player who is away.
+1. Everyone gets the same word at the same moment, six guesses and 3 minutes, which the owner kept for casual players. Hard mode applies to everyone in a Hard room.
+2. Solving the word doesn't end the round for the others. The first to solve it starts the **last call**: the clock drops to 15 seconds for everyone, unless less was left. The others see who solved it below their board. The owner chose this after a first match, in which they solved the word in 16 seconds and then waited 101 seconds. Ending the round at once would give no points to anyone else, so most of a full room would share the last place.
+3. The round ends when everyone who is here has solved it or run out of guesses, or when the time is up. It doesn't wait for a player who is away.
 4. A player who runs out of guesses doesn't see the word until the round ends, because they could tell someone in the same room.
 5. The word and the ranking show for 8 seconds instead of 5, because there is more to read **(proposed)**. Then the next countdown starts.
 

@@ -13,9 +13,9 @@ export function applyGuess(view: GroupView, { version, guess }: ChangeMessage): 
   const board = round.boards.find(({ seat }) => seat === guess.seat);
   if (board?.colors.length !== guess.turn - 1) return null;
 
-  const { colors, points } = guess;
+  const { colors, points, endsAt } = guess;
   const boards = round.boards.map((each) =>
     each === board ? { ...board, colors: [...board.colors, colors], points } : each,
   );
-  return { ...view, version, rounds: view.rounds.with(-1, { ...round, boards }) };
+  return { ...view, version, rounds: view.rounds.with(-1, { ...round, boards, endsAt }) };
 }

@@ -17,6 +17,8 @@ const TEST_SETTINGS: Partial<DuelSettings> = {
   ready_for: '1 second',
   ready_within: '6 seconds',
   group_reveal: '3 seconds',
+  // Longer than in a real match, because a slow computer plays several boards in it.
+  last_call: '45 seconds',
   seat_for: '4 seconds',
 };
 

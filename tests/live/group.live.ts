@@ -139,7 +139,14 @@ test('a guess reaches the others through the live channel', async () => {
       .poll(() => heard.find(({ guess }) => guess), { timeout: 5_000 })
       .toEqual({
         version: expect.any(Number),
-        guess: { round, seat: view.mySeat, turn: 1, colors, points: null },
+        guess: {
+          round,
+          seat: view.mySeat,
+          turn: 1,
+          colors,
+          points: null,
+          endsAt: expect.any(Number),
+        },
       });
   } finally {
     stop();

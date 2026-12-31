@@ -138,6 +138,7 @@ test('nothing sent to a group gives away an open round', async () => {
       turn: expect.any(Number),
       colors: expect.stringMatching(/^[012]{5}$/),
       points: guess.points === null ? null : expect.any(Number),
+      endsAt: expect.any(Number),
     });
   }
 }, 60_000);

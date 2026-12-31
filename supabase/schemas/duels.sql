@@ -30,6 +30,8 @@ create table duel.settings (
   max_players int not null default 10,
   group_rounds int not null default 5,
   group_reveal interval not null default '8 seconds',
+  -- How long the others have left once the first player solves the word.
+  last_call interval not null default '15 seconds',
   -- How long a player who is away keeps their seat in a room that hasn't started.
   seat_for interval not null default '2 minutes',
   -- The word lists loaded into duel.words. Apps with other lists can't play.
@@ -1290,6 +1292,7 @@ declare
   v_colors text[];
   v_score text;
   v_points int;
+  v_ends_at timestamptz;
 begin
   -- The app sends a guess again when it never heard back.
   if exists (
@@ -1334,8 +1337,18 @@ begin
 
   if v_match.kind = 'group' then
     if not duel.end_group_round(p_match) then
+      -- Whoever solves it first shouldn't have to wait long for the others.
+      update duel.rounds r
+      set ends_at = case
+        when v_points = v_match.player_count
+          then least(r.ends_at, v_now + (select s.last_call from duel.settings s))
+        else r.ends_at
+      end
+      where r.match_id = p_match and r.number = p_round
+      returning r.ends_at into v_ends_at;
       perform duel.changed(p_match, jsonb_build_object(
-        'round', p_round, 'seat', p_seat, 'turn', p_turn, 'colors', v_score, 'points', v_points
+        'round', p_round, 'seat', p_seat, 'turn', p_turn, 'colors', v_score, 'points', v_points,
+        'endsAt', duel.ms(v_ends_at)
       ));
     end if;
   elsif v_score = '22222' then

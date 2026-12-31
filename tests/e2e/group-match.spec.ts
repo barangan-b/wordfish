@@ -31,6 +31,9 @@ const keyboard = (page: Page) => page.getByRole('region', { name: 'Keyboard' });
 const message = (page: Page, text: string) => page.locator('.group-message').getByText(text);
 const ranking = (page: Page) => page.getByRole('list', { name: 'Ranking' });
 
+/** In seconds, as the test server has it. */
+const LAST_CALL = 45;
+
 const SIZES = [
   [320, 568],
   [390, 844],
@@ -168,6 +171,29 @@ test('solving shows your place and points, and the word stays secret for the res
   await expect(leo.getByText('Waiting for 1 player', { exact: true })).toBeVisible();
   expect((await leo.content()).toLowerCase()).not.toContain(word);
   await expect(entry(alex, 'Leo, out of guesses')).toBeVisible();
+});
+
+/** What the clock shows, in seconds. */
+const clock = async (page: Page) => {
+  const [minutes, seconds] = (await page.getByRole('timer').innerText()).split(':');
+  return Number(minutes) * 60 + Number(seconds);
+};
+
+test('the first to solve starts the last call for the others', async ({ browser }) => {
+  const { host, others } = await startGroupMatch(browser, ['Alex', 'Maya', 'Leo']);
+  const word = await secretWord(host);
+  const place = () => board(host).boundingBox();
+  const before = await place();
+  expect(await clock(host)).toBeGreaterThan(LAST_CALL);
+  await others[0].guess(word);
+  await expect(host.getByText('Maya solved it', { exact: true })).toBeVisible();
+  await expect.poll(() => clock(host)).toBeLessThanOrEqual(LAST_CALL);
+  await expect(host.getByText(/^Maya solved it. \d+ seconds left. 1 of 3 have/)).toBeAttached();
+  expect(await place()).toEqual(before);
+
+  await play(host, word);
+  await expect(host.getByText('Solved in 1. You came 2nd: +2 points')).toBeVisible();
+  await expect(host.getByText('Maya solved it', { exact: true })).toHaveCount(0);
 });
 
 test('the ranking shows between rounds', async ({ browser }) => {
@@ -311,6 +337,28 @@ test('the list beside the board waits for the tiles too', async ({ browser }) =>
   expect(states.filter(({ hasPoints, hasFlipped }) => hasPoints && !hasFlipped)).toEqual([]);
 });
 
+test('the clock waits for the tiles before it tells that you solved it', async ({ browser }) => {
+  const { host } = await startGroupMatch(browser, ['Alex', 'Maya', 'Leo']);
+  const word = await secretWord(host);
+  const seen = await host.evaluateHandle(() => {
+    const states: { clock: string; hasFlipped: boolean }[] = [];
+    new MutationObserver(() => {
+      const isFlipping = document
+        .querySelector('[aria-label="Guess 1"]')
+        ?.getAnimations({ subtree: true })
+        .some((each) => each.playState === 'running');
+      const clock = document.querySelector('[role="timer"]')?.textContent ?? '';
+      states.push({ clock, hasFlipped: !isFlipping });
+    }).observe(document.body, { childList: true, subtree: true, characterData: true });
+    return states;
+  });
+  await guess(host, word);
+  await expect.poll(() => clock(host)).toBeLessThanOrEqual(LAST_CALL);
+  const early = (await seen.jsonValue()).filter(({ hasFlipped }) => !hasFlipped);
+  expect(early.length).toBeGreaterThan(0);
+  expect(early.filter(({ clock }) => clock.startsWith('0:'))).toEqual([]);
+});
+
 test('with reduced motion nothing moves', async ({ browser }) => {
   const { host, others } = await startGroupMatch(browser, ['Alex', 'Maya', 'Leo'], {
     reducedMotion: 'reduce',
@@ -347,7 +395,7 @@ test('a group match can be played with only a keyboard, and tells who finishes',
   await expect(entry(host, 'Leo, 1 of 6 guesses')).toBeVisible();
   expect(await heard()).not.toContain('Leo');
   await others[0].guess(word);
-  await expect.poll(heard).toContain('Maya solved it. 1 of 3 have finished.');
+  await expect.poll(heard).toMatch(/Maya solved it\. \d+ seconds left\. 1 of 3 have finished\./);
 
   await play(host, word);
   await others[1].guess(word);

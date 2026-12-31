@@ -146,6 +146,8 @@ export interface ChangeMessage {
     colors: string;
     /** Set if it solved the word. */
     points: number | null;
+    /** When the round ends, which the first to solve the word brings closer. */
+    endsAt: number;
   };
 }
 

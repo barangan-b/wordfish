@@ -20,6 +20,7 @@ export type DuelSettings = Record<
   | 'guests_for'
   | 'result_for'
   | 'group_reveal'
+  | 'last_call'
   | 'seat_for',
   string
 > &

@@ -43,7 +43,14 @@ async function runOut(player: string, id: string) {
 /** From the end of one round to the start of the next. */
 const toNextRound = (group: Group) => passGroup(db, group, 11_100);
 /** Lets the open round run out of time. */
-const timeUp = (group: Group) => passGroup(db, group, 180_000);
+async function timeUp(group: Group) {
+  const open = (await get(group.guests[0], group.id)).rounds.length;
+  const isOpen = async () => {
+    const { rounds } = await get(group.guests[0], group.id);
+    return rounds.length === open && rounds[open - 1].endedAt === null;
+  };
+  while (await isOpen()) await passGroup(db, group, 10_000);
+}
 async function finishMatch(group: Group) {
   while ((await get(group.guests[0], group.id)).status === 'playing') {
     await timeUp(group);
@@ -156,21 +163,48 @@ describe('a round', () => {
   test('does not wait for someone who is away', async () => {
     const { id, guests } = await startGroup(db, 3);
     const here = { id, guests: guests.slice(0, 2) };
-    await solve(guests[0], id);
-    await solve(guests[1], id);
+    await runOut(guests[0], id);
+    await runOut(guests[1], id);
     await passGroup(db, here, 19_000);
     expect((await get(guests[0], id)).rounds[0].endedAt).toBeNull();
     await passGroup(db, here, 2_000);
     expect((await get(guests[0], id)).rounds[0].endedAt).not.toBeNull();
   });
 
-  test('ends after 3 minutes, without points for the rest', async () => {
+  test('ends after 3 minutes if nobody solves it', async () => {
     const group = await startGroup(db, 3);
-    await solve(group.guests[1], group.id);
-    await passGroup(db, group, 170_000);
+    const [round] = (await get(group.guests[0], group.id)).rounds;
+    expect(round.endsAt - round.startsAt).toBe(180_000);
+    await passGroup(db, group, 178_000);
     expect((await get(group.guests[0], group.id)).rounds).toHaveLength(1);
+    await passGroup(db, group, 3_000);
+    expect((await get(group.guests[0], group.id)).rounds).toHaveLength(2);
+    expect(await scores(group.guests[0], group.id)).toEqual([0, 0, 0]);
+  });
+
+  test('gives the others 15 seconds after the first solves it', async () => {
+    const group = await startGroup(db, 3);
+    const { id, guests } = group;
+    const before = groupOf(await solve(guests[1], id));
+    const { endsAt } = before.rounds[0];
+    expect((endsAt - before.serverNow) / 1000).toBeCloseTo(15, 0);
+    expect(before.lastsUntil - endsAt).toBe(4 * (8_000 + 3_000 + 180_000));
+
     await passGroup(db, group, 10_000);
-    expect(await scores(group.guests[0], group.id)).toEqual([0, 3, 0]);
+    // The second one doesn't give more time.
+    expect(groupOf(await solve(guests[0], id)).rounds[0]).toMatchObject({ endsAt, myPoints: 2 });
+    expect((await get(guests[2], id)).rounds).toHaveLength(1);
+    await passGroup(db, group, 6_000);
+    expect((await get(guests[2], id)).rounds).toHaveLength(2);
+    expect(await scores(guests[2], id)).toEqual([2, 3, 0]);
+  });
+
+  test('never gets longer when someone solves it near the end', async () => {
+    const group = await startGroup(db, 3);
+    const { id, guests } = group;
+    const { endsAt } = (await get(guests[0], id)).rounds[0];
+    await passGroup(db, group, 170_000);
+    expect(groupOf(await solve(guests[0], id)).rounds[0].endsAt).toBe(endsAt);
   });
 });
 
@@ -213,7 +247,7 @@ describe('the ranking', () => {
     await timeUp(group);
     await toNextRound(group);
     await solve(guests[1], id);
-    await passGroup(db, group, 20_000);
+    await passGroup(db, group, 10_000);
     await solve(guests[0], id);
     await timeUp(group);
     expect(await scores(guests[0], id)).toEqual([7, 7, 0, 0]);
@@ -341,6 +375,7 @@ describe('live messages', () => {
 
   test("a guess tells the others its colors, and that's all", async () => {
     const { id, guests } = await startGroup(db, 3);
+    const { endsAt } = (await get(guests[0], id)).rounds[0];
     const heard = await hear(id, async () => {
       const word = missesFor(await db.currentWord(id))[0];
       await playGroup(db, guests[1], id, word);
@@ -348,14 +383,17 @@ describe('live messages', () => {
     });
     const [first, second] = heard;
     expect(heard).toHaveLength(2);
-    const { colors } = (await get(guests[1], id)).rounds[0].mine[0];
+    const [round] = (await get(guests[1], id)).rounds;
+    const { colors } = round.mine[0];
+    expect(round.endsAt).toBeLessThan(endsAt);
     expect(first).toEqual({
       version: expect.any(Number),
-      guess: { round: 1, seat: 2, turn: 1, colors, points: null },
+      guess: { round: 1, seat: 2, turn: 1, colors, points: null, endsAt },
     });
     expect(second).toEqual({
       version: first.version + 1,
-      guess: { round: 1, seat: 2, turn: 2, colors: '22222', points: 3 },
+      // When the last call is over.
+      guess: { round: 1, seat: 2, turn: 2, colors: '22222', points: 3, endsAt: round.endsAt },
     });
   });
 

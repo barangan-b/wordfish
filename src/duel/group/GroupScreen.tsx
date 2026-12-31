@@ -13,7 +13,15 @@ import { useIsFlipping, useRevealedRow, useSettled } from '../useRevealedRow.ts'
 import { PlayerList } from './PlayerList.tsx';
 import { PlayerStrip } from './PlayerStrip.tsx';
 import { Ranking } from './Ranking.tsx';
-import { count, gainsIn, isFinished, ordinal, type Standing, standings } from './standing.ts';
+import {
+  count,
+  firstSolver,
+  gainsIn,
+  isFinished,
+  ordinal,
+  type Standing,
+  standings,
+} from './standing.ts';
 import type { Group } from './useGroup.ts';
 
 interface GroupScreenProps {
@@ -43,6 +51,9 @@ export function GroupScreen({ group, round, onLeave }: GroupScreenProps) {
 
   const gains = isReveal ? gainsIn(round, view.mySeat) : null;
   const message = isReveal || isWaiting ? messageFor(view, round, others, isReveal) : null;
+  // Solving the word can shorten the round, which would show before the tiles do.
+  const secondsLeft = useSettled(roundClock(phase, round), isFlipping && round.myPoints !== null);
+  const solver = phase.kind === 'playing' && !isWaiting ? firstSolver(view, round) : null;
   const lateClass = isFlipping ? 'after-flip' : '';
   // New points and places would tell how the guess went before its tiles do.
   const list = useSettled({ players: view.players, others, gains }, isFlipping);
@@ -55,7 +66,7 @@ export function GroupScreen({ group, round, onLeave }: GroupScreenProps) {
         <h1>
           Round {round.number} of {view.roundCount}
         </h1>
-        <Timer secondsLeft={roundClock(phase, round)} />
+        <Timer secondsLeft={secondsLeft} />
         <button
           type="button"
           className={`min-h-11 justify-self-end pl-3 text-muted hover:text-ink ${isDecided ? 'invisible' : ''}`}
@@ -90,6 +101,10 @@ export function GroupScreen({ group, round, onLeave }: GroupScreenProps) {
 
       <p role="status" className="group-slot">
         {refusal || (isConnected ? '' : 'Reconnecting')}
+        {!refusal && isConnected && solver && (
+          // `useFinishes` reads it aloud.
+          <span aria-hidden="true">{solver.name} solved it</span>
+        )}
         <span className="sr-only">
           {!refusal && isConnected && announcement(view, phase, round, rows)}
         </span>
@@ -111,7 +126,7 @@ export function GroupScreen({ group, round, onLeave }: GroupScreenProps) {
       <PlayerList {...list} mySeat={view.mySeat} />
 
       <p role="status" className="sr-only">
-        {useFinishes(round.number, others, isDone(round))}
+        {useFinishes(round.number, others, isDone(round), secondsLeft)}
       </p>
       {isLeaving && !isDecided && (
         <QuestionDialog
@@ -168,7 +183,12 @@ function announcement(
 }
 
 /** Who has just finished. Every guess of nine players would drown out the player's own. */
-function useFinishes(round: number, others: Standing[], amDone: boolean): string {
+function useFinishes(
+  round: number,
+  others: Standing[],
+  amDone: boolean,
+  secondsLeft: number,
+): string {
   const finished = others.filter(isFinished);
   const key = `${round} ${finished.map(({ player }) => player.seat)}`;
   const [seen, setSeen] = useState({ key, round, finished, text: '' });
@@ -181,8 +201,13 @@ function useFinishes(round: number, others: Standing[], amDone: boolean): string
     .map(({ player: { name }, state }) =>
       state === 'solved' ? `${name} solved it.` : `${name} is out of guesses.`,
     );
+  const isSolved = (some: Standing[]) => some.some(({ state }) => state === 'solved');
+  const isLastCall = !amDone && !isSolved(before) && isSolved(finished);
+  const hurry = isLastCall ? ` ${count(secondsLeft, 'second')} left.` : '';
   const text =
-    news.length > 0 ? `${news.join(' ')} ${total} of ${others.length + 1} have finished.` : '';
+    news.length > 0
+      ? `${news.join(' ')}${hurry} ${total} of ${others.length + 1} have finished.`
+      : '';
   setSeen({ key, round, finished, text });
   return text;
 }

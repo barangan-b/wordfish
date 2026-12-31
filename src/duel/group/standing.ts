@@ -38,6 +38,14 @@ export const MARKS = { guessing: '', solved: '✓', out: '✕', away: '–', lef
 
 export const isFinished = ({ state }: Standing): boolean => state === 'solved' || state === 'out';
 
+/** Which of the others solved the word first, and so started the last call. */
+export function firstSolver({ players }: GroupView, { boards }: GroupRound): GroupPlayer | null {
+  const [first] = boards
+    .filter(({ points }) => points !== null)
+    .toSorted((a, b) => (b.points ?? 0) - (a.points ?? 0));
+  return players.find(({ seat }) => seat === first?.seat) ?? null;
+}
+
 /** The points that each seat won in a round. */
 export function gainsIn(round: GroupRound, mySeat: number): Map<number, number> {
   const others = round.boards.map(({ seat, points }) => [seat, points ?? 0] as const);
