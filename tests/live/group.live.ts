@@ -1,4 +1,5 @@
 import { afterEach, beforeAll, expect, inject, test } from 'vitest';
+import { gainsIn } from '../../src/duel/group/standing.ts';
 import type { ChangeMessage, DuelReply, GroupView } from '../../src/duel/types.ts';
 import type { Clue } from '../../src/engine/clues.ts';
 import { groupOf, type LiveGuest, leaveOpen, liveGuest, wait } from './guests.ts';
@@ -112,8 +113,12 @@ test('two who solve at the same moment get different points', async () => {
   const views = await Promise.all([alex, maya, leo].map((guest) => look(guest, id)));
   expect(views[0].result).toEqual({ reason: 'rounds' });
   for (const view of views) expect(view.players).toEqual(views[0].players);
-  const [first, second, third] = views[0].players.map(({ score }) => score);
-  expect([first + second, third]).toEqual([5 * races, 0]);
+  // A heartbeat's reply has only the last two rounds.
+  const { players, rounds, mySeat } = groupOf(await alex.api.getMatch(id));
+  expect(rounds).toHaveLength(5);
+  const won = rounds.map((round) => gainsIn(round, mySeat));
+  const total = (seat: number) => won.reduce((sum, gains) => sum + (gains.get(seat) ?? 0), 0);
+  expect(players.map(({ score }) => score)).toEqual(players.map(({ seat }) => total(seat)));
   expect(races).toBeGreaterThanOrEqual(3);
 });
 
