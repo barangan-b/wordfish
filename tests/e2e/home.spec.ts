@@ -93,10 +93,19 @@ test('underwater Home reacts to keyboard and respects motion changes', async ({ 
   await page.goto('/');
   const fish = button(page, 'Make the swordfish swim');
   await expect(fish).toBeVisible();
+  const water = page.locator('.home .water');
+  const motion = () =>
+    water.evaluate((el) =>
+      el
+        .getAnimations({ subtree: true })
+        .map((animation) => (animation as CSSAnimation).animationName),
+    );
+  await expect.poll(motion).toEqual(expect.arrayContaining(['swell', 'ripple', 'light']));
   await fish.press('Space');
   await expect(fish).toHaveAttribute('data-dart', 'true');
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await expect(fish).toHaveCount(0);
+  await expect.poll(motion).toEqual([]);
   await expect(button(page, 'Play solo')).toBeInViewport();
   await expect(page.locator('.mascot img')).toHaveCSS('animation-name', 'none');
 });

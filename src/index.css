@@ -497,15 +497,48 @@
 .water[data-scene="quiet"]::before {
   opacity: 0.35;
 }
-.water[data-scene="home"]::after {
-  background: linear-gradient(
-    116deg,
-    transparent 23%,
-    #53dfff22 27%,
-    transparent 32%,
-    #55daff20 35%,
-    transparent 47%
+.water:not([data-scene="play"])::after {
+  /* A second ripple pattern catches the light where the two crests meet. */
+  background: url("./assets/surface.webp") 37% top / cover;
+  mask-image: linear-gradient(black, transparent 26%);
+  mix-blend-mode: screen;
+  opacity: 0.32;
+  transform-origin: 35% top;
+}
+.sunbeams {
+  position: absolute;
+  inset: 0 -10% 30%;
+  mask-image: linear-gradient(transparent, black 17%, transparent 95%);
+}
+.sunbeams::before,
+.sunbeams::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  transform-origin: 32% top;
+  /* Feather the edges that swing into view on narrow screens. */
+  mask-image: linear-gradient(90deg, transparent, black 16%, black 84%, transparent);
+  background: conic-gradient(
+    from 140deg at 32% -12%,
+    transparent,
+    #66eaff38 9deg,
+    transparent 15deg,
+    #8fedff1f 18deg,
+    transparent 21deg,
+    transparent 39deg,
+    #63deff3d 47deg,
+    transparent 55deg,
+    #57cfff25 61deg,
+    transparent 64deg
   );
+}
+.sunbeams::after {
+  transform: rotate(-20deg);
+  opacity: 0.5;
+}
+.water[data-scene="quiet"] .sunbeams,
+.water[data-scene="quiet"]::after {
+  opacity: 0.12;
 }
 .water span,
 .mascot[data-dart="true"]::before,
@@ -619,8 +652,19 @@
   }
 }
 @media (prefers-reduced-motion: no-preference) {
-  .water[data-scene="home"]::after {
-    animation: light 12s ease-in-out infinite alternate;
+  .water:not([data-scene="play"])::before {
+    transform-origin: 35% top;
+    animation: swell 7s ease-in-out -3s infinite alternate;
+  }
+  .water:not([data-scene="play"])::after {
+    animation: ripple 4.6s ease-in-out -2s infinite alternate;
+  }
+  .sunbeams::before {
+    animation: light 8s ease-in-out -4s infinite alternate;
+  }
+  .sunbeams::after {
+    animation: light 5.5s ease-in-out -1s infinite alternate-reverse;
+    rotate: -20deg;
   }
   .water span {
     animation: drift 18s linear infinite;
@@ -629,6 +673,9 @@
     animation-duration: 24s;
   }
   .water[data-paused="true"] span,
+  .water[data-paused="true"] .sunbeams::before,
+  .water[data-paused="true"] .sunbeams::after,
+  .water[data-paused="true"]::before,
   .water[data-paused="true"]::after {
     animation-play-state: paused;
   }
@@ -651,13 +698,30 @@
   .action:active {
     transform: translateY(2px);
   }
-  @keyframes light {
+  @keyframes swell {
     from {
-      transform: translateX(-5%);
-      opacity: 0.5;
+      transform: translateX(-2%) scaleY(0.94);
     }
     to {
-      transform: translateX(5%);
+      transform: translateX(2%) scaleY(1.07);
+    }
+  }
+  @keyframes ripple {
+    from {
+      transform: translateX(4%) scale(1.09, 1.15) skewX(-6deg);
+    }
+    to {
+      transform: translateX(-4%) scale(1.18, 0.88) skewX(6deg);
+    }
+  }
+  @keyframes light {
+    from {
+      transform: rotate(-8deg);
+      opacity: 0.32;
+    }
+    to {
+      transform: rotate(8deg);
+      opacity: 1;
     }
   }
   @keyframes drift {

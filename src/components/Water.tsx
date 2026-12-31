@@ -17,6 +17,7 @@ export function Water({ scene }: { scene: 'home' | 'quiet' | 'play' }) {
           <span />
           <span />
           <span />
+          <div className="sunbeams" />
         </>
       )}
     </div>
