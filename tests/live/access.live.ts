@@ -35,6 +35,7 @@ test('someone not signed in is refused by every function', async () => {
   const calls: [string, object][] = [
     ['duel_create_room', { player_name: 'Noah', is_hard: false, list_version }],
     ['duel_join_room', { room_code: 'BCDFG', player_name: 'Noah', list_version }],
+    ['duel_find_match', { is_hard: false, list_version }],
     ['duel_current', {}],
     ...aboutMatch(),
   ];
