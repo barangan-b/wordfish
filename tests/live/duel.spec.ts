@@ -1,7 +1,7 @@
 import { expect, type Page } from '@playwright/test';
 import { STATE_LABELS } from '../../src/components/Tile.tsx';
 import type { Clue } from '../../src/engine/clues.ts';
-import { createRoom, joinRoom, openDuel, roundIsOpen, test, typeReady } from '../e2e/duels.ts';
+import { meet, openDuel, roundIsOpen, test, typeReady } from '../e2e/duels.ts';
 import { button, guess, tiles } from '../e2e/helpers.ts';
 import { clueFrom, nextGuess } from './solver.ts';
 
@@ -38,7 +38,7 @@ test('two people play a whole match and a rematch', async ({ browser }) => {
 
   let clues: Clue[] = [];
   await test.step('a friend joins with the code', async () => {
-    await joinRoom(maya, await createRoom(alex));
+    await meet(alex, maya);
     await typeReady(alex, maya);
     await Promise.all([roundIsOpen(alex, 1), roundIsOpen(maya, 1)]);
     clues = await guessLive(clues);

@@ -7,8 +7,8 @@ import { keyStates, type PlayedRow, rowFromColors } from '../game/tiles.ts';
 import { useTyping } from '../game/useTyping.ts';
 import type { Phase } from './clock.ts';
 import { HoldButton } from './HoldButton.tsx';
-import { LeaveDialog } from './LeaveDialog.tsx';
 import { NOT_PEEKING, peekReducer } from './peek.ts';
+import { QuestionDialog } from './QuestionDialog.tsx';
 import { roundWinnerText } from './resultText.ts';
 import { ScoreBar } from './ScoreBar.tsx';
 import type { DuelPlayer, DuelRound } from './types.ts';
@@ -132,7 +132,15 @@ export function MatchScreen({ duel, them, round, onLeave }: MatchScreenProps) {
         {connectionText(isConnected, them)}
       </p>
       {isLeaving && !isDecided && (
-        <LeaveDialog name={them.name} onStay={() => setIsLeaving(false)} onLeave={onLeave} />
+        <QuestionDialog
+          title="Leave the duel?"
+          stay="Keep playing"
+          act="Leave"
+          onStay={() => setIsLeaving(false)}
+          onAct={onLeave}
+        >
+          {them.name} gets the win.
+        </QuestionDialog>
       )}
     </div>
   );

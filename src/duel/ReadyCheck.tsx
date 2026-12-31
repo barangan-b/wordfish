@@ -1,70 +1,19 @@
 import { useEffect, useState } from 'react';
-import { HomeTitle } from '../components/HomeTitle.tsx';
 import { Keyboard } from '../components/Keyboard.tsx';
-import { Water } from '../components/Water.tsx';
 import { WordRow } from '../components/WordRow.tsx';
 import { playedRows, type TileState } from '../game/tiles.ts';
 import { useTyping } from '../game/useTyping.ts';
 import type { DuelPlayer, DuelView } from './types.ts';
 
-interface WaitingRoomProps {
+interface ReadyCheckProps {
   vibration: boolean;
   onReady: (word: string) => Promise<unknown>;
   view: DuelView;
-  isExpired: boolean;
+  them: DuelPlayer;
   /** How long strangers still have to get ready. Null among friends. */
   secondsLeft: number | null;
   isConnected: boolean;
-  /** Replaces an expired code. Says why if that failed. */
-  onRenew: () => Promise<string>;
   onCancel: () => void;
-  onHome: () => void;
-}
-
-/** Before round 1: the code to send, then the ready check once both are in the room. */
-export function WaitingRoom(props: WaitingRoomProps) {
-  const { view, isExpired, isConnected, onRenew, onCancel, onHome } = props;
-  const { them, code, isHard } = view;
-  const [problem, setProblem] = useState('');
-  const renew = async () => {
-    setProblem('');
-    setProblem(await onRenew());
-  };
-
-  // Reaches a host who is in another tab or app.
-  const friend = them?.name;
-  useEffect(() => {
-    if (!friend) return;
-    const title = document.title;
-    document.title = `${friend} is here`;
-    return () => {
-      document.title = title;
-    };
-  }, [friend]);
-
-  if (them) return <ReadyCheck {...props} />;
-
-  return (
-    <div className="mx-auto min-h-dvh max-w-[26rem] px-4 pb-4">
-      <Water scene="quiet" />
-      <header className="-ml-2 py-2">
-        <HomeTitle onHome={onHome} />
-      </header>
-      <main className="flex flex-col items-center gap-3 text-center">
-        <h2 className="text-3xl font-semibold">Private room</h2>
-        <p className="text-muted">{isHard ? 'Hard' : 'Normal'} mode</p>
-        {code && <RoomCode code={code} isExpired={isExpired} onRenew={renew} />}
-        <p role="status" className="text-xl">
-          {isConnected
-            ? problem || (isExpired ? 'That code has expired' : 'Waiting for your friend')
-            : 'Reconnecting'}
-        </p>
-        <button type="button" className="action" onClick={onCancel}>
-          Cancel
-        </button>
-      </main>
-    </div>
-  );
 }
 
 const READY = 'ready';
@@ -78,14 +27,25 @@ function liveColors(typed: string): TileState[] {
 }
 
 /** Both players type READY, so nobody is caught out by round 1. */
-function ReadyCheck(props: WaitingRoomProps) {
-  const { view, onReady, onCancel, vibration, isConnected, secondsLeft } = props;
+export function ReadyCheck(props: ReadyCheckProps) {
+  const { view, them, onReady, onCancel, vibration, isConnected, secondsLeft } = props;
   /** Said once, because a screen reader would talk over the typing if it counted down. */
   const [timeToSay] = useState(secondsLeft);
   const [draft, setDraft] = useState('');
   const [hint, setHint] = useState(TYPE_READY);
   const [isSending, setIsSending] = useState(false);
-  const { me, them } = view;
+  const { me } = view;
+
+  // Reaches a player who is in another tab or app.
+  const { name } = them;
+  useEffect(() => {
+    const title = document.title;
+    document.title = `${name} is here`;
+    return () => {
+      document.title = title;
+    };
+  }, [name]);
+
   const isLocked = me.isReady || isSending;
   const edit = (change: (word: string) => string) => {
     if (isLocked) return;
@@ -111,7 +71,6 @@ function ReadyCheck(props: WaitingRoomProps) {
   };
   useTyping(!isLocked, keys);
 
-  if (!them) return null;
   // Nothing is typed after a reload.
   const word = me.isReady ? READY : draft;
   let status = hint;
@@ -178,65 +137,5 @@ function Readiness({ player, label }: { player: DuelPlayer; label: string }) {
         {text}
       </p>
     </div>
-  );
-}
-
-interface RoomCodeProps {
-  code: string;
-  isExpired: boolean;
-  onRenew: () => void;
-}
-
-function RoomCode({ code, isExpired, onRenew }: RoomCodeProps) {
-  const [isCopied, setIsCopied] = useState(false);
-  useEffect(() => {
-    if (!isCopied) return;
-    const timer = setTimeout(() => setIsCopied(false), 2_000);
-    return () => clearTimeout(timer);
-  }, [isCopied]);
-
-  // Browsers only offer these on a secure address. The code can always be selected by hand.
-  const canCopy = Boolean(navigator.clipboard);
-  const canShare = Boolean(navigator.share);
-  const share = () =>
-    navigator
-      .share({
-        text: `Duel me on Wordfish. The code is ${code}`,
-        url: new URL(`/?join=${code}`, location.origin).href,
-      })
-      // Closing the share sheet counts as a failure too.
-      .catch(() => {});
-
-  return (
-    <>
-      <p
-        data-testid="room-code"
-        className={`select-all text-6xl font-semibold tracking-[0.15em] ${isExpired ? 'text-muted line-through' : ''}`}
-      >
-        {code}
-      </p>
-      {isExpired ? (
-        <button type="button" className="action action-main" onClick={onRenew}>
-          Get a new code
-        </button>
-      ) : (
-        <div className="flex gap-3">
-          {canCopy && (
-            <button
-              type="button"
-              className="action action-main min-w-28"
-              onClick={() => navigator.clipboard.writeText(code).then(() => setIsCopied(true))}
-            >
-              {isCopied ? 'Copied' : 'Copy'}
-            </button>
-          )}
-          {canShare && (
-            <button type="button" className="action" onClick={share}>
-              Share
-            </button>
-          )}
-        </div>
-      )}
-    </>
   );
 }

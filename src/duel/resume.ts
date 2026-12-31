@@ -1,4 +1,4 @@
-import type { DuelView, GroupView } from './types.ts';
+import { type DuelView, type GroupView, isGroup } from './types.ts';
 
 const KEY = 'wordfish-in-duel';
 /** How long the server shows the result to a player who was away. */
@@ -31,7 +31,7 @@ function timeLeft(view: DuelView | GroupView): number {
   const { status, timing, expiresAt, serverNow } = view;
   if (status === 'finished') return 0;
   // A group goes on without a player, who can come back until it ends.
-  if (status === 'playing' && 'lastsUntil' in view) return view.lastsUntil - serverNow;
+  if (status === 'playing' && isGroup(view)) return view.lastsUntil - serverNow;
   if (status === 'playing') return timing.goneAfter;
   return Math.max(timing.goneAfter, expiresAt - serverNow);
 }

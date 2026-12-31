@@ -301,7 +301,7 @@ test('leaving asks first', async ({ browser }) => {
 
   await button(alex, 'Leave').click();
   await dialog.getByRole('button', { name: 'Leave' }).click();
-  await expect(button(alex, 'Create a private room')).toBeVisible();
+  await expect(button(alex, 'Create a room')).toBeVisible();
   await expect(maya.getByRole('timer')).toHaveCount(0);
 });
 

@@ -3,12 +3,11 @@ import { useReviews } from '../worker/useReviews.ts';
 import type { DuelApi } from './api.ts';
 import { duelGames } from './duelGames.ts';
 import { MatchScreen } from './MatchScreen.tsx';
-import { NO_ANSWER, problemText } from './problems.ts';
+import { ReadyCheck } from './ReadyCheck.tsx';
 import { ResultScreen } from './ResultScreen.tsx';
 import { rememberDuel } from './resume.ts';
 import type { DuelView } from './types.ts';
 import { useDuel } from './useDuel.ts';
-import { WaitingRoom } from './WaitingRoom.tsx';
 
 /** How often to try again to open a rematch. */
 const RETRY_EVERY = 1_000;
@@ -28,7 +27,7 @@ interface DuelMatchProps {
 
 const DUEL_OVER = 'That duel is over';
 
-/** One match, from the waiting room to the result. */
+/** One match, from the ready check to the result. */
 export function DuelMatch(props: DuelMatchProps) {
   const { vibration, api, initial, onMatch, onExit, onSearch, onHome } = props;
   const duel = useDuel(api, initial, vibration);
@@ -88,28 +87,21 @@ export function DuelMatch(props: DuelMatchProps) {
     onHome();
   };
 
+  if (!view.them) return null;
   if (phase.kind === 'waiting') {
     return (
-      <WaitingRoom
+      <ReadyCheck
         view={view}
+        them={view.them}
         onReady={duel.ready}
         vibration={vibration}
-        isExpired={phase.isExpired}
         secondsLeft={phase.secondsLeft}
         isConnected={duel.isConnected}
-        onRenew={async () => {
-          const reply = await api.createRoom(view.me.name, view.isHard).catch(() => null);
-          if (reply?.match) onMatch(reply.match);
-          else return (reply?.problem && problemText(reply.problem)) || NO_ANSWER;
-          return '';
-        }}
         onCancel={leave}
-        onHome={goHome}
       />
     );
   }
 
-  if (!view.them) return null;
   const round = phase.kind === 'reveal' ? phase.round : view.rounds.at(-1);
   if (phase.kind === 'result' || !round) {
     return (

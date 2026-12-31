@@ -3,7 +3,7 @@ import {
   clearSearches,
   createRoom,
   findMatch,
-  joinRoom,
+  meet,
   nameField,
   openDuel,
   PHONE,
@@ -84,7 +84,7 @@ test('no name is needed, and a typed one is still there afterwards', async ({ br
   await expect(nameField(page)).toHaveValue('Alex');
   // A newer name counts from then on.
   await createRoom(page, 'Alexa');
-  await button(page, 'Cancel').click();
+  await button(page, 'Leave').click();
   await expect(nameField(page)).toHaveValue('Alexa');
 });
 
@@ -173,13 +173,13 @@ test('a link from a friend goes before a search that is still open', async ({ br
   await expect(looking(maya)).toBeVisible();
   // She never typed a name, so she is asked for one first.
   await maya.goto(`/?join=${code}`);
-  await expect(maya.getByRole('heading', { name: 'Join a private room' })).toBeVisible();
+  await expect(maya.getByRole('heading', { name: 'Join a room' })).toBeVisible();
   // Nobody meets the search she gave up.
   await expectNobodyWaits(noah);
   await nameField(maya).fill('Maya');
   await button(maya, 'Join').click();
-  await expect(gettingReady(alex)).toBeVisible();
-  await expect(maya.getByRole('group', { name: 'Alex', exact: true })).toBeVisible();
+  await expect(maya.getByText('Waiting for the host to start')).toBeVisible();
+  await expect(alex.getByText('2 of 10 players')).toBeVisible();
 });
 
 test('Play solo ends the search and opens the solo game', async ({ browser }) => {
@@ -279,7 +279,7 @@ test('a stranger who cancels sends you back to searching', async ({ browser }) =
 
 test('private rooms have no time limit', async ({ browser }) => {
   const [alex, maya] = await Promise.all([openDuel(browser), openDuel(browser)]);
-  await joinRoom(maya, await createRoom(alex));
+  await meet(alex, maya);
   await expect(gettingReady(alex)).toBeVisible();
   await alex.waitForTimeout(7_000);
   await expect(gettingReady(alex)).toBeVisible();
@@ -288,7 +288,7 @@ test('private rooms have no time limit', async ({ browser }) => {
 
 test('a match can be found with only a keyboard', async ({ browser }) => {
   const page = await openDuel(browser);
-  await button(page, 'Find a match').focus();
+  await button(page, 'Find a match, 1 against 1').focus();
   await page.keyboard.press('Enter');
   await expect(looking(page)).toBeVisible();
   await page.keyboard.press('Tab');

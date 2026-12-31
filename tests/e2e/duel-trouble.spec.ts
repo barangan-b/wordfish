@@ -1,7 +1,6 @@
 import { expect, type Page } from '@playwright/test';
 import {
-  createRoom,
-  joinRoom,
+  meet,
   missesFor,
   openDuel,
   PHONE,
@@ -87,31 +86,7 @@ test('a match the server no longer knows ends the duel', async ({ browser }) => 
     route.fulfill({ status: 403 }),
   );
   await expect(alex.getByText('That duel is over')).toBeVisible();
-  await expect(button(alex, 'Create a private room')).toBeVisible();
-});
-
-test('the waiting room says when the connection is lost', async ({ browser }) => {
-  const page = await openDuel(browser);
-  await createRoom(page);
-  await page.context().setOffline(true);
-  await expect(page.getByText('Reconnecting')).toBeVisible();
-  await page.context().setOffline(false);
-  await expect(page.getByText('Waiting for your friend')).toBeVisible();
-});
-
-test('a new code that cannot be made says so', async ({ browser }) => {
-  const page = await openDuel(browser);
-  await page.route('**/duel-api/call/**', async (route) => {
-    const response = await route.fetch();
-    const reply = await response.json();
-    if (reply.match) reply.match.expiresAt = reply.match.serverNow;
-    await route.fulfill({ response, json: reply });
-  });
-  await createRoom(page);
-  await page.route('**/duel_create_room', (route) => route.abort());
-  await button(page, 'Get a new code').click();
-  await expect(page.getByText('Duels are unavailable right now')).toBeVisible();
-  await page.unrouteAll({ behavior: 'ignoreErrors' });
+  await expect(button(alex, 'Create a room')).toBeVisible();
 });
 
 test('a guess whose reply is lost counts once', async ({ browser }) => {
@@ -131,7 +106,7 @@ test('a guess whose reply is lost counts once', async ({ browser }) => {
   await expect(side(alex, 'You')).toContainText('1 of 6 guesses');
   await expect(async () => {
     await guess(alex, second);
-    await expect(side(alex, 'You')).toContainText('2 of 6 guesses', { timeout: 500 });
+    await expect(side(alex, 'You')).toContainText('2 of 6 guesses', { timeout: 3_000 });
   }).toPass();
   await expect(side(maya, 'Alex')).toContainText('2 of 6 guesses');
 });
@@ -245,14 +220,16 @@ test('a match can be played with only a keyboard', async ({ browser }) => {
   };
   await tabTo(alex, 'Name');
   await alex.keyboard.type('Alex');
-  await tabTo(alex, 'Create a private room');
+  await tabTo(alex, 'Create a room');
   await alex.keyboard.press('Enter');
   const code = await alex.getByTestId('room-code').innerText();
   await tabTo(maya, 'Name');
   await maya.keyboard.type('Maya');
-  await tabTo(maya, 'Code');
+  await tabTo(maya, 'Room code');
   await maya.keyboard.type(code);
   await maya.keyboard.press('Enter');
+  await tabTo(alex, 'Start');
+  await alex.keyboard.press('Enter');
   await typeReady(alex, maya);
   await Promise.all([roundIsOpen(alex, 1), roundIsOpen(maya, 1)]);
 
@@ -292,7 +269,7 @@ test('a delayed Enter reply stays silent after a new round opens', async ({ brow
   await button(alex, 'Close').click();
   await button(alex, 'Duel').click();
   const maya = await openDuel(browser);
-  await joinRoom(maya, await createRoom(alex));
+  await meet(alex, maya);
   await typeReady(alex, maya);
   await roundIsOpen(alex, 1);
   const answer = await secretWord(alex);

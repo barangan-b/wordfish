@@ -105,8 +105,8 @@ describe('calls', () => {
   test('ask the same functions as the local server', async () => {
     const client = fakeClient();
     const api = createSupabaseApi(client.load, captcha);
-    await api.createRoom('Ana', true);
-    await api.joinRoom('BCDFG', 'Ben');
+    await api.createGroup('Ana', true);
+    await api.joinGroup('BCDFG', 'Ben');
     await api.findMatch(true);
     await api.current();
     await api.getMatch('m1');
@@ -114,16 +114,14 @@ describe('calls', () => {
     await api.heartbeat('m1');
     await api.leave('m1');
     await api.rematch('m1');
-    await api.createGroup('Ana', true);
-    await api.joinGroup('BCDFG', 'Ben');
     await api.start('m1');
     await api.removePlayer('m1', 3);
     await api.newCode('m1');
     await api.playAgain('m1');
     const list_version = wordListVersion;
     expect(client.rpc.mock.calls).toEqual([
-      ['duel_create_room', { player_name: 'Ana', is_hard: true, list_version }],
-      ['duel_join_room', { room_code: 'BCDFG', player_name: 'Ben', list_version }],
+      ['duel_create_group', { player_name: 'Ana', is_hard: true, list_version }],
+      ['duel_join_group', { room_code: 'BCDFG', player_name: 'Ben', list_version }],
       ['duel_find_match', { is_hard: true, list_version }],
       ['duel_current', {}],
       ['duel_get_match', { match_id: 'm1' }],
@@ -131,8 +129,6 @@ describe('calls', () => {
       ['duel_heartbeat', { match_id: 'm1' }],
       ['duel_leave', { match_id: 'm1' }],
       ['duel_rematch', { match_id: 'm1' }],
-      ['duel_create_group', { player_name: 'Ana', is_hard: true, list_version }],
-      ['duel_join_group', { room_code: 'BCDFG', player_name: 'Ben', list_version }],
       ['duel_start', { match_id: 'm1' }],
       ['duel_remove_player', { match_id: 'm1', seat: 3 }],
       ['duel_new_code', { match_id: 'm1' }],
@@ -143,7 +139,7 @@ describe('calls', () => {
   test('return what the server says', async () => {
     const reply = { match: null, problem: 'room-full' };
     const client = fakeClient({ answers: [{ data: reply, status: 200 }] });
-    expect(await createSupabaseApi(client.load, captcha).joinRoom('BCDFG', 'Ben')).toEqual(reply);
+    expect(await createSupabaseApi(client.load, captcha).joinGroup('BCDFG', 'Ben')).toEqual(reply);
   });
 
   /** A captcha that a person takes their time for. */
@@ -174,9 +170,9 @@ describe('calls', () => {
     expect(client.auth.signInAnonymously).not.toHaveBeenCalled();
     expect(client.rpc).not.toHaveBeenCalled();
     // The next one starts afresh.
-    await api.createRoom('Ana', false);
+    await api.createGroup('Ana', false);
     expect(captcha).toHaveBeenCalledTimes(2);
-    expect(client.rpc.mock.calls.map(([name]) => name)).toEqual(['duel_create_room']);
+    expect(client.rpc.mock.calls.map(([name]) => name)).toEqual(['duel_create_group']);
   });
 
   test('given up leave the captcha to others who wait for it', async () => {
@@ -186,14 +182,14 @@ describe('calls', () => {
     const giveUp = new AbortController();
     const search = api.findMatch(false, giveUp.signal);
     search.catch(() => {});
-    const room = api.createRoom('Ana', false);
+    const room = api.createGroup('Ana', false);
     await settle();
     giveUp.abort();
     pass();
     await room;
     await expect(search).rejects.toThrow();
     expect(captcha).toHaveBeenCalledTimes(1);
-    expect(client.rpc.mock.calls.map(([name]) => name)).toEqual(['duel_create_room']);
+    expect(client.rpc.mock.calls.map(([name]) => name)).toEqual(['duel_create_group']);
   });
 
   test('given up once they were sent still get their answer', async () => {
@@ -209,8 +205,8 @@ describe('calls', () => {
     const client = fakeClient({ hasGuest: false });
     const api = createSupabaseApi(client.load, captcha);
     await Promise.all([
-      api.createRoom('Ana', false),
-      api.joinRoom('BCDFG', 'Ana'),
+      api.createGroup('Ana', false),
+      api.joinGroup('BCDFG', 'Ana'),
       api.findMatch(false),
       api.createGroup('Ana', false),
       api.joinGroup('BCDFG', 'Ana'),
@@ -223,9 +219,9 @@ describe('calls', () => {
     const client = fakeClient({ hasGuest: false });
     client.auth.signInAnonymously.mockResolvedValueOnce({ error: new Error('Too many') });
     const api = createSupabaseApi(client.load, captcha);
-    await expect(api.createRoom('Ana', false)).rejects.toThrow('Too many');
+    await expect(api.createGroup('Ana', false)).rejects.toThrow('Too many');
     expect(client.rpc).not.toHaveBeenCalled();
-    expect(await api.createRoom('Ana', false)).toEqual(REPLY);
+    expect(await api.createGroup('Ana', false)).toEqual(REPLY);
   });
 
   test('without a guest find no match, and make no guest', async () => {
@@ -279,7 +275,7 @@ describe('calls', () => {
     const expired = { error: { code: 'PGRST303' }, status: 401 };
     const client = fakeClient({ answers: [expired, expired, { data: REPLY, status: 200 }] });
     client.auth.refreshSession.mockResolvedValue({ error: { name: 'AuthApiError' } });
-    expect(await createSupabaseApi(client.load, captcha).createRoom('Ana', false)).toEqual(REPLY);
+    expect(await createSupabaseApi(client.load, captcha).createGroup('Ana', false)).toEqual(REPLY);
     expect(client.auth.signInAnonymously).toHaveBeenCalledTimes(1);
   });
 
@@ -317,7 +313,7 @@ describe('calls', () => {
       }),
     );
     createSupabaseApi(client.load, captcha)
-      .createRoom('Ana', false)
+      .createGroup('Ana', false)
       .catch(() => {});
     await vi.advanceTimersByTimeAsync(8_000);
     signIn({ error: null });
@@ -341,7 +337,7 @@ describe('making a guest', () => {
 
   test('sends a captcha token', async () => {
     const client = fakeClient({ hasGuest: false });
-    await createSupabaseApi(client.load, captcha).createRoom('Ana', false);
+    await createSupabaseApi(client.load, captcha).createGroup('Ana', false);
     expect(client.auth.signInAnonymously).toHaveBeenCalledWith({
       options: { captchaToken: 'token' },
     });
@@ -350,13 +346,13 @@ describe('making a guest', () => {
   test('asks for one captcha when two calls come at once', async () => {
     const client = fakeClient({ hasGuest: false });
     const api = createSupabaseApi(client.load, captcha);
-    await Promise.all([api.createRoom('Ana', false), api.joinRoom('BCDFG', 'Ana')]);
+    await Promise.all([api.createGroup('Ana', false), api.joinGroup('BCDFG', 'Ana')]);
     expect(captcha).toHaveBeenCalledTimes(1);
   });
 
   test('is not needed for a saved guest', async () => {
     const client = fakeClient();
-    await createSupabaseApi(client.load, captcha).createRoom('Ana', false);
+    await createSupabaseApi(client.load, captcha).createGroup('Ana', false);
     expect(captcha).not.toHaveBeenCalled();
   });
 
@@ -367,7 +363,7 @@ describe('making a guest', () => {
       () => new Promise((done) => setTimeout(() => done('token'), 60_000)),
     );
     const failed = vi.fn();
-    createSupabaseApi(client.load, captcha).createRoom('Ana', false).catch(failed);
+    createSupabaseApi(client.load, captcha).createGroup('Ana', false).catch(failed);
     await vi.advanceTimersByTimeAsync(67_999);
     expect(client.rpc).toHaveBeenCalledTimes(1);
     expect(failed).not.toHaveBeenCalled();
@@ -379,9 +375,9 @@ describe('making a guest', () => {
     const client = fakeClient({ hasGuest: false });
     captcha.mockRejectedValueOnce(new Error('Blocked'));
     const api = createSupabaseApi(client.load, captcha);
-    expect(await api.createRoom('Ana', false)).toEqual(FAILED);
+    expect(await api.createGroup('Ana', false)).toEqual(FAILED);
     expect(client.auth.signInAnonymously).not.toHaveBeenCalled();
-    expect(await api.createRoom('Ana', false)).toEqual(REPLY);
+    expect(await api.createGroup('Ana', false)).toEqual(REPLY);
   });
 
   test('says when the server refused the captcha', async () => {
@@ -389,7 +385,7 @@ describe('making a guest', () => {
     const refusal = Object.assign(new Error('Refused'), { code: 'captcha_failed' });
     client.auth.signInAnonymously.mockResolvedValueOnce({ error: refusal });
     const api = createSupabaseApi(client.load, captcha);
-    expect(await api.createRoom('Ana', false)).toEqual(FAILED);
+    expect(await api.createGroup('Ana', false)).toEqual(FAILED);
   });
 
   test('blames the connection, not the captcha, when there is none', async () => {
@@ -397,7 +393,7 @@ describe('making a guest', () => {
     const client = fakeClient({ hasGuest: false });
     captcha.mockRejectedValueOnce(new Error('Not loaded'));
     await expect(
-      createSupabaseApi(client.load, captcha).createRoom('Ana', false),
+      createSupabaseApi(client.load, captcha).createGroup('Ana', false),
     ).rejects.toThrow();
   });
 });
@@ -555,11 +551,11 @@ describe('a saved guest', () => {
   test('is remembered', async () => {
     const paths = serve((path) => (path.includes('/auth/') ? json(guest(3600)) : json(REPLY)));
     const storage = memory();
-    await createSupabaseApi(async () => connect(storage), captcha).createRoom('Ana', false);
-    expect(paths).toEqual(['/auth/v1/signup', '/rest/v1/rpc/duel_create_room']);
+    await createSupabaseApi(async () => connect(storage), captcha).createGroup('Ana', false);
+    expect(paths).toEqual(['/auth/v1/signup', '/rest/v1/rpc/duel_create_group']);
     expect(storage.getItem(KEY)).toContain('r1');
-    await createSupabaseApi(async () => connect(storage), captcha).createRoom('Ana', false);
-    expect(paths.slice(2)).toEqual(['/rest/v1/rpc/duel_create_room']);
+    await createSupabaseApi(async () => connect(storage), captcha).createGroup('Ana', false);
+    expect(paths.slice(2)).toEqual(['/rest/v1/rpc/duel_create_group']);
   });
 
   test('who was deleted finds no match', async () => {
@@ -588,7 +584,7 @@ describe('a saved guest', () => {
     };
     const paths = serve((path) => (path.includes('/auth/') ? twoHoursAgo() : json(REPLY)));
     const api = createSupabaseApi(async () => connect(memory()), captcha);
-    await api.createRoom('Ana', false);
+    await api.createGroup('Ana', false);
     for (let i = 0; i < 5; i++) await api.heartbeat('m1');
     expect(paths.filter((path) => path.includes('/auth/'))).toEqual(['/auth/v1/signup']);
 

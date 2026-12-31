@@ -23,7 +23,7 @@ async function playsSolo(page: Page) {
 test('creating a room says that duels are unavailable, and solo still works', async ({ page }) => {
   await openDuel(page);
   await nameField(page).fill('Alex');
-  await button(page, 'Create a private room').click();
+  await button(page, 'Create a room').click();
   await expect(unavailable(page)).toBeVisible({ timeout: 10_000 });
   await playsSolo(page);
 });
@@ -56,7 +56,7 @@ test.describe('without the installed copy of the app', () => {
     await page.route(FILE, (route) => route.abort());
     await openDuel(page);
     await nameField(page).fill('Alex');
-    await button(page, 'Create a private room').click();
+    await button(page, 'Create a room').click();
     await expect(unavailable(page)).toBeVisible({ timeout: 10_000 });
     await playsSolo(page);
   });

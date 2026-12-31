@@ -5,7 +5,7 @@ import type { DuelApi } from '../../src/duel/api.ts';
 import { createLocalApi } from '../../src/duel/localApi.ts';
 import { createDuelDatabase, type DuelDatabase } from '../local/database.ts';
 import { createDuelHandler } from '../local/duelServer.ts';
-import { guest, matchOf } from './helpers.ts';
+import { groupOf, guest, matchOf } from './helpers.ts';
 
 let db: DuelDatabase;
 let servers: Server[];
@@ -44,8 +44,9 @@ const player = (id = guest()): DuelApi & { guest: string } => ({
 
 async function startMatch() {
   const [alex, maya] = [player(), player()];
-  const room = matchOf(await alex.createRoom('Alex', false));
-  await maya.joinRoom(room.code ?? '', 'Maya');
+  const room = groupOf(await alex.createGroup('Alex', false));
+  await maya.joinGroup(room.code ?? '', 'Maya');
+  await alex.start(room.id);
   await maya.ready(room.id, 'ready');
   const { id } = matchOf(await alex.ready(room.id, 'ready'));
   return { alex, maya, id };
@@ -85,7 +86,7 @@ test('two guests can play over the network', async () => {
 });
 
 test('a refusal comes back as a problem', async () => {
-  expect(await player().joinRoom('AAAAA', 'Maya')).toEqual({ match: null, problem: 'not-found' });
+  expect(await player().joinGroup('AAAAA', 'Maya')).toEqual({ match: null, problem: 'not-found' });
 });
 
 test('a match the server does not know comes back as a problem, not as lost connection', async () => {

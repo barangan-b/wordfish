@@ -2,7 +2,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import type { DuelApi } from '../../src/duel/api.ts';
 import { createSupabaseApi } from '../../src/duel/supabaseApi.ts';
 import { connect } from '../../src/duel/supabaseClient.ts';
-import type { DuelReply, DuelView } from '../../src/duel/types.ts';
+import type { DuelReply, DuelView, GroupView } from '../../src/duel/types.ts';
 
 /** Alex and Maya play each other. Noah is a stranger to their matches. */
 export const GUESTS = ['Alex', 'Maya', 'Noah'];
@@ -42,10 +42,16 @@ export function matchOf({ match, problem }: DuelReply): DuelView {
   return match;
 }
 
+export function groupOf({ group, problem }: DuelReply): GroupView {
+  if (!group || problem) throw new Error(`Problem: ${problem}`);
+  return group;
+}
+
 /** Puts two guests in a new match, and returns its ID. */
 export async function startMatch(host: LiveGuest, friend: LiveGuest): Promise<string> {
-  const room = matchOf(await host.api.createRoom('Alex', false));
-  matchOf(await friend.api.joinRoom(room.code ?? '', 'Maya'));
+  const room = groupOf(await host.api.createGroup('Alex', false));
+  groupOf(await friend.api.joinGroup(room.code ?? '', 'Maya'));
+  matchOf(await host.api.start(room.id));
   await friend.api.ready(room.id, 'ready');
   const match = matchOf(await host.api.ready(room.id, 'ready'));
   if (match.status !== 'playing') throw new Error(`The match is ${match.status}`);

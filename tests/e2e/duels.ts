@@ -37,7 +37,7 @@ export const codeField = (page: Page) => page.getByRole('textbox', { name: 'Code
 export async function createRoom(page: Page, name = 'Alex', isHard = false): Promise<string> {
   await nameField(page).fill(name);
   if (isHard) await page.getByRole('radio', { name: 'Hard' }).check();
-  await button(page, 'Create a private room').click();
+  await button(page, 'Create a room').click();
   const code = page.getByTestId('room-code');
   await expect(code).toHaveText(/^[2-9A-Z]{5}$/);
   return code.innerText();
@@ -49,10 +49,16 @@ export async function joinRoom(page: Page, code: string, name = 'Maya'): Promise
   await button(page, 'Join').click();
 }
 
+/** Two friends at the ready check of a new duel. */
+export async function meet(host: Page, friend: Page, isHard = false): Promise<void> {
+  await joinRoom(friend, await createRoom(host, 'Alex', isHard));
+  await button(host, 'Start').click();
+}
+
 /** Looks for a match against a stranger. */
 export async function findMatch(page: Page, isHard = false): Promise<void> {
   if (isHard) await page.getByRole('radio', { name: 'Hard' }).check();
-  await button(page, 'Find a match').click();
+  await button(page, 'Find a match, 1 against 1').click();
 }
 
 /** Ends every search on the server, so no test meets a player of the one before. */
@@ -78,7 +84,7 @@ export async function startMatch(
     openDuel(browser, { viewport: alexSize }),
     openDuel(browser, { viewport: mayaSize }),
   ]);
-  await joinRoom(maya, await createRoom(alex, 'Alex', isHard));
+  await meet(alex, maya, isHard);
   await typeReady(alex, maya);
   for (const page of [alex, maya]) await roundIsOpen(page, 1);
   return { alex, maya };
@@ -99,7 +105,8 @@ async function askServer(page: Page, path: (matchId: string) => string): Promise
       headers: { 'x-guest': sessionStorage.getItem('wordfish-duel-guest') ?? '' },
       body: '{}',
     });
-    return (await response.json()).match.id as string;
+    const { match, group } = await response.json();
+    return (match ?? group).id as string;
   });
   return (await page.request.get(`/duel-api/test/${path(matchId)}`)).text();
 }
@@ -127,7 +134,8 @@ export async function slowHeartbeats(page: Page): Promise<void> {
   await page.route('**/duel-api/call/**', async (route) => {
     const response = await route.fetch();
     const reply = await response.json();
-    if (reply.match && reply.match.status !== 'playing') reply.match.timing.heartbeat = 60_000;
+    const view = reply.match ?? reply.group;
+    if (view && view.status !== 'playing') view.timing.heartbeat = 60_000;
     await route.fulfill({ response, json: reply });
   });
 }

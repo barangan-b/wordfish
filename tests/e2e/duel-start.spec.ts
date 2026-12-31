@@ -3,6 +3,7 @@ import {
   codeField,
   createRoom,
   joinRoom,
+  meet,
   nameField,
   openDuel,
   slowHeartbeats,
@@ -21,14 +22,9 @@ const readyRow = (page: Page) =>
 /** What a player's own screen says about someone in the room. */
 const readiness = (page: Page, name: string) => page.getByRole('group', { name, exact: true });
 
-test('a friend joins with the code, and round 1 starts once both typed READY', async ({
-  browser,
-}) => {
+test('round 1 starts once both typed READY', async ({ browser }) => {
   const [alex, maya] = [await openDuel(browser), await openDuel(browser)];
-  const code = await createRoom(alex);
-  await expect(alex.getByText('Waiting for your friend')).toBeVisible();
-  // Typed the way people do: in lower case, with stray spaces.
-  await joinRoom(maya, ` ${code.toLowerCase()} `);
+  await meet(alex, maya);
   for (const page of [alex, maya]) {
     await expect(page.getByText('Type READY and press Enter')).toBeVisible();
   }
@@ -49,7 +45,7 @@ test('a friend joins with the code, and round 1 starts once both typed READY', a
 
 test('the ready check takes only READY, from either keyboard', async ({ browser }) => {
   const [alex, maya] = [await openDuel(browser), await openDuel(browser)];
-  await joinRoom(maya, await createRoom(alex));
+  await meet(alex, maya);
   // Letters typed before the screen changes don't count.
   await expect(alex.getByRole('heading', { name: 'Get ready' })).toBeVisible();
   await guess(alex, 'reads');
@@ -73,7 +69,7 @@ test('the ready check takes only READY, from either keyboard', async ({ browser 
 
 test('READY is sent once, and can be sent again if it got lost', async ({ browser }) => {
   const [alex, maya] = [await openDuel(browser), await openDuel(browser)];
-  await joinRoom(maya, await createRoom(alex));
+  await meet(alex, maya);
   let sent = 0;
   let isLost = true;
   await alex.route('**/duel-api/call/duel_ready', async (route) => {
@@ -99,7 +95,7 @@ for (const theme of ['Green and yellow', 'White and blue']) {
     await alex.getByRole('radio', { name: theme }).check();
     await button(alex, 'Close').click();
     await button(alex, 'Duel').click();
-    await joinRoom(await openDuel(browser), await createRoom(alex));
+    await meet(alex, await openDuel(browser));
     await expect(alex.getByRole('heading', { name: 'Get ready' })).toBeVisible();
 
     const typed: string[] = [];
@@ -141,7 +137,7 @@ test('problems show next to their field and go away when you type', async ({ bro
     await openDuel(browser),
   ];
   await nameField(maya).fill('M');
-  await button(maya, 'Create a private room').click();
+  await button(maya, 'Create a room').click();
   await expect(nameField(maya)).toHaveAccessibleDescription('Use 2 to 12 letters or numbers');
   await expect(nameField(maya)).toBeFocused();
   await nameField(maya).fill('Maya');
@@ -154,133 +150,33 @@ test('problems show next to their field and go away when you type', async ({ bro
 
   const code = await createRoom(alex);
   await joinRoom(maya, code);
+  await button(alex, 'Start').click();
   await typeReady(alex, maya);
   await inRoundOne(maya);
   await joinRoom(noah, code, 'Noah');
-  await expect(codeField(noah)).toHaveAccessibleDescription('That room is full');
+  await expect(codeField(noah)).toHaveAccessibleDescription('That room has already started');
 });
 
 test('an app that cannot reach the server says so', async ({ browser }) => {
   const page = await openDuel(browser);
   await page.route('**/duel-api/**', (route) => route.abort());
   await nameField(page).fill('Alex');
-  await button(page, 'Create a private room').click();
+  await button(page, 'Create a room').click();
   await expect(page.getByText('Duels are unavailable right now')).toBeVisible();
 });
 
 test('the name is remembered', async ({ browser }) => {
   const page = await openDuel(browser);
   await createRoom(page, 'Alex99');
-  await button(page, 'Cancel').click();
+  await button(page, 'Leave').click();
   await page.reload();
   await button(page, 'Duel').click();
   await expect(nameField(page)).toHaveValue('Alex99');
 });
 
-test('the code can be copied, and shared where the browser can', async ({ browser }) => {
-  const page = await openDuel(browser, { permissions: ['clipboard-read', 'clipboard-write'] });
-  await page.evaluate(() => {
-    // Desktop Chrome has no share sheet to test with.
-    Object.assign(navigator, {
-      share: (data: ShareData) => {
-        document.title = data.text ?? '';
-        document.body.dataset.invitation = data.url;
-        return Promise.resolve();
-      },
-    });
-  });
-  const code = await createRoom(page);
-  await button(page, 'Copy').click();
-  await expect(button(page, 'Copied')).toBeVisible();
-  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(code);
-  await button(page, 'Share').click();
-  await expect(page).toHaveTitle(new RegExp(code));
-  const url = await page.locator('body').getAttribute('data-invitation');
-  expect(url).toBe(new URL(`/?join=${code}`, page.url()).href);
-  const friend = await browser.newPage();
-  await friend.goto(String(url));
-  await expect(codeField(friend)).toHaveValue(code);
-  await nameField(friend).fill('Maya');
-  await button(friend, 'Join').click();
-  await typeReady(friend, page);
-  await inRoundOne(friend);
-  await inRoundOne(page);
-  await expect(friend).toHaveURL('/');
-});
-
-test('a saved name joins directly from an invitation', async ({ browser }) => {
-  const friend = await openDuel(browser);
-  await createRoom(friend, 'Maya');
-  await button(friend, 'Cancel').click();
-  await expect(nameField(friend)).toHaveValue('Maya');
-  const host = await openDuel(browser);
-  const code = await createRoom(host);
-  await friend.goto(`/?join=${code.toLowerCase()}`);
-  await typeReady(friend, host);
-  await inRoundOne(friend);
-  await inRoundOne(host);
-  await expect(friend).toHaveURL('/');
-});
-
-test('without a share sheet there is no Share button', async ({ browser }) => {
-  const page = await openDuel(browser);
-  await page.evaluate(() => Object.assign(navigator, { share: undefined }));
-  await createRoom(page);
-  await expect(button(page, 'Copy')).toBeVisible();
-  await expect(button(page, 'Share')).toHaveCount(0);
-});
-
-test('Cancel closes the room', async ({ browser }) => {
+test('a friend waits for a host who went away', async ({ browser }) => {
   const [alex, maya] = [await openDuel(browser), await openDuel(browser)];
-  const code = await createRoom(alex);
-  await button(alex, 'Cancel').click();
-  await expect(button(alex, 'Create a private room')).toBeVisible();
-  await expect(async () => {
-    await joinRoom(maya, code);
-    await expect(codeField(maya)).toHaveAccessibleDescription('No room has that code', {
-      timeout: 500,
-    });
-  }).toPass();
-});
-
-test('reopening the app returns to the room, and to home once it is closed', async ({
-  browser,
-}) => {
-  const page = await openDuel(browser);
-  const code = await createRoom(page);
-  await page.reload();
-  await expect(page.getByTestId('room-code')).toHaveText(code);
-  await button(page, 'Cancel').click();
-  await page.reload();
-  await expect(button(page, 'Play solo')).toBeVisible();
-});
-
-test('an expired code can be replaced', async ({ browser }) => {
-  const page = await openDuel(browser);
-  // Only the first room is out of date.
-  let expiredRoom: string | undefined;
-  await page.route('**/duel-api/call/**', async (route) => {
-    const response = await route.fetch();
-    const reply = await response.json();
-    expiredRoom ??= reply.match?.id;
-    if (reply.match?.id === expiredRoom && reply.match) {
-      reply.match.expiresAt = reply.match.serverNow;
-    }
-    await route.fulfill({ response, json: reply });
-  });
-  const code = await createRoom(page);
-  await expect(page.getByText('That code has expired')).toBeVisible();
-  await expect(button(page, 'Copy')).toHaveCount(0);
-  await button(page, 'Get a new code').click();
-  await expect(page.getByText('Waiting for your friend')).toBeVisible();
-  await expect(page.getByTestId('room-code')).not.toHaveText(code);
-  // Heartbeats go on until the end, so one may still be on its way.
-  await page.unrouteAll({ behavior: 'ignoreErrors' });
-});
-
-test('a friend who joins while the host is away waits for them', async ({ browser }) => {
-  const [alex, maya] = [await openDuel(browser), await openDuel(browser)];
-  const code = await createRoom(alex);
+  await meet(alex, maya);
   const setHidden = (isHidden: boolean) =>
     alex.evaluate((value) => {
       Object.defineProperty(document, 'hidden', { value, configurable: true });
@@ -288,7 +184,6 @@ test('a friend who joins while the host is away waits for them', async ({ browse
     }, isHidden);
   await setHidden(true);
   // The host was here until this very moment, and still must not be started without.
-  await joinRoom(maya, code);
   await typeReady(maya);
   await expect(maya.getByText('Waiting for Alex to come back')).toBeVisible();
   await expect(readiness(maya, 'Alex')).toContainText('Away');
@@ -305,7 +200,7 @@ test('a friend who joins while the host is away waits for them', async ({ browse
 test('a match starts at once when both are ready', async ({ browser }) => {
   const [alex, maya] = [await openDuel(browser), await openDuel(browser)];
   for (const page of [alex, maya]) await slowHeartbeats(page);
-  await joinRoom(maya, await createRoom(alex));
+  await meet(alex, maya);
   await typeReady(alex, maya);
   for (const page of [alex, maya]) {
     await expect(page.getByRole('timer')).toBeVisible({ timeout: 3_000 });
@@ -316,14 +211,13 @@ test('a match starts at once when both are ready', async ({ browser }) => {
 test('a match starts at once when the host is back and ready', async ({ browser }) => {
   const [host, friend] = [await openDuel(browser), await openDuel(browser)];
   for (const page of [host, friend]) await slowHeartbeats(page);
-  const code = await createRoom(host);
+  await meet(host, friend);
   const setHidden = (value: boolean) =>
     host.evaluate((isHidden) => {
       Object.defineProperty(document, 'hidden', { value: isHidden, configurable: true });
       document.dispatchEvent(new Event('visibilitychange'));
     }, value);
   await setHidden(true);
-  await joinRoom(friend, code);
   await typeReady(friend);
   await expect(friend.getByText('Waiting for Alex')).toBeVisible();
   // The friend's own answer is too old by the time the host is back.
@@ -338,18 +232,12 @@ test('a match starts at once when the host is back and ready', async ({ browser 
   }
 });
 
-test('a friend who gives up waiting closes the room for the host', async ({ browser }) => {
-  const page = await openDuel(browser);
-  const code = await createRoom(page);
-  await page.evaluate(() => {
-    Object.defineProperty(document, 'hidden', { value: true, configurable: true });
-  });
-  await page.waitForTimeout(2_000);
-  const maya = await openDuel(browser);
-  await joinRoom(maya, code);
+test('Cancel at the ready check closes the room for both', async ({ browser }) => {
+  const [alex, maya] = [await openDuel(browser), await openDuel(browser)];
+  await meet(alex, maya);
   await button(maya, 'Cancel').click();
-  await expect(page.getByText('The room was closed')).toBeVisible();
-  await expect(button(page, 'Create a private room')).toBeVisible();
+  await expect(alex.getByText('The room was closed')).toBeVisible();
+  await expect(button(alex, 'Create a room')).toBeVisible();
 });
 
 for (const [width, height] of [
@@ -365,13 +253,12 @@ for (const [width, height] of [
       });
     expect(await isTooWide()).toBe(false);
     if (height > 500) await expect(button(page, 'Join')).toBeInViewport({ ratio: 1 });
-    await expect(button(page, 'Find a match')).toBeInViewport({ ratio: 1 });
-    const code = await createRoom(page);
-    expect(await isTooWide()).toBe(false);
-    await expect(button(page, 'Cancel')).toBeInViewport({ ratio: 1 });
+    await expect(button(page, 'Find a match, 1 against 1')).toBeInViewport({ ratio: 1 });
 
     // The longest names there can be.
+    const code = await createRoom(page);
     await joinRoom(await openDuel(browser), code, 'WWWWWWWWWWWW');
+    await button(page, 'Start').click();
     await expect(page.getByRole('heading', { name: 'Get ready' })).toBeVisible();
     expect(await isTooWide()).toBe(false);
     for (const name of ['Cancel', 'Enter']) {

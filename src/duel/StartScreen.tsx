@@ -3,7 +3,13 @@ import { HomeTitle } from '../components/HomeTitle.tsx';
 import { ModePicker } from '../components/ModePicker.tsx';
 import type { DuelApi } from './api.ts';
 import { NO_ANSWER, problemText } from './problems.ts';
-import type { DuelReply, DuelView, ProblemCode } from './types.ts';
+import {
+  type DuelReply,
+  type DuelView,
+  type GroupView,
+  matchIn,
+  type ProblemCode,
+} from './types.ts';
 
 interface StartScreenProps {
   api: DuelApi;
@@ -11,13 +17,13 @@ interface StartScreenProps {
   /** The name used last time, or empty. */
   name: string;
   notice: string;
-  onMatch: (match: DuelView, name: string) => void;
+  onMatch: (match: DuelView | GroupView, name: string) => void;
   /** Looks for a stranger. The name isn't used, but stays in its field for later. */
   onSearch: (isHard: boolean, name: string) => void;
   onHome: () => void;
 }
 
-const CODE_PROBLEMS: ProblemCode[] = ['not-found', 'expired', 'room-full', 'own-room'];
+const CODE_PROBLEMS: ProblemCode[] = ['not-found', 'expired', 'room-full', 'own-room', 'started'];
 
 interface Problem {
   field: 'name' | 'code' | 'none';
@@ -65,14 +71,15 @@ export function StartScreen({
     const reply = await request(giveUp.current.signal).catch(() => null);
     setIsBusy(false);
     // A player who is already in a match goes back to it, whatever they asked for.
-    if (reply?.match) onMatch(reply.match, name.trim());
+    const match = reply && matchIn(reply);
+    if (match) onMatch(match, name.trim());
     else if (reply?.problem) showProblem(reply.problem);
     else setProblem({ field: 'none', text: NO_ANSWER });
   };
 
   const join = (event: FormEvent) => {
     event.preventDefault();
-    enter((signal) => api.joinRoom(code, name.trim(), signal));
+    enter((signal) => api.joinGroup(code, name.trim(), signal));
   };
 
   const edit = (change: () => void) => {
@@ -86,27 +93,30 @@ export function StartScreen({
       <header className="-ml-2 py-2">
         <HomeTitle onHome={onHome} />
       </header>
-      <main className="flex flex-col gap-2">
-        <h2 className="text-3xl font-semibold">{inviteCode ? 'Join a private room' : 'Duel'}</h2>
-        <p role="status" className="empty:hidden">
+      <main className="flex flex-col">
+        <h2 className="pb-2 text-3xl font-semibold">{inviteCode ? 'Join a room' : 'Duel'}</h2>
+        <p role="status" className="pb-2 empty:hidden">
           {errorIn('none')}
         </p>
-        <Field
-          label="Name"
-          hint={inviteCode ? undefined : 'Strangers see a made-up name'}
-          value={name}
-          error={errorIn('name')}
-          input={nameInput}
-          onChange={(value) => edit(() => setName(value))}
-        />
-        {!inviteCode && (
-          <>
-            <div className="flex items-center justify-between gap-3">
-              <span aria-hidden="true" className="text-xl">
-                Mode
-              </span>
+        <div className="grid grid-cols-1 gap-x-3 min-[360px]:grid-cols-[minmax(0,1fr)_auto]">
+          <Field
+            id="duel-name"
+            label="Name"
+            hint={inviteCode ? undefined : 'Strangers see a made-up name'}
+            value={name}
+            error={errorIn('name')}
+            input={nameInput}
+            onChange={(value) => edit(() => setName(value))}
+          />
+          {!inviteCode && (
+            <div className="duel-mode">
               <ModePicker isHard={isHard} isLocked={false} onPick={setIsHard} />
             </div>
+          )}
+        </div>
+        {!inviteCode && (
+          <>
+            <h3 className="py-1 text-muted">Play with anyone</h3>
             <button
               type="button"
               className="action action-main"
@@ -114,25 +124,27 @@ export function StartScreen({
                 if (!isBusy) onSearch(isHard, name);
               }}
             >
-              Find a match
+              Find a match, 1 against 1
             </button>
+            <h3 className="pt-4 pb-1 text-muted">Play with friends</h3>
             <button
               type="button"
-              className="action"
-              onClick={() => enter((signal) => api.createRoom(name.trim(), isHard, signal))}
+              className="action mb-2"
+              onClick={() => enter((signal) => api.createGroup(name.trim(), isHard, signal))}
             >
-              Create a private room
+              Create a room
             </button>
           </>
         )}
-        <form className="mt-2 flex flex-col gap-2 border-t-2 border-line pt-3" onSubmit={join}>
+        <form className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-3" onSubmit={join}>
           <Field
-            label="Code"
-            hint={inviteCode ? 'From your invite link' : 'From a friend who created a room'}
+            id="duel-code"
+            label="Room code"
+            hint={inviteCode ? 'From your invite link' : undefined}
             value={code}
             error={errorIn('code')}
             input={codeInput}
-            className="uppercase tracking-[0.2em]"
+            className="uppercase tracking-[0.2em] placeholder:normal-case placeholder:tracking-normal"
             onChange={(value) =>
               // Room for spaces and dashes that came along with a pasted code.
               edit(() => setCode(value.replace(/[^a-z0-9]/gi, '').slice(0, 5)))
@@ -148,6 +160,7 @@ export function StartScreen({
 }
 
 interface FieldProps {
+  id: string;
   label: string;
   hint?: string;
   value: string;
@@ -157,17 +170,17 @@ interface FieldProps {
   onChange: (value: string) => void;
 }
 
-function Field({ label, hint, value, error, input, className = '', onChange }: FieldProps) {
-  const id = `duel-${label.toLowerCase()}`;
+function Field({ id, label, hint, value, error, input, className = '', onChange }: FieldProps) {
   return (
     <div>
-      <label htmlFor={id} className="block text-xl">
+      <label htmlFor={id} className="sr-only">
         {label}
       </label>
       <input
         ref={input}
         id={id}
-        className={`field ${className}`}
+        className={`field placeholder:text-muted placeholder:opacity-100 ${className}`}
+        placeholder={label}
         value={value}
         autoComplete="off"
         autoCapitalize="off"

@@ -149,6 +149,12 @@ export interface ChangeMessage {
   };
 }
 
+/** Either kind of match, whichever the reply has. */
+export const matchIn = ({ match, group }: DuelReply): DuelView | GroupView | null =>
+  match ?? group ?? null;
+
+export const isGroup = (view: DuelView | GroupView): view is GroupView => 'mySeat' in view;
+
 /** Whether this is a player who still waits for a stranger. */
 export const isSearch = ({ status, isPublic, them }: DuelView): boolean =>
   status === 'waiting' && isPublic && !them;

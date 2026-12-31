@@ -16,6 +16,8 @@ const TEST_SETTINGS: Partial<DuelSettings> = {
   gone_after: '4 seconds',
   ready_for: '1 second',
   ready_within: '6 seconds',
+  group_reveal: '2 seconds',
+  seat_for: '4 seconds',
 };
 
 /** Runs duels inside the Vite server, so two windows on this computer can play. */

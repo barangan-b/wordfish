@@ -9,8 +9,10 @@ import type { ChangeMessage, DuelReply } from './types.ts';
  * it wasn't sent, such as during the captcha. After that the answer still comes.
  */
 export interface DuelApi {
-  createRoom(name: string, isHard: boolean, giveUp?: AbortSignal): Promise<DuelReply>;
-  joinRoom(code: string, name: string, giveUp?: AbortSignal): Promise<DuelReply>;
+  /** Makes a room for up to ten. Replies about a group have it in `group`, not in `match`. */
+  createGroup(name: string, isHard: boolean, giveUp?: AbortSignal): Promise<DuelReply>;
+  /** Joins any room with this code, also a duel's room that an older app made. */
+  joinGroup(code: string, name: string, giveUp?: AbortSignal): Promise<DuelReply>;
   /** Joins a stranger who waits, or waits for one. Asking again keeps the place in line. */
   findMatch(isHard: boolean, giveUp?: AbortSignal): Promise<DuelReply>;
   /** The match to go back to after the app was closed. */
@@ -23,10 +25,6 @@ export interface DuelApi {
   heartbeat(id: string): Promise<DuelReply>;
   leave(id: string): Promise<DuelReply>;
   rematch(id: string): Promise<DuelReply>;
-  /** Makes a room for up to ten. Replies about a group have it in `group`, not in `match`. */
-  createGroup(name: string, isHard: boolean, giveUp?: AbortSignal): Promise<DuelReply>;
-  /** Joins any room with this code, also a duel's room that an older app made. */
-  joinGroup(code: string, name: string, giveUp?: AbortSignal): Promise<DuelReply>;
   /** The next three are for the host. With two in the room, the reply to `start` has a duel. */
   start(id: string): Promise<DuelReply>;
   removePlayer(id: string, seat: number): Promise<DuelReply>;

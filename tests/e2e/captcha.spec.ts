@@ -87,7 +87,7 @@ function fakeTurnstile(outcomes: string[]) {
 
 async function createRoom(page: Page) {
   await page.getByRole('textbox', { name: 'Name' }).fill('Alex');
-  await button(page, 'Create a private room').click();
+  await button(page, 'Create a room').click();
 }
 
 async function openDuel(page: Page) {
@@ -158,7 +158,7 @@ test('Escape gives up on the puzzle', async ({ page }) => {
 test('Play solo ends a check that was still running', async ({ page }) => {
   const { tokens, calls } = await serve(page, 'late-puzzle');
   await openDuel(page);
-  await button(page, 'Find a match').click();
+  await button(page, 'Find a match, 1 against 1').click();
   await expect(page.locator('.captcha')).toHaveCount(1);
   await button(page, 'Play solo').click();
   await expect(page.locator('.captcha')).toHaveCount(0);
@@ -185,13 +185,13 @@ test('going home ends the check for a private room', async ({ page }) => {
 test('a room made after a search was cancelled is all that is asked for', async ({ page }) => {
   const { calls } = await serve(page, 'late-puzzle', 'pass');
   await openDuel(page);
-  await button(page, 'Find a match').click();
+  await button(page, 'Find a match, 1 against 1').click();
   await expect(page.locator('.captcha')).toHaveCount(1);
   await button(page, 'Cancel').click();
   await createRoom(page);
   await expect(signedIn(page)).toBeVisible();
   await page.waitForTimeout(1_500);
-  expect(calls).toEqual(['duel_create_room']);
+  expect(calls).toEqual(['duel_create_group']);
 });
 
 test('a search that can make no guest gives up instead of checking again', async ({ page }) => {
@@ -207,9 +207,9 @@ test('a search that can make no guest gives up instead of checking again', async
     });
   });
   await openDuel(page);
-  await button(page, 'Find a match').click();
+  await button(page, 'Find a match, 1 against 1').click();
   await expect(page.getByText('Duels are unavailable right now')).toBeVisible();
-  await expect(button(page, 'Find a match')).toBeVisible();
+  await expect(button(page, 'Find a match, 1 against 1')).toBeVisible();
   await page.waitForTimeout(1_500);
   expect(signUps).toBe(1);
   expect(scripts).toHaveLength(1);

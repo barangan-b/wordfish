@@ -3,11 +3,12 @@ import { HomeTitle } from '../components/HomeTitle.tsx';
 import type { Settings } from '../storage/settings.ts';
 import type { DuelApi } from './api.ts';
 import { DuelMatch } from './DuelMatch.tsx';
+import { GroupMatch } from './group/GroupMatch.tsx';
 import { NO_ANSWER, problemText } from './problems.ts';
 import { mayStillPlay, rememberDuel } from './resume.ts';
 import { SearchScreen } from './SearchScreen.tsx';
 import { StartScreen } from './StartScreen.tsx';
-import { type DuelView, isSearch } from './types.ts';
+import { type DuelView, type GroupView, isGroup, isSearch, matchIn } from './types.ts';
 
 /** How often to look for the open match while the server can't be reached. */
 const RETRY_EVERY = 1_000;
@@ -24,11 +25,15 @@ interface DuelAppProps {
   onHome: () => void;
 }
 
+/** A private room from before groups, which nobody has joined yet. */
+const isOldRoom = (view: DuelView | GroupView): boolean =>
+  !isGroup(view) && view.status === 'waiting' && !view.isPublic && !view.them;
+
 /** Everything behind the Duel button. */
 export default function DuelApp(props: DuelAppProps) {
   const { api, isReopened, settings, onSettingsChange, onSolo, onHome, onInviteHandled } = props;
   const [invite, setInvite] = useState(props.inviteCode);
-  const [match, setMatch] = useState<DuelView | null>(null);
+  const [match, setMatch] = useState<DuelView | GroupView | null>(null);
   /** Set while looking for a stranger. */
   const [search, setSearch] = useState<{ isHard: boolean; notice: string } | null>(null);
   /** A name that was typed, but not used yet. */
@@ -38,17 +43,24 @@ export default function DuelApp(props: DuelAppProps) {
   const [notice, setNotice] = useState('');
 
   const open = useCallback(
-    (next: DuelView | null) => {
+    (found: DuelView | GroupView | null) => {
+      let next = found;
+      if (next && isOldRoom(next)) {
+        // This app has no screen for it.
+        api.leave(next.id).catch(() => {});
+        setNotice('The room was closed');
+        next = null;
+      }
       if (next) {
         setInvite('');
         onInviteHandled();
       }
       rememberDuel(next);
-      const mustSearch = next !== null && isSearch(next);
-      setSearch(mustSearch ? { isHard: next.isHard, notice: '' } : null);
-      setMatch(mustSearch ? null : next);
+      const isSearching = next !== null && !isGroup(next) && isSearch(next);
+      setSearch(isSearching && next ? { isHard: next.isHard, notice: '' } : null);
+      setMatch(isSearching ? null : next);
     },
-    [onInviteHandled],
+    [api, onInviteHandled],
   );
 
   // Looks for a match that was still going when the app was closed.
@@ -60,21 +72,23 @@ export default function DuelApp(props: DuelAppProps) {
     const look = async () => {
       const reply = await api.current().catch(() => null);
       if (isGone) return;
-      const last = reply?.match;
-      if (reply && invite && (!last || last.status === 'finished' || isSearch(last))) {
+      const last = reply && matchIn(reply);
+      const isWaste = last !== null && !isGroup(last) && (isSearch(last) || isOldRoom(last));
+      if (reply && invite && (!last || last.status === 'finished' || isWaste)) {
         // A friend goes before strangers.
-        if (last && isSearch(last)) await api.leave(last.id).catch(() => {});
+        if (isWaste) await api.leave(last.id).catch(() => {});
         if (isGone) return;
         if (settings.duelName) {
-          const joined = await api.joinRoom(invite, settings.duelName).catch(() => null);
+          const joined = await api.joinGroup(invite, settings.duelName).catch(() => null);
           if (isGone) return;
-          if (joined?.match) open(joined.match);
+          const room = joined && matchIn(joined);
+          if (room) open(room);
           else setNotice(joined?.problem ? problemText(joined.problem) : NO_ANSWER);
         }
       } else if (reply) {
-        open(reply.match);
+        open(last);
         // There is nothing to return to.
-        if (!reply.match && isReopened) onHome();
+        if (!last && isReopened) onHome();
       } else if (mayStillPlay()) {
         // The match goes on, so keep trying to get back in.
         isFirst = false;
@@ -165,6 +179,24 @@ export default function DuelApp(props: DuelAppProps) {
     );
   }
 
+  const exit = (reason = '') => {
+    setNotice(reason);
+    open(null);
+  };
+
+  if (isGroup(match)) {
+    return (
+      <GroupMatch
+        key={match.id}
+        vibration={settings.vibration}
+        api={api}
+        initial={match}
+        onDuel={open}
+        onExit={exit}
+      />
+    );
+  }
+
   return (
     <DuelMatch
       vibration={settings.vibration}
@@ -173,10 +205,7 @@ export default function DuelApp(props: DuelAppProps) {
       api={api}
       initial={match}
       onMatch={open}
-      onExit={(reason = '') => {
-        setNotice(reason);
-        open(null);
-      }}
+      onExit={exit}
       onSearch={startSearch}
       onHome={() => {
         open(null);
