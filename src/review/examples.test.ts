@@ -26,8 +26,18 @@ describe.each([
       expect(allowed).toContain(guess);
       if (isHard) expect(hardModeCheck(clues.slice(0, index))(guess)).toBeNull();
     });
+    // Each set shows what its mode allows. The first guess has no clues to use or skip yet.
+    const found = clues.slice(0, turn - 1);
+    if (turn > 1 && isHard) expect(found.some(({ pattern }) => pattern > 0)).toBe(true);
+    if (turn > 1 && !isHard) expect(hardModeCheck(found)(guesses[turn - 1])).not.toBeNull();
     const { moves } = reviewGame(lexicon, openers, guesses, answer, isHard);
     expect(moves.map((move) => move.badge)).toEqual(ratings);
     expect(moves[turn - 1]).toMatchObject({ badge, candidateCount: before, remainingCount: after });
   });
+});
+
+test('the two modes share no words', () => {
+  const words = (isHard: boolean) => badges.flatMap((badge) => exampleFor(badge, isHard).guesses);
+  const normal = new Set(words(false));
+  expect(words(true).filter((word) => normal.has(word))).toEqual([]);
 });

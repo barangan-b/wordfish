@@ -150,14 +150,14 @@ test('settings distinguishes accepted guesses from secret words', async ({ page 
   await expect(page.getByRole('term')).toHaveCount(8);
   await expect(page.getByText(/If only two words are left, either one counts/)).toBeVisible();
   await page.setViewportSize({ width: 320, height: 568 });
-  const midst = page.getByRole('group', { name: 'Guess 3: MIDST' });
-  await expect(midst).toBeHidden();
+  const blind = page.getByRole('group', { name: 'Guess 2: BLIND' });
+  await expect(blind).toBeHidden();
   await page.getByText('See example for Brilliant').click();
-  await expect(midst).toBeVisible();
-  await expect(midst.getByRole('img', { name: 'D, wrong spot' })).toBeVisible();
+  await expect(blind).toBeVisible();
+  await expect(blind.getByRole('img', { name: 'I, wrong spot' })).toBeVisible();
   await page.getByText('See example for Good', { exact: true }).click();
-  await expect(midst).toBeHidden();
-  await expect(page.getByRole('group', { name: 'Guess 2: HUMID' })).toBeVisible();
+  await expect(blind).toBeHidden();
+  await expect(page.getByRole('group', { name: 'Guess 2: SHOWN' })).toBeVisible();
   await guide.click();
   await page.getByRole('searchbox').fill('BLOAT');
   await page.getByText('Words you can guess (1)').click();
@@ -186,15 +186,17 @@ test('the badge examples switch between Normal and Hard, and start on your mode'
   await openGame(page, 'light');
   await openGuide();
   await expect(mode('Normal')).toBeChecked();
+  await expect(page.getByText('You can skip the clues you found.')).toBeVisible();
   await page.getByText('See example for Good', { exact: true }).click();
-  await expect(second('HUMID')).toBeVisible();
+  await expect(second('SHOWN')).toBeVisible();
 
   // The open example stays open, also by keyboard.
   await mode('Normal').focus();
   await page.keyboard.press('ArrowRight');
   await expect(mode('Hard')).toBeChecked();
-  await expect(second('LATER')).toBeVisible();
-  await expect(second('HUMID')).toHaveCount(0);
+  await expect(second('WORTH')).toBeVisible();
+  await expect(page.getByText('Your next guess must use the clues you found.')).toBeVisible();
+  await expect(second('SHOWN')).toHaveCount(0);
 
   // It only changes the examples, not the game.
   await button(page, 'Close').click();

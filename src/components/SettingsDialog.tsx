@@ -188,6 +188,11 @@ function WordLists({ isHard }: { isHard: boolean }) {
             onPick={setIsHardShown}
           />
         </div>
+        <p className="pt-2 text-muted">
+          {isHardShown
+            ? 'Your next guess must use the clues you found.'
+            : 'You can skip the clues you found.'}
+        </p>
         <dl className="py-3 space-y-3">
           {(Object.keys(MOVE_GUIDE) as Badge[]).map((badge) => (
             <div key={badge}>
