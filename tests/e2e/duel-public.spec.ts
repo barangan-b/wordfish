@@ -199,6 +199,10 @@ test('a reload keeps searching', async ({ browser }) => {
   const [alex, maya] = await Promise.all([openDuel(browser), openDuel(browser)]);
   await findMatch(alex);
   await expect(looking(alex)).toBeVisible();
+  // The screen shows before the server has answered, and only then is there a search to keep.
+  await expect
+    .poll(() => alex.evaluate(() => localStorage.getItem('wordfish-in-duel')))
+    .not.toBeNull();
   await alex.reload();
   await expect(looking(alex)).toBeVisible();
   await findMatch(maya);
