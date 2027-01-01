@@ -45,6 +45,61 @@ test('reset protects the current game and saves a fresh word before the next gue
   await expect(row(page, 1).locator('[data-state=correct]')).not.toHaveCount(5);
 });
 
+test('giving up asks first, then shows the word and ends the game', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await openGame(page, 'light');
+  const giveUp = button(page, 'Give up');
+  await expect(giveUp).toHaveCount(0);
+  await guess(page, 'stare', 'humid');
+  await page.keyboard.type('li');
+
+  await giveUp.click();
+  await expect(page.getByRole('heading', { name: 'Give up?' })).toBeVisible();
+  // Enter was meant for a guess, so it must not end the game.
+  await expect(button(page, 'Cancel')).toBeFocused();
+  await expect(page.getByText('LIGHT')).toHaveCount(0);
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('dialog')).toBeHidden();
+  expect((await tiles(page, 3)).slice(0, 3)).toEqual(['L', 'I', 'Empty']);
+
+  await giveUp.click();
+  await button(page, 'Show the word').click();
+  await expect(page.getByRole('heading', { name: 'You gave up' })).toBeVisible();
+  await expect(page.getByLabel('Result').getByText('The word was LIGHT')).toBeVisible();
+  // No tiles are flipping, so the word doesn't wait for them.
+  await expect(page.getByLabel('Result')).toHaveCSS('animation-delay', '0s');
+  await expect(giveUp).toHaveCount(0);
+  await expect(button(page, 'Reset')).toHaveCount(0);
+  expect(await tiles(page, 3)).toEqual(EMPTY_ROW);
+
+  await reloadGame(page);
+  await expect(page.getByRole('heading', { name: 'You gave up' })).toBeVisible();
+  await button(page, 'See review').click();
+  await expect(page.getByText('Accuracy')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'You gave up' })).toBeVisible();
+  await button(page, 'Play again').click();
+  expect(await tiles(page, 1)).toEqual(EMPTY_ROW);
+});
+
+for (const width of [320, 360, 390]) {
+  test(`the buttons above the board fit a screen of ${width} pixels`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 640 });
+    await openGame(page, 'light');
+    await guess(page, 'stare');
+    const names = ['Back to home', 'Reset', 'Give up', 'Settings'];
+    const boxes = await Promise.all(names.map((name) => button(page, name).boundingBox()));
+    let end = 0;
+    for (const box of boxes) {
+      expect(box?.x).toBeGreaterThanOrEqual(end);
+      expect(box?.width).toBeGreaterThanOrEqual(44);
+      expect(box?.height).toBeGreaterThanOrEqual(44);
+      expect(box?.height).toBeLessThan(50);
+      end = (box?.x ?? 0) + (box?.width ?? 0);
+    }
+    expect(end).toBeLessThanOrEqual(width);
+  });
+}
+
 test('an unfinished game comes back after a reload', async ({ page }) => {
   await openGame(page, 'light');
   await guess(page, 'stare', 'night');

@@ -23,6 +23,7 @@ export type GameAction =
   | { type: 'delete' }
   | { type: 'submit'; isAllowed: boolean; now: number }
   | { type: 'mode'; isHard: boolean }
+  | { type: 'giveUp'; now: number }
   | { type: 'load'; game: GameState };
 
 export function createGame(answer: string, id: string, now: number, isHard = false): GameState {
@@ -51,6 +52,9 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
       return { ...state, draft: state.draft.slice(0, -1) };
     case 'mode':
       return state.guesses.length > 0 ? state : { ...state, isHard: action.isHard };
+    case 'giveUp':
+      if (state.guesses.length === 0) return state;
+      return { ...state, draft: '', status: 'lost', rejections: 0, finishedAt: action.now };
     case 'submit':
       if (state.draft.length < WORD_LENGTH || !action.isAllowed) {
         return { ...state, rejections: state.rejections + 1 };
@@ -58,6 +62,10 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
       return acceptGuess(state, action.now);
   }
 }
+
+/** The player asked for the word with guesses left. */
+export const hasGivenUp = ({ status, guesses }: GameState): boolean =>
+  status === 'lost' && guesses.length < MAX_GUESSES;
 
 function acceptGuess(state: GameState, now: number): GameState {
   const guesses = [...state.guesses, state.draft];

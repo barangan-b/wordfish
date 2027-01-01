@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { createGame, type GameState, gameReducer } from './gameReducer.ts';
+import { createGame, type GameState, gameReducer, hasGivenUp } from './gameReducer.ts';
 
 const NOW = 5000;
 const start = () => createGame('light', 'game-1', 1000);
@@ -97,5 +97,31 @@ describe('changing mode', () => {
   test('is ignored once a guess was played', () => {
     const state = play(start(), 'stare');
     expect(gameReducer(state, { type: 'mode', isHard: true })).toBe(state);
+  });
+});
+
+describe('giving up', () => {
+  const giveUp = (state: GameState) => gameReducer(state, { type: 'giveUp', now: NOW });
+  test('ends the game as a loss and drops the typed letters', () => {
+    const over = giveUp(type(play(start(), 'stare'), 'li'));
+    expect(over).toMatchObject({
+      guesses: ['stare'],
+      draft: '',
+      status: 'lost',
+      finishedAt: NOW,
+    });
+    expect(hasGivenUp(over)).toBe(true);
+    expect(play(over, 'light')).toBe(over);
+  });
+  test('needs a guess first, and changes nothing in a finished game', () => {
+    expect(giveUp(start())).toEqual(start());
+    const won = play(start(), 'light');
+    expect(giveUp(won)).toBe(won);
+    expect(hasGivenUp(won)).toBe(false);
+  });
+  test('running out of guesses is not giving up', () => {
+    const lost = play(start(), 'stare', 'stare', 'stare', 'stare', 'stare', 'stare');
+    expect(lost.status).toBe('lost');
+    expect(hasGivenUp(lost)).toBe(false);
   });
 });

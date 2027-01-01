@@ -1,4 +1,4 @@
-import { type Dispatch, useMemo, useRef, useState } from 'react';
+import { type Dispatch, useMemo, useState } from 'react';
 import { createGame, type GameAction, type GameState, gameReducer } from '../game/gameReducer.ts';
 import { newId } from '../game/newId.ts';
 import { refusalFor } from '../game/refusal.ts';
@@ -10,7 +10,7 @@ import type { Settings } from '../storage/settings.ts';
 import { vibrate } from '../vibration.ts';
 import { useReviews } from '../worker/useReviews.ts';
 import { Board } from './Board.tsx';
-import { closeIfOutside } from './closeIfOutside.ts';
+import { ConfirmDialog } from './ConfirmDialog.tsx';
 import { HomeTitle } from './HomeTitle.tsx';
 import { Keyboard } from './Keyboard.tsx';
 import { ModePicker } from './ModePicker.tsx';
@@ -47,8 +47,8 @@ export function SoloGame({
   const [isReviewing, setIsReviewing] = useState(false);
   const [refusal, setRefusal] = useState('');
   const [revealedRow, setRevealedRow] = useState(-1);
-  const resetDialog = useRef<HTMLDialogElement>(null);
-  const [confirming, setConfirming] = useState(false);
+  /** The question that is open, if any. */
+  const [asking, setAsking] = useState<'reset' | 'giveUp' | null>(null);
 
   const { id, answer, guesses, isHard } = game;
   const rows = useMemo(() => playedRows(guesses, answer), [guesses, answer]);
@@ -94,13 +94,18 @@ export function SoloGame({
 
   const reset = () => {
     const next = createGame(pickOtherAnswer(answer), newId(), Date.now(), isHard);
-    resetDialog.current?.close();
     setRevealedRow(-1);
     edit({ type: 'load', game: next });
     saveGame(next).catch(onSaveFailed);
   };
 
-  useTyping(!isPaused && !confirming && game.status === 'playing', {
+  const giveUp = () => {
+    const action: GameAction = { type: 'giveUp', now: Date.now() };
+    edit(action);
+    saveGame(gameReducer(game, action)).catch(onSaveFailed);
+  };
+
+  useTyping(!isPaused && !asking && game.status === 'playing', {
     onLetter: (letter) => edit({ type: 'letter', letter }),
     onDelete: () => edit({ type: 'delete' }),
     onEnter: submit,
@@ -112,29 +117,27 @@ export function SoloGame({
     <div className="app mx-auto flex min-h-dvh max-w-[33rem] flex-col px-2 pb-3">
       <header className="solo-header grid items-center py-2">
         <HomeTitle onHome={onHome} />
-        <div className="flex items-center justify-center gap-3">
+        <div className="solo-options">
           <ModePicker isHard={game.isHard} isLocked={isStarted} onPick={pickMode} />
           {isStarted && game.status === 'playing' && (
-            <button
-              type="button"
-              className="flex min-h-11 items-center gap-1 rounded-lg px-1.5 text-lg text-ink hover:bg-white/10"
-              onClick={() => {
-                setConfirming(true);
-                resetDialog.current?.showModal();
-              }}
-            >
-              <svg aria-hidden="true" viewBox="0 0 24 24" className="size-4">
-                <path
-                  d="M4 4v6h6M4 10a8.5 8.5 0 1 1 1 7"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  fill="none"
-                />
-              </svg>
-              Reset
-            </button>
+            <>
+              <button type="button" className="game-option" onClick={() => setAsking('reset')}>
+                <svg aria-hidden="true" viewBox="0 0 24 24" className="size-4">
+                  <path
+                    d="M4 4v6h6M4 10a8.5 8.5 0 1 1 1 7"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    fill="none"
+                  />
+                </svg>
+                Reset
+              </button>
+              <button type="button" className="game-option" onClick={() => setAsking('giveUp')}>
+                Give up
+              </button>
+            </>
           )}
         </div>
         <button
@@ -145,30 +148,24 @@ export function SoloGame({
           Settings
         </button>
       </header>
-      {/* biome-ignore lint/a11y/useKeyWithClickEvents: Escape already closes it */}
-      <dialog
-        ref={resetDialog}
-        aria-labelledby="reset-title"
-        aria-describedby="reset-note"
-        onClose={() => setConfirming(false)}
-        onClick={closeIfOutside}
-        className="m-auto w-[min(92vw,24rem)] rounded-lg border-2 border-line bg-panel p-5 text-ink backdrop:bg-black/60"
-      >
-        <h2 id="reset-title" className="text-3xl font-semibold">
-          Reset this game?
-        </h2>
-        <p id="reset-note" className="pt-1 pb-5 text-xl text-muted">
-          You'll start over with a new word. This won't count as a loss.
-        </p>
-        <div className="flex flex-wrap gap-3">
-          <button type="button" className="action" onClick={() => resetDialog.current?.close()}>
-            Cancel
-          </button>
-          <button type="button" className="action action-main" onClick={reset}>
-            New word
-          </button>
-        </div>
-      </dialog>
+      {asking === 'reset' && (
+        <ConfirmDialog
+          title="Reset this game?"
+          note="You'll start over with a new word. This won't count as a loss."
+          action="New word"
+          onConfirm={reset}
+          onClose={() => setAsking(null)}
+        />
+      )}
+      {asking === 'giveUp' && (
+        <ConfirmDialog
+          title="Give up?"
+          note="You'll see the secret word, and this game will end."
+          action="Show the word"
+          onConfirm={giveUp}
+          onClose={() => setAsking(null)}
+        />
+      )}
       {!canSave && (
         <p className="bg-panel px-3 py-2 text-center">This browser can't save your game</p>
       )}

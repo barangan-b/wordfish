@@ -1,4 +1,4 @@
-import type { GameState } from '../game/gameReducer.ts';
+import { type GameState, hasGivenUp } from '../game/gameReducer.ts';
 import { Swordfish } from './Swordfish.tsx';
 
 interface ResultPanelProps {
@@ -8,13 +8,16 @@ interface ResultPanelProps {
   onPlayAgain: () => void;
 }
 
-export const resultTitle = (game: GameState): string =>
-  game.status === 'won' ? `Solved in ${game.guesses.length}` : 'Out of guesses';
+export function resultTitle(game: GameState): string {
+  if (game.status === 'won') return `Solved in ${game.guesses.length}`;
+  return hasGivenUp(game) ? 'You gave up' : 'Out of guesses';
+}
 
 export function ResultPanel({ game, celebrate, onReview, onPlayAgain }: ResultPanelProps) {
   return (
     <section
       aria-label="Result"
+      data-given-up={hasGivenUp(game)}
       className="result flex w-full max-w-lg flex-col items-center justify-center gap-2 border-2 border-line bg-panel px-2 text-center"
     >
       <div className="flex items-center gap-3">

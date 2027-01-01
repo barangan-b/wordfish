@@ -15,6 +15,13 @@ interface ModePickerProps {
 }
 
 export function ModePicker({ isHard, isLocked, onPick, legend = 'Game mode' }: ModePickerProps) {
-  if (isLocked) return <p className="text-lg text-muted">{isHard ? 'Hard' : 'Normal'} mode</p>;
+  if (isLocked) {
+    return (
+      <p className="text-lg text-muted">
+        {isHard ? 'Hard' : 'Normal'}
+        <span className="max-[400px]:sr-only"> mode</span>
+      </p>
+    );
+  }
   return <Choices legend={legend} options={MODES} value={isHard} onPick={onPick} />;
 }
