@@ -8,10 +8,13 @@ interface Example {
   before: number;
   after: number;
   why: string;
-  hard?: boolean;
 }
 
-export const examples: Record<Badge, Example> = {
+/** The example game for a badge. In Hard mode, every guess in it follows the Hard rules. */
+export const exampleFor = (badge: Badge, isHard: boolean): Example =>
+  (isHard && hardExamples[badge]) || examples[badge];
+
+const examples: Record<Badge, Example> = {
   book: {
     answer: 'light',
     guesses: ['crane', 'light'],
@@ -23,7 +26,6 @@ export const examples: Record<Badge, Example> = {
   },
   brilliant: {
     answer: 'dusky',
-    hard: true,
     guesses: ['crane', 'spoil', 'midst', 'dusky'],
     ratings: ['book', 'best', 'brilliant', 'best'],
     turn: 3,
@@ -84,5 +86,36 @@ export const examples: Record<Badge, Example> = {
     before: 216,
     after: 202,
     why: 'You already knew that C, R and E are not in the word. CREEK uses them again and tests only one new letter, K.',
+  },
+};
+
+/** For the games above that break the Hard rules. */
+const hardExamples: Partial<Record<Badge, Example>> = {
+  good: {
+    answer: 'bread',
+    guesses: ['stare', 'later', 'bread'],
+    ratings: ['book', 'good', 'great'],
+    turn: 2,
+    before: 38,
+    after: 11,
+    why: 'LATER tries A, R and E in new spots. But T was already out, so L is the only new letter. PALER tests P as well.',
+  },
+  inaccuracy: {
+    answer: 'light',
+    guesses: ['stare', 'sweet', 'light'],
+    ratings: ['book', 'inaccuracy', 'great'],
+    turn: 2,
+    before: 86,
+    after: 30,
+    why: 'SWEET gets T in the right spot. But S and E were already out, so W is the only new letter. POINT tests four new ones, and would have left only 6 words.',
+  },
+  mistake: {
+    answer: 'frost',
+    guesses: ['crane', 'brand', 'frost'],
+    ratings: ['book', 'mistake', 'great'],
+    turn: 2,
+    before: 44,
+    after: 28,
+    why: 'BRAND keeps R in the right spot. But A and N were already out, so it barely helps. TROOP would have left only 3 words.',
   },
 };

@@ -172,6 +172,40 @@ test('settings distinguishes accepted guesses from secret words', async ({ page 
   );
 });
 
+test('the badge examples switch between Normal and Hard, and start on your mode', async ({
+  page,
+}) => {
+  const openGuide = async () => {
+    await button(page, 'Settings').click();
+    await page.getByText('Words and badges').click();
+    await page.getByText('What the badges mean').click();
+  };
+  const examples = page.getByRole('dialog').getByRole('group', { name: 'Examples for' });
+  const mode = (name: string) => examples.getByRole('radio', { name });
+  const second = (word: string) => page.getByRole('group', { name: `Guess 2: ${word}` });
+  await openGame(page, 'light');
+  await openGuide();
+  await expect(mode('Normal')).toBeChecked();
+  await page.getByText('See example for Good', { exact: true }).click();
+  await expect(second('HUMID')).toBeVisible();
+
+  // The open example stays open, also by keyboard.
+  await mode('Normal').focus();
+  await page.keyboard.press('ArrowRight');
+  await expect(mode('Hard')).toBeChecked();
+  await expect(second('LATER')).toBeVisible();
+  await expect(second('HUMID')).toHaveCount(0);
+
+  // It only changes the examples, not the game.
+  await button(page, 'Close').click();
+  const game = page.getByRole('group', { name: 'Game mode' });
+  await expect(game.getByRole('radio', { name: 'Normal' })).toBeChecked();
+
+  await game.getByRole('radio', { name: 'Hard' }).check();
+  await openGuide();
+  await expect(mode('Hard')).toBeChecked();
+});
+
 test('credits are short, with the full license one click away', async ({ page }) => {
   await openGame(page, 'light');
   await button(page, 'Settings').click();

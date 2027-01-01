@@ -211,8 +211,24 @@
   display: grid;
   grid-template-columns: 1fr 1fr;
 }
-.duel-mode .mode {
+.duel-mode .mode,
+.examples-mode .mode {
   min-height: 44px;
+}
+
+/* The choice takes the rest of the line, or a line of its own with large text. */
+.examples-mode {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.75rem;
+  padding-top: 0.75rem;
+}
+.examples-mode fieldset {
+  flex: 1 1 10rem;
+}
+.examples-mode .mode {
+  flex: 1 1 5rem;
 }
 
 /* A group before its start. Only the list of players scrolls, so READY and Start are always there. */

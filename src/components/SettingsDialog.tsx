@@ -4,11 +4,12 @@ import answers from '../data/answers.json' with { type: 'json' };
 import type { Badge } from '../engine/classifier.ts';
 import { playedRows } from '../game/tiles.ts';
 import { BADGE_NAMES } from '../review/describeMove.ts';
-import { examples } from '../review/examples.ts';
+import { exampleFor } from '../review/examples.ts';
 import type { Settings } from '../storage/settings.ts';
 import { BadgeIcon } from './BadgeIcon.tsx';
 import { Credits } from './Credits.tsx';
 import { closeIfOutside } from './closeIfOutside.ts';
+import { ModePicker } from './ModePicker.tsx';
 import { WordRow } from './WordRow.tsx';
 
 interface SettingsDialogProps {
@@ -103,7 +104,7 @@ export function SettingsDialog({ settings, onChange, onClose }: SettingsDialogPr
           Vibration
         </label>
       )}
-      <WordLists />
+      <WordLists isHard={settings.hardMode} />
       <Credits />
     </dialog>
   );
@@ -121,8 +122,8 @@ const MOVE_GUIDE = {
   blunder: 'A wasted guess, like playing the same wrong word again on your last try.',
 } satisfies Record<Badge, string>;
 
-function GameExample({ badge }: { badge: Badge }) {
-  const { answer, hard, guesses, ratings, turn, before, after, why } = examples[badge];
+function GameExample({ badge, isHard }: { badge: Badge; isHard: boolean }) {
+  const { answer, guesses, ratings, turn, before, after, why } = exampleFor(badge, isHard);
   return (
     <details name="badge-example">
       <summary className="cursor-pointer py-3 text-ink">
@@ -130,8 +131,7 @@ function GameExample({ badge }: { badge: Badge }) {
       </summary>
       <div className="mb-2 border-l-2 border-line pl-2">
         <p>
-          {hard ? 'Hard' : 'Normal'} mode · The answer is{' '}
-          <strong className="text-ink">{answer.toUpperCase()}</strong>
+          The answer is <strong className="text-ink">{answer.toUpperCase()}</strong>
         </p>
         <ol className="my-3 space-y-1.5">
           {playedRows(guesses, answer).map((row, i) => (
@@ -163,7 +163,9 @@ function GameExample({ badge }: { badge: Badge }) {
   );
 }
 
-function WordLists() {
+function WordLists({ isHard }: { isHard: boolean }) {
+  /** Only for the badge examples. Starts on the player's own mode. */
+  const [isHardShown, setIsHardShown] = useState(isHard);
   const [query, setQuery] = useState('');
   const [open, setOpen] = useState(false);
   return (
@@ -177,6 +179,15 @@ function WordLists() {
         <p className="text-muted">
           Every guess gets a badge. Smart guesses score well, and so do lucky ones.
         </p>
+        <div className="examples-mode">
+          <span aria-hidden="true">Examples for</span>
+          <ModePicker
+            legend="Examples for"
+            isHard={isHardShown}
+            isLocked={false}
+            onPick={setIsHardShown}
+          />
+        </div>
         <dl className="py-3 space-y-3">
           {(Object.keys(MOVE_GUIDE) as Badge[]).map((badge) => (
             <div key={badge}>
@@ -186,7 +197,7 @@ function WordLists() {
               </dt>
               <dd className="leading-snug text-muted">
                 <p className="pl-[30px]">{MOVE_GUIDE[badge]}</p>
-                <GameExample badge={badge} />
+                <GameExample badge={badge} isHard={isHardShown} />
               </dd>
             </div>
           ))}
