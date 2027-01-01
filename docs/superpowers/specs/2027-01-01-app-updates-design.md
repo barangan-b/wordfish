@@ -20,6 +20,8 @@
 3. **Always from the internet first:** slow to open on a weak connection.
 4. **Only a button:** many people never press it.
 
-## Limits
+## Apps from before this
 
-Versions from before this one don't know any of it. Their players have to close Wordfish everywhere and open it again, twice if the new version hadn't been downloaded yet.
+Versions from before this one wait until every window is closed, and can't be told to do anything else. So every new version checks, while it is being downloaded, whether the saved app is one of those (`public/refresh-old-apps.js`). If so, it takes over at once and loads the app again.
+
+This happens once per device, and can be in the middle of a game. A solo game is saved and a duel opens again by itself, but its timer keeps running. Apps that update themselves are never refreshed this way. They are recognized by the text `wordfish-after-update` in their main script, which must never change.

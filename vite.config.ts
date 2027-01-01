@@ -19,7 +19,12 @@ export default defineConfig(async ({ mode }) => ({
       // A new version waits until `src/updates.ts` lets it start, so it never reloads mid-game.
       registerType: 'prompt',
       injectRegister: false,
-      workbox: { globPatterns: ['**/*.{js,css,html,json,woff2,png,svg,webp}'] },
+      workbox: {
+        globPatterns: ['**/*.{js,css,html,json,woff2,png,svg,webp}'],
+        importScripts: ['refresh-old-apps.js'],
+        // The browser keeps it together with the service worker.
+        globIgnores: ['refresh-old-apps.js'],
+      },
       manifest: {
         id: '/',
         name: 'Wordfish',

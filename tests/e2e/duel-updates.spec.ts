@@ -8,6 +8,8 @@ import { button, guess, openSolo, row, tiles } from './helpers.ts';
 
 interface Site {
   url: string;
+  /** Makes the first version one from before the app could update itself. */
+  startOld: () => void;
   /** Puts a new version online. */
   release: () => void;
   goOffline: () => void;
@@ -17,15 +19,21 @@ const test = base.extend<{ site: Site; context: BrowserContext }>({
   // Passes everything on to the real build, but can pretend that it changed.
   site: async ({ baseURL }, use) => {
     let version = 1;
+    let isOld = false;
+    /** The main script under another name, as in any other version. */
+    const rename = (text: string) =>
+      isOld && version === 1 ? text.replace(/assets\/index-[\w-]+(?=\.js)/g, '$&-old') : text;
     const target = new URL(baseURL ?? '');
     const server: Server = createServer((asked, answer) => {
       const headers = { ...asked.headers, 'accept-encoding': 'identity' };
       const { hostname, port } = target;
+      const isOldScript = asked.url?.endsWith('-old.js');
+      const path = asked.url?.replace('-old.js', '.js');
       const passOn = request(
-        { hostname, port, path: asked.url, method: asked.method, headers },
+        { hostname, port, path, method: asked.method, headers },
         async (found) => {
           const isPage = asked.url === '/' || asked.url?.startsWith('/index.html');
-          if (!isPage && asked.url !== '/sw.js') {
+          if (!isPage && !isOldScript && asked.url !== '/sw.js') {
             answer.writeHead(found.statusCode ?? 500, found.headers);
             found.pipe(answer);
             return;
@@ -33,10 +41,17 @@ const test = base.extend<{ site: Site; context: BrowserContext }>({
           let text = '';
           for await (const part of found.setEncoding('utf8')) text += part;
           answer.writeHead(200, { 'content-type': found.headers['content-type'] });
+          if (isOldScript) {
+            // Without this mark it is taken for an old one.
+            answer.end(text.replaceAll('wordfish-after-update', 'wordfish-note'));
+            return;
+          }
           answer.end(
-            isPage
-              ? text.replace(/<title>[^<]*/, `<title>Version ${version}`)
-              : text.replace(/(url:"index.html",revision:")[^"]*/, `$1${version}`),
+            rename(
+              isPage
+                ? text.replace(/<title>[^<]*/, `<title>Version ${version}`)
+                : text.replace(/(url:"index.html",revision:")[^"]*/, `$1${version}`),
+            ),
           );
         },
       );
@@ -50,6 +65,9 @@ const test = base.extend<{ site: Site; context: BrowserContext }>({
     await new Promise<void>((done) => server.listen(0, done));
     await use({
       url: `http://localhost:${(server.address() as AddressInfo).port}/`,
+      startOld: () => {
+        isOld = true;
+      },
       release: () => {
         version += 1;
       },
@@ -120,6 +138,29 @@ test('a solo game goes on, and is still there after the update', async ({ contex
   await expect(page).toHaveTitle('Version 2');
   await button(page, 'Continue solo').click();
   await expect(row(page, 1).getByRole('img').first()).toHaveAccessibleName(/^F/i);
+});
+
+test('an app from before automatic updates is refreshed once, and then left alone', async ({
+  context,
+  site,
+}) => {
+  site.startOld();
+  const page = await openInstalled(context, site);
+  await openSolo(page);
+  await guess(page, 'fuzzy');
+  await expect(row(page, 1).getByRole('img').first()).not.toHaveAccessibleName('Empty');
+  site.release();
+  await comeBack(page);
+  // Nothing in such an app would ever do this by itself, so it can't wait for the game.
+  await expect(page).toHaveTitle('Version 2');
+  await openSolo(page);
+  await expect(row(page, 1).getByRole('img').first()).toHaveAccessibleName(/^F/i);
+
+  site.release();
+  await comeBack(page);
+  await isDownloaded(page);
+  await page.waitForTimeout(500);
+  await expect(page).toHaveTitle('Version 2');
 });
 
 test('the Duel screen asks first, and keeps what was typed', async ({ context, site }) => {

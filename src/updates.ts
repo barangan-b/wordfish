@@ -5,6 +5,7 @@ import { useEffect, useSyncExternalStore } from 'react';
 
 /** Every window holds this lock while a game is going on in it. */
 const GAME_LOCK = 'wordfish-game';
+/** `public/refresh-old-apps.js` knows by this name that an app updates itself. Never change it. */
 const NOTE = 'wordfish-after-update';
 
 type Screen = 'home' | 'solo' | 'duel';
