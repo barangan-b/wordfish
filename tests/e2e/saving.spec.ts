@@ -45,7 +45,9 @@ test('reset protects the current game and saves a fresh word before the next gue
   await expect(row(page, 1).locator('[data-state=correct]')).not.toHaveCount(5);
 });
 
-test('giving up asks first, then shows the word and ends the game', async ({ page }) => {
+test('giving up asks first, then shows the word and ends the game', { tag: '@core' }, async ({
+  page,
+}) => {
   await page.setViewportSize({ width: 320, height: 568 });
   await openGame(page, 'light');
   const giveUp = button(page, 'Give up');
@@ -100,7 +102,7 @@ for (const width of [320, 360, 390]) {
   });
 }
 
-test('an unfinished game comes back after a reload', async ({ page }) => {
+test('an unfinished game comes back after a reload', { tag: '@core' }, async ({ page }) => {
   await openGame(page, 'light');
   await guess(page, 'stare', 'night');
   await expect(row(page, 2).getByRole('img', { name: 'T, right spot' })).toBeVisible();
@@ -113,7 +115,9 @@ test('an unfinished game comes back after a reload', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'Solved in 3' })).toBeVisible();
 });
 
-test('a finished game still shows its result after a reload', async ({ page }) => {
+test('a finished game still shows its result after a reload', { tag: '@core' }, async ({
+  page,
+}) => {
   await openGame(page, 'light');
   await guess(page, 'light');
   await expect(page.getByRole('heading', { name: 'Solved in 1' })).toBeVisible();
@@ -121,7 +125,7 @@ test('a finished game still shows its result after a reload', async ({ page }) =
   await expect(page.getByRole('heading', { name: 'Solved in 1' })).toBeVisible();
 });
 
-test('without storage the game plays and says so', async ({ page }) => {
+test('without storage the game plays and says so', { tag: '@core' }, async ({ page }) => {
   await page.addInitScript(() => {
     IDBFactory.prototype.open = () => {
       throw new DOMException('Storage is blocked', 'SecurityError');

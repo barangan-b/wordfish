@@ -43,7 +43,8 @@ const SIZES = [
 ];
 
 for (const [width, height] of SIZES) {
-  test(`your board never moves and nothing covers it at ${width}x${height}`, async ({
+  const tag = width === 320 ? '@core' : [];
+  test(`your board never moves and nothing covers it at ${width}x${height}`, { tag }, async ({
     browser,
   }) => {
     test.slow();
@@ -148,7 +149,9 @@ test('a lost message is made up for by the next one', async ({ browser }) => {
   await host.unrouteAll({ behavior: 'ignoreErrors' });
 });
 
-test('solving shows your points, and the word stays secret for the rest', async ({ browser }) => {
+test('solving shows your points, and the word stays secret for the rest', { tag: '@core' }, async ({
+  browser,
+}) => {
   const [alex, leo] = await Promise.all([openDuel(browser), openDuel(browser)]);
   const code = await createRoom(alex);
   await joinRoom(leo, code, 'Leo');
@@ -177,7 +180,9 @@ const clock = async (page: Page) => {
   return Number(minutes) * 60 + Number(seconds);
 };
 
-test('the first to solve starts the last call for the others', async ({ browser }) => {
+test('the first to solve starts the last call for the others', { tag: '@core' }, async ({
+  browser,
+}) => {
   const { host, others } = await startGroupMatch(browser, ['Alex', 'Maya', 'Leo']);
   const word = await secretWord(host);
   const place = () => board(host).boundingBox();
@@ -241,9 +246,9 @@ test('on a computer the list beside the board has the ranking', async ({ browser
   ]);
 });
 
-test('a player who leaves or loses connection is marked, and the round goes on', async ({
-  browser,
-}) => {
+test('a player who leaves or loses connection is marked, and the round goes on', {
+  tag: '@core',
+}, async ({ browser }) => {
   const { host, others } = await startGroupMatch(browser, ['Alex', 'Maya', 'Leo', 'Ana']);
   const word = await secretWord(host);
   await others[0].leave();
@@ -258,7 +263,7 @@ test('a player who leaves or loses connection is marked, and the round goes on',
   await expect(ranking(host).getByRole('listitem').last()).toContainText('Left');
 });
 
-test('a reload returns to the same round', async ({ browser }) => {
+test('a reload returns to the same round', { tag: '@core' }, async ({ browser }) => {
   const { host, others } = await startGroupMatch(browser, ['Alex', 'Maya', 'Leo']);
   const word = await secretWord(host);
   const [miss] = missesFor(word);
@@ -303,7 +308,9 @@ test('a round without a guess gives nothing', async ({ browser }) => {
   expect((await tiles(host, 1))[0]).toBe('Empty');
 });
 
-test('nothing gives the result away before the tiles have flipped', async ({ browser }) => {
+test('nothing gives the result away before the tiles have flipped', { tag: '@core' }, async ({
+  browser,
+}) => {
   const { host } = await startGroupMatch(browser, ['Alex', 'Maya', 'Leo']);
   const word = await secretWord(host);
   await play(host, missesFor(word)[0]);

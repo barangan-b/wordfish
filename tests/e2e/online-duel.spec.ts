@@ -21,7 +21,9 @@ async function playsSolo(page: Page) {
   await expect.poll(async () => (await tiles(page, 1))[0]).toMatch(/^S/);
 }
 
-test('creating a room says that duels are unavailable, and solo still works', async ({ page }) => {
+test('creating a room says that duels are unavailable, and solo still works', {
+  tag: '@core',
+}, async ({ page }) => {
   await openDuel(page);
   await nameField(page).fill('Alex');
   await button(page, 'Create a room').click();

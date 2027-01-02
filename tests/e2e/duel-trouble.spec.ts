@@ -21,7 +21,9 @@ const secondsLeft = async (page: Page) => {
   return minutes * 60 + seconds;
 };
 
-test('a reload returns to the same round, guesses and time', async ({ browser }) => {
+test('a reload returns to the same round, guesses and time', { tag: '@core' }, async ({
+  browser,
+}) => {
   const { alex } = await startMatch(browser);
   const [first] = missesFor(await secretWord(alex));
   await guess(alex, first);
@@ -50,7 +52,9 @@ test('both players see a lost connection, and see it come back', async ({ browse
   await expect(side(alex, 'Maya')).toContainText('0 of 6 guesses');
 });
 
-test('a guess made while offline arrives once the connection is back', async ({ browser }) => {
+test('a guess made while offline arrives once the connection is back', { tag: '@core' }, async ({
+  browser,
+}) => {
   const { alex, maya } = await startMatch(browser);
   const [first] = missesFor(await secretWord(maya));
   await maya.context().setOffline(true);
@@ -89,7 +93,7 @@ test('a match the server no longer knows ends the duel', async ({ browser }) => 
   await expect(button(alex, 'Create a room')).toBeVisible();
 });
 
-test('a guess whose reply is lost counts once', async ({ browser }) => {
+test('a guess whose reply is lost counts once', { tag: '@core' }, async ({ browser }) => {
   const { alex, maya } = await startMatch(browser);
   const [first, second] = missesFor(await secretWord(alex));
   let sends = 0;
@@ -190,7 +194,9 @@ test('a guess that hangs does not block the next round', async ({ browser }) => 
   await expect(side(alex, 'You')).toContainText('1 of 6 guesses', { timeout: 2_000 });
 });
 
-test('a failed download of the duel screens leaves solo play working', async ({ browser }) => {
+test('a failed download of the duel screens leaves solo play working', { tag: '@core' }, async ({
+  browser,
+}) => {
   // Without the offline copy, which would hide the failure.
   const context = await browser.newContext({ serviceWorkers: 'block' });
   const page = await context.newPage();

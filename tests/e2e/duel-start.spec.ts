@@ -24,7 +24,7 @@ const readyRow = (page: Page) =>
 /** What a player's own screen says about someone in the room. */
 const readiness = (page: Page, name: string) => page.getByRole('group', { name, exact: true });
 
-test('round 1 starts once both typed READY', async ({ browser }) => {
+test('round 1 starts once both typed READY', { tag: '@core' }, async ({ browser }) => {
   const [alex, maya] = [await openDuel(browser), await openDuel(browser)];
   await meet(alex, maya);
   for (const page of [alex, maya]) {
@@ -311,7 +311,9 @@ for (const [width, height] of [
   [320, 568],
   [844, 390],
 ]) {
-  test(`the start screen fits a ${width}x${height} screen's width`, async ({ browser }) => {
+  test(`the start screen fits a ${width}x${height} screen's width`, { tag: '@core' }, async ({
+    browser,
+  }) => {
     const page = await openDuel(browser, { viewport: { width, height } });
     const isTooWide = () =>
       page.evaluate(() => {

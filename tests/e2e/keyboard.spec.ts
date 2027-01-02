@@ -36,7 +36,7 @@ async function keyBox(page: Page, name: string) {
 const typed = async (page: Page) =>
   (await tiles(page, 1)).filter((tile) => tile !== 'Empty').join('');
 
-test('two thumbs that overlap type both letters, in order', async ({ page }) => {
+test('two thumbs that overlap type both letters, in order', { tag: '@core' }, async ({ page }) => {
   const [l, i] = [await keyBox(page, 'l'), await keyBox(page, 'i')];
   await fingers('touchStart', l.middle);
   await fingers('touchStart', l.middle, i.middle);
@@ -54,7 +54,7 @@ test('a thumb that slips off its key still types that letter, once', async ({ pa
   await expect.poll(() => typed(page)).toBe('GH');
 });
 
-test('a tap beside a key counts for the closest one', async ({ page }) => {
+test('a tap beside a key counts for the closest one', { tag: '@core' }, async ({ page }) => {
   const [q, a, l, t, g] = await Promise.all(['q', 'a', 'l', 't', 'g'].map((k) => keyBox(page, k)));
   await tapAt({ x: 1, y: q.middle.y });
   await tapAt({ x: 4, y: a.middle.y });
@@ -66,7 +66,9 @@ test('a tap beside a key counts for the closest one', async ({ page }) => {
   await expect.poll(() => typed(page)).toBe('QALTG');
 });
 
-test('Enter and Delete work by touch, and the winning tap opens nothing else', async ({ page }) => {
+test('Enter and Delete work by touch, and the winning tap opens nothing else', {
+  tag: '@core',
+}, async ({ page }) => {
   const press = async (name: string) => tapAt((await keyBox(page, name)).middle);
   for (const key of ['l', 'i', 'x', 'Delete', 'g', 'h', 't']) await press(key);
   await expect.poll(() => typed(page)).toBe('LIGHT');
@@ -86,7 +88,9 @@ for (const [width, height, wide, tall] of [
   [375, 553, 32, 47],
   [320, 568, 27, 48],
 ]) {
-  test(`keys are large on a screen of ${width} by ${height}, and all fits`, async ({ page }) => {
+  test(`keys are large on a screen of ${width} by ${height}, and all fits`, {
+    tag: '@core',
+  }, async ({ page }) => {
     await page.setViewportSize({ width, height });
     const q = await keyBox(page, 'q');
     expect(q.width).toBeGreaterThanOrEqual(wide);

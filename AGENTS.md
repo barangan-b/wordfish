@@ -30,7 +30,9 @@ No real name, email, password or secret key in any file or commit message. Write
 Use Bun: `bun install`, `bun run dev` (port 5173), `bun run build`.
 
 - `bun run check` runs the type check, lint and unit tests. Run it before every commit.
-- `bun run test:e2e` runs the browser tests in Google Chrome. Run it after changing a screen.
+- `bun run test:quick` runs the browser tests that catch a broken game, in Google Chrome. Run it after changing a screen, together with the tests of that screen, such as `bun run test:e2e group-room`.
+- `bun run test:e2e` runs all browser tests. Run it once before a release. After a failure, rerun only the affected tests, unless the fix touches shared code.
+- Tag a new browser test `@core` only if its failure means that players can't play, lose their game, get no result or review, or see the secret word too early. For a screen that is tested at many sizes, tag only the smallest phone.
 - `bun run test`, never `bun test`, which starts a different test runner.
 - `bun run test:live` plays on `wordfish-dev`. Only needed after changing how duels talk to the server.
 

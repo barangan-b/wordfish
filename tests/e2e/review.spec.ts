@@ -25,7 +25,7 @@ async function pauseAnalyzer(page: Page): Promise<() => void> {
   return release;
 }
 
-test('a win is reviewed guess by guess', async ({ page }) => {
+test('a win is reviewed guess by guess', { tag: '@core' }, async ({ page }) => {
   await openGame(page, 'light');
   await guess(page, 'stare', 'humid', 'light');
   await button(page, 'See review').click();
@@ -116,7 +116,7 @@ test('a late analysis never lands in the next game', async ({ page }) => {
   await expectRow(page, 2, 'Why it’s Great', 'Solved from 86 answers');
 });
 
-test('a broken analyzer says so instead of loading forever', async ({ page }) => {
+test('a broken analyzer says so instead of loading forever', { tag: '@core' }, async ({ page }) => {
   await page.route(ANALYZER, (route) => route.abort());
   await openGame(page, 'light');
   await guess(page, 'light');

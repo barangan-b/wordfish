@@ -39,7 +39,7 @@ async function lastRound(
   return { ...match, word: await secretWord(match.host) };
 }
 
-test('the result shows the final ranking', async ({ browser }) => {
+test('the result shows the final ranking', { tag: '@core' }, async ({ browser }) => {
   const { host, others, word } = await lastRound(browser, TRIO);
   await others[0].guess(word);
   await play(host, word);
@@ -125,7 +125,7 @@ test('the review rates your own guesses in every round', async ({ browser }) => 
   expect(await card.innerText()).toBe(await soloCard.innerText());
 });
 
-test('Play again brings friends back together', async ({ browser }) => {
+test('Play again brings friends back together', { tag: '@core' }, async ({ browser }) => {
   const alex = await openDuel(browser, { viewport: PHONE });
   const code = await createRoom(alex);
   const [maya, leo] = await Promise.all([openDuel(browser), openDuel(browser)]);

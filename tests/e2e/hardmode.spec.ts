@@ -18,7 +18,9 @@ test('a new game starts in normal mode, and hard mode is one click away', async 
   expect((await tiles(page, 2))[0]).toBe('F, not in the word');
 });
 
-test('the first guess locks the mode until the game is over', async ({ page }) => {
+test('the first guess locks the mode until the game is over', { tag: '@core' }, async ({
+  page,
+}) => {
   await openGame(page, 'light');
   await guess(page, 'stare');
   await expect(modes(page)).toHaveCount(0);
@@ -52,7 +54,7 @@ test('the next game starts in the mode you last picked', async ({ page }) => {
   await expect(mode(page, 'Hard')).toBeChecked();
 });
 
-test('the mode survives a reload, before and during a game', async ({ page }) => {
+test('the mode survives a reload, before and during a game', { tag: '@core' }, async ({ page }) => {
   await openGame(page, 'light');
   await mode(page, 'Hard').check();
   await reloadGame(page);

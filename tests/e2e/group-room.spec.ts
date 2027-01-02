@@ -42,7 +42,9 @@ test('a host and nine friends fill a room', async ({ browser }) => {
   await expect(codeField(eleventh)).toHaveAccessibleDescription('That room is full');
 });
 
-test('two friends type READY in the room, and Start begins their duel', async ({ browser }) => {
+test('two friends type READY in the room, and Start begins their duel', { tag: '@core' }, async ({
+  browser,
+}) => {
   const [alex, maya] = await Promise.all([openDuel(browser), openDuel(browser)]);
   // Typed the way people do: in lower case, with stray spaces.
   await joinRoom(maya, ` ${(await createRoom(alex)).toLowerCase()} `);
@@ -167,7 +169,7 @@ test('the question goes away with the player it is about', async ({ browser }) =
   await expect(host.getByText('2 of 10 players')).toBeVisible();
 });
 
-test('a friend becomes host when the host leaves', async ({ browser }) => {
+test('a friend becomes host when the host leaves', { tag: '@core' }, async ({ browser }) => {
   const [alex, maya] = await Promise.all([openDuel(browser), openDuel(browser)]);
   const code = await createRoom(alex);
   await joinRoom(maya, code);
@@ -409,7 +411,8 @@ for (const [width, height] of [
   [768, 1024],
   [1280, 800],
 ]) {
-  test(`the room fits ${width}x${height} with ten players`, async ({ browser }) => {
+  const tag = width === 320 ? '@core' : [];
+  test(`the room fits ${width}x${height} with ten players`, { tag }, async ({ browser }) => {
     // The longest names there can be.
     const wide = TEN.map((_, i) => `WWWWWWWWWWW${String.fromCharCode(65 + i)}`);
     const { host } = await openRoom(browser, wide, { viewport: { width, height } });

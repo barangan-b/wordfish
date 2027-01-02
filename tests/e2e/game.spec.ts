@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { button, EMPTY_ROW, guess, openGame, row, tiles } from './helpers.ts';
 
-test('win with a physical keyboard', async ({ page }) => {
+test('win with a physical keyboard', { tag: '@core' }, async ({ page }) => {
   await openGame(page, 'light');
   await guess(page, 'stare');
   expect(await tiles(page, 1)).toEqual([
@@ -16,7 +16,7 @@ test('win with a physical keyboard', async ({ page }) => {
   await expect(button(page, 'See review')).toBeVisible();
 });
 
-test('win with the on-screen keyboard', async ({ page }) => {
+test('win with the on-screen keyboard', { tag: '@core' }, async ({ page }) => {
   await openGame(page, 'light');
   for (const key of ['s', 'l', 'i', 'g', 'h', 't']) await button(page, key).click();
   expect(await tiles(page, 1)).toEqual(['S', 'L', 'I', 'G', 'H']);
@@ -26,7 +26,7 @@ test('win with the on-screen keyboard', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'Solved in 1' })).toBeVisible();
 });
 
-test('lose after six guesses and see the secret word', async ({ page }) => {
+test('lose after six guesses and see the secret word', { tag: '@core' }, async ({ page }) => {
   await openGame(page, 'light');
   await guess(page, 'stare', 'night', 'fight', 'might', 'right');
   await expect(page.getByRole('heading', { name: 'Out of guesses' })).toBeHidden();
@@ -35,7 +35,7 @@ test('lose after six guesses and see the secret word', async ({ page }) => {
   await expect(page.getByRole('region', { name: 'Result' })).toContainText('The word was LIGHT');
 });
 
-test('refused words keep the guess and say why', async ({ page }) => {
+test('refused words keep the guess and say why', { tag: '@core' }, async ({ page }) => {
   await openGame(page, 'light');
   await guess(page, 'zzzzz');
   await expect(page.getByText('Not in the word list')).toBeVisible();
@@ -76,7 +76,7 @@ test('Enter submits after clicking letters, and acts once on a focused key', asy
   expect(await tiles(page, 2)).toEqual(['Q', 'Empty', 'Empty', 'Empty', 'Empty']);
 });
 
-test('play again starts an empty game', async ({ page }) => {
+test('play again starts an empty game', { tag: '@core' }, async ({ page }) => {
   await openGame(page, 'light');
   await guess(page, 'light');
   await button(page, 'Play again').click();
@@ -97,7 +97,7 @@ for (const [name, width, height] of [
   ['small phone', 320, 568],
   ['phone held sideways', 844, 390],
 ] as const) {
-  test(`the board and keyboard fit on a ${name}`, async ({ page }) => {
+  test(`the board and keyboard fit on a ${name}`, { tag: '@core' }, async ({ page }) => {
     await page.setViewportSize({ width, height });
     await openGame(page, 'light');
     await expect(row(page, 1)).toBeInViewport({ ratio: 1 });

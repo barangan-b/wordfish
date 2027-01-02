@@ -131,7 +131,9 @@ test('a refused word says why in the place of the hold button, and nothing moves
   expect((await tiles(alex, 1))[0]).toBe('Z');
 });
 
-test('running out of guesses gives the other player the round', async ({ browser }) => {
+test('running out of guesses gives the other player the round', { tag: '@core' }, async ({
+  browser,
+}) => {
   const { alex, maya } = await startMatch(browser, { alexSize: { width: 320, height: 568 } });
   const answer = await secretWord(alex);
   for (const [i, word] of missesFor(answer).slice(0, 6).entries()) {
@@ -179,7 +181,7 @@ test('the end of a round names the winner, the word and the other letters', asyn
   await expect(side(maya, 'Alex')).toContainText('0 of 6 guesses');
 });
 
-test('Hard duels refuse a word that ignores a clue', async ({ browser }) => {
+test('Hard duels refuse a word that ignores a clue', { tag: '@core' }, async ({ browser }) => {
   const { alex } = await startMatch(browser, { isHard: true });
   const answer = await secretWord(alex);
   const first = allowed.find((word) => word[0] === answer[0] && word !== answer) ?? '';

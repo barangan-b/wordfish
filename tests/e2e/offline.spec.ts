@@ -1,7 +1,10 @@
 import { expect, test } from '@playwright/test';
 import { button, guess, openGame, reloadGame, row } from './helpers.ts';
 
-test('after one visit, a whole game and its review work offline', async ({ page, context }) => {
+test('after one visit, a whole game and its review work offline', { tag: '@core' }, async ({
+  page,
+  context,
+}) => {
   await openGame(page, 'light');
   await page.evaluate(async () => {
     await navigator.serviceWorker.ready;

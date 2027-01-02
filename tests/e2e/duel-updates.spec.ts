@@ -104,7 +104,10 @@ const openDuelScreen = async (page: Page) => {
   await expect(page.getByRole('heading', { name: 'Duel' })).toBeVisible();
 };
 
-test('the home screen updates by itself when the player comes back', async ({ context, site }) => {
+test('the home screen updates by itself when the player comes back', { tag: '@core' }, async ({
+  context,
+  site,
+}) => {
   const page = await openInstalled(context, site);
   site.release();
   await comeBack(page);
@@ -120,7 +123,10 @@ test('one start is enough after a release while the app was closed', async ({ co
   await expect(page).toHaveTitle('Version 2');
 });
 
-test('a solo game goes on, and is still there after the update', async ({ context, site }) => {
+test('a solo game goes on, and is still there after the update', { tag: '@core' }, async ({
+  context,
+  site,
+}) => {
   const page = await openInstalled(context, site);
   await openSolo(page);
   await guess(page, 'fuzzy');
@@ -208,7 +214,7 @@ test('pressing Duel finds a version released since', async ({ context, site }) =
   await expect(page.getByRole('heading', { name: 'Duel' })).toBeVisible();
 });
 
-test('a room is never interrupted', async ({ context, site }) => {
+test('a room is never interrupted', { tag: '@core' }, async ({ context, site }) => {
   const page = await openInstalled(context, site);
   await openDuelScreen(page);
   const code = await createRoom(page);

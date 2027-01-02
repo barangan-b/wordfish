@@ -32,7 +32,7 @@ async function finishMatch(browser: Browser, { alexSize = PHONE, misses = 0 } = 
   return { alex, maya, answer, words };
 }
 
-test('the fifth point wins, and both see the score', async ({ browser }) => {
+test('the fifth point wins, and both see the score', { tag: '@core' }, async ({ browser }) => {
   const { alex, maya } = await finishMatch(browser);
   await expect(alex.locator('.victory')).toHaveCount(1);
   await expect(maya.locator('.victory')).toHaveCount(0);
@@ -49,7 +49,7 @@ test('leaving gives the other player the win, without a rematch', async ({ brows
   await expect(button(alex, 'Rematch')).toBeDisabled();
 });
 
-test('someone who disappears loses', async ({ browser }) => {
+test('someone who disappears loses', { tag: '@core' }, async ({ browser }) => {
   const { alex, maya } = await startMatch(browser);
   await maya.context().close();
   await expect(alex.getByText('Lost connection', { exact: true })).toBeVisible();
@@ -110,7 +110,7 @@ test('the review covers both players and every round', async ({ browser }) => {
   await expect(review.getByText('No guesses in this round')).toBeVisible();
 });
 
-test('a rematch starts once both want it', async ({ browser }) => {
+test('a rematch starts once both want it', { tag: '@core' }, async ({ browser }) => {
   const { alex, maya } = await finishMatch(browser);
   for (const page of [alex, maya]) await slowHeartbeats(page);
   await button(alex, 'Rematch').click();

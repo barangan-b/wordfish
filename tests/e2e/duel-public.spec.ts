@@ -46,7 +46,7 @@ async function pair(browser: Parameters<typeof openDuel>[0]) {
   return { alex, maya };
 }
 
-test('two strangers find each other and play', async ({ browser }) => {
+test('two strangers find each other and play', { tag: '@core' }, async ({ browser }) => {
   const [alex, maya] = await Promise.all([openDuel(browser), openDuel(browser)]);
   await nameField(alex).fill('RealAlex');
   await nameField(maya).fill('RealMaya');
@@ -96,7 +96,7 @@ test('each mode has its own line', async ({ browser }) => {
   await expectNobodyWaits(maya);
 });
 
-test('Cancel ends the search', async ({ browser }) => {
+test('Cancel ends the search', { tag: '@core' }, async ({ browser }) => {
   const [alex, maya] = await Promise.all([openDuel(browser), openDuel(browser)]);
   await findMatch(alex);
   await expect(looking(alex)).toBeVisible();

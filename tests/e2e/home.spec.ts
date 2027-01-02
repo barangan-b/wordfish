@@ -10,7 +10,9 @@ test('the app opens on a home screen', async ({ page }) => {
   await expect(page.getByRole('dialog', { name: 'Settings' })).toBeVisible();
 });
 
-test('an unfinished game can be continued, from the title and after a reload', async ({ page }) => {
+test('an unfinished game can be continued, from the title and after a reload', {
+  tag: '@core',
+}, async ({ page }) => {
   await openGame(page, 'light');
   await button(page, 'Back to home').click();
   await expect(button(page, 'Play solo')).toBeVisible();
@@ -49,7 +51,9 @@ test('letters typed on the home screen do nothing', async ({ page }) => {
   expect(await tiles(page, 1)).toEqual(Array(5).fill('Empty'));
 });
 
-test('a keyboard alone can start a game, and Enter then belongs to the board', async ({ page }) => {
+test('a keyboard alone can start a game, and Enter then belongs to the board', {
+  tag: '@core',
+}, async ({ page }) => {
   await page.goto('/');
   await expect(button(page, 'Play solo')).toBeVisible();
   await page.keyboard.press('Tab');

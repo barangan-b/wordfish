@@ -34,7 +34,8 @@ To play against a phone on the same Wi-Fi, add `--host` to either command and op
 | Command | What it does |
 | :--- | :--- |
 | `bun run check` | Type check, lint and unit tests |
-| `bun run test:e2e` | Browser tests. Needs Google Chrome |
+| `bun run test:quick` | The browser tests that catch a broken game, tagged `@core`. Needs Google Chrome |
+| `bun run test:e2e` | All browser tests, for before a release. Needs Google Chrome |
 | `bun run test:live` | Plays real matches on `wordfish-dev`. Takes several minutes and makes 6 guests. Supabase allows 30 new ones an hour |
 | `bun tests/live/load.ts 1` | Plays one full room of 10 on `wordfish-dev`, and says how the server kept up. Give a higher number for more rooms. Its first run makes 10 guests for each room and one more, and later runs use them again |
 | `bun run build` | Builds the app into `dist/` |

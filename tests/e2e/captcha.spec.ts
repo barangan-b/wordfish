@@ -101,7 +101,9 @@ const puzzle = (page: Page) => page.getByRole('dialog', { name: "Checking that y
 /** The stand-in server answers every request to play with this. */
 const signedIn = (page: Page) => page.getByText('Use 2 to 12 letters or numbers');
 
-test('a new guest passes the check without seeing it, and only once', async ({ page }) => {
+test('a new guest passes the check without seeing it, and only once', { tag: '@core' }, async ({
+  page,
+}) => {
   const { scripts, tokens } = await serve(page, 'pass');
   await openDuel(page);
   expect(scripts).toEqual([]);
