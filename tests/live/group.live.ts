@@ -59,6 +59,9 @@ async function findWord(id: string, round: number): Promise<{ word: string; turn
   return last.isCertain ? { word: last.word, turn: 6 } : null;
 }
 
+/** What solving the word gives, by the number of guesses. The first to solve it gets 10 more. */
+const POINTS = [0, 120, 100, 80, 65, 50, 35];
+
 /** An allowed word that is never the answer. */
 const MISS = 'aahed';
 
@@ -86,13 +89,13 @@ test('joining at the moment of Start is in or refused, never half', async () => 
     const found = await findWord(id, round);
     if (found) {
       const reply = groupOf(await alex.api.submitGuess(id, round, found.turn, found.word));
-      expect(reply.rounds[0].myPoints).toBe(130);
+      expect(reply.rounds[0].myPoints).toBe(POINTS[found.turn] + 10);
     }
     await Promise.all(everyone.map(leaveOpen));
   }
 });
 
-test('two who solve at the same moment get different points', async () => {
+test('of two who solve at the same moment, only one was first', async () => {
   const { id } = await openRoom();
   groupOf(await alex.api.start(id));
   let races = 0;
@@ -108,7 +111,14 @@ test('two who solve at the same moment get different points', async () => {
         maya.api.submitGuess(id, round, 1, word),
       ]);
       const points = replies.map((reply) => groupOf(reply).rounds.find(isRound(i))?.myPoints);
-      expect(new Set(points), `Round ${i}`).toEqual(new Set([130, 120]));
+      const [mine, theirs] = [POINTS[turn], POINTS[1]];
+      expect(
+        [
+          [mine + 10, theirs],
+          [mine, theirs + 10],
+        ],
+        `Round ${i}`,
+      ).toContainEqual(points);
     } else {
       await alex.api.submitGuess(id, round, 6, MISS);
       await runOut(maya, id, round);

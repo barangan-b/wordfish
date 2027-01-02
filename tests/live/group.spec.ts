@@ -68,14 +68,17 @@ test('three people play a whole match, and the host stays host in the next one',
   await test.step('all three see the same result', async () => {
     const ranking = (page: Page) => page.getByRole('list', { name: 'Ranking' });
     for (const page of everyone) await expect(button(page, 'Play again')).toBeVisible();
-    await expect(ranking(alex).getByRole('listitem').first()).toContainText('You');
-    await expect(ranking(maya).getByRole('listitem').first()).toContainText('Alex');
+    // One guess in each of four rounds, never as the first.
+    const rows = (page: Page) => ranking(page).getByRole('listitem');
+    await expect(rows(alex).filter({ hasText: 'Maya, 480 points' })).toHaveCount(1);
+    await expect(rows(maya).filter({ hasText: 'You, 480 points' })).toHaveCount(1);
     const points = (page: Page) =>
       ranking(page)
         .getByRole('listitem')
         .evaluateAll((all) => all.map((item) => item.textContent?.match(/\d+(?= points)/)?.[0]));
     const mine = await points(alex);
     expect(mine).toHaveLength(3);
+    expect(mine.map(Number)).toEqual(mine.map(Number).toSorted((a, b) => b - a));
     for (const page of [maya, leo]) expect(await points(page)).toEqual(mine);
   });
 
