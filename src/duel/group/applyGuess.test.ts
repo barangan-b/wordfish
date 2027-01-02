@@ -5,7 +5,15 @@ import { applyGuess } from './applyGuess.ts';
 
 // This player sits in seat 1, with others in 2 and 3.
 const view = groupView({ version: 5 });
-const guess = { round: 1, seat: 2, turn: 1, colors: '01200', points: null, endsAt: 180_000 };
+const guess = {
+  round: 1,
+  seat: 2,
+  turn: 1,
+  colors: '01200',
+  points: null,
+  place: null,
+  endsAt: 180_000,
+};
 const message = (changes: Partial<ChangeMessage> = {}): ChangeMessage => ({
   version: 6,
   guess,
@@ -16,18 +24,23 @@ test("adds another player's guess", () => {
   const first = applyGuess(view, message());
   expect(first).toMatchObject({ version: 6, players: view.players });
   expect(first?.rounds[0].boards).toEqual([
-    { seat: 2, colors: ['01200'], points: null },
-    { seat: 3, colors: [], points: null },
+    { seat: 2, colors: ['01200'], points: null, place: null },
+    { seat: 3, colors: [], points: null, place: null },
   ]);
   const solved =
     first &&
     applyGuess(first, {
       version: 7,
-      guess: { ...guess, turn: 2, colors: '22222', points: 100, endsAt: 40_000 },
+      guess: { ...guess, turn: 2, colors: '22222', points: 110, place: 1, endsAt: 40_000 },
     });
   expect(first?.rounds[0].endsAt).toBe(180_000);
   expect(solved?.rounds[0].endsAt).toBe(40_000);
-  expect(solved?.rounds[0].boards[0]).toEqual({ seat: 2, colors: ['01200', '22222'], points: 100 });
+  expect(solved?.rounds[0].boards[0]).toEqual({
+    seat: 2,
+    colors: ['01200', '22222'],
+    points: 110,
+    place: 1,
+  });
   // The view on screen stays as it was.
   expect(view.rounds[0].boards[0].colors).toEqual([]);
 });

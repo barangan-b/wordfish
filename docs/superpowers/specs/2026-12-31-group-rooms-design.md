@@ -134,18 +134,18 @@ An invite link still opens the shorter page with only a name and the code.
 
 ### Points
 
-The owner asked for points from the colors after a first match, so that a round gives something without solving the word.
+The owner asked for points from the colors after a first match, so that a round gives something without solving the word. Since 2027-01-02, solving in fewer guesses gives more, because players asked for it. Before that, only the order of solving counted.
 
 | In a round | Points |
 | --- | --- |
-| Each letter of the word found in the right spot | 5 |
-| Each letter found only in the wrong spot | 2 |
-| Solving the word 1st, 2nd, 3rd or 4th | 75, 50, 35 or 25 more |
-| Solving it later | 15 more |
+| Solving the word in 1, 2, 3, 4, 5 or 6 guesses | 120, 100, 80, 65, 50 or 35 |
+| Being the first to solve it | 10 more |
+| Without solving it, each letter found in the right spot | 5 |
+| Without solving it, each letter found only in the wrong spot | 2 |
 
 - Every letter of the word counts once, at its best. Repeating a green gives nothing.
-- A solved word always has 25 for its letters, so solving gives 100, 75, 60, 50 and then 40. Without solving, 25 is the most. The owner asked for these wide gaps, so that being first pays and not solving costs.
-- Order counts, not seconds or the number of guesses. The server's order decides, as today.
+- Fewer guesses always beat more guesses, even with the 10 for being first. Without solving, 25 is the most, which is less than solving in six.
+- The server's order decides who was first, as today. Being first still starts the last call.
 - The points are the same in a room of any size, and when someone leaves.
 - Points for solving show at once. Points for letters show when the round ends, because before that they could tell which letters someone has.
 - **Equal totals:** more words solved wins, then less total time on the solved words. If those are equal too, the place is shared.

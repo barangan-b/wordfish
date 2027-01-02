@@ -19,6 +19,7 @@ import {
   gainsIn,
   isFinished,
   ordinal,
+  outcome,
   type Standing,
   standings,
 } from './standing.ts';
@@ -153,12 +154,9 @@ function messageFor(view: GroupView, round: GroupRound, others: Standing[], isRe
     };
   }
   const guessing = others.filter(({ state }) => state === 'guessing').length;
-  const { mine, myPlace, myPoints } = round;
   return {
-    main:
-      myPlace === null
-        ? 'Out of guesses'
-        : `Solved in ${mine.length}. You came ${ordinal(myPlace)}: +${count(myPoints ?? 0, 'point')}`,
+    // The letters' points come later, because they could tell which ones someone has.
+    main: round.myPlace === null ? 'Out of guesses' : outcome(round),
     detail: guessing === 0 ? 'The round is ending' : `Waiting for ${count(guessing, 'player')}`,
   };
 }

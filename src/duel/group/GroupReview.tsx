@@ -1,12 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Choices } from '../../components/Choices.tsx';
-import { MAX_GUESSES } from '../../game/gameReducer.ts';
 import type { ReviewState } from '../../worker/useReviews.ts';
 import { Accuracy, Guesses } from '../DuelReview.tsx';
 import { matchAccuracy } from '../matchAccuracy.ts';
-import type { GroupRound, GroupView } from '../types.ts';
+import type { GroupView } from '../types.ts';
 import { groupGameId, groupGames } from './groupGames.ts';
-import { count } from './standing.ts';
+import { outcome } from './standing.ts';
 
 interface GroupReviewProps {
   view: GroupView;
@@ -51,10 +50,4 @@ export function GroupReview({ view, reviews }: GroupReviewProps) {
       <Guesses key={id} game={games.get(id)} reviews={reviews.get(id)} isTheirs={false} />
     </section>
   );
-}
-
-function outcome({ mine, myPlace, myPoints }: GroupRound): string {
-  const missed = mine.length >= MAX_GUESSES ? 'Out of guesses' : 'Not solved';
-  const how = myPlace === null ? missed : `Solved in ${mine.length}`;
-  return `${how}: +${count(myPoints ?? 0, 'point')}`;
 }

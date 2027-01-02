@@ -78,7 +78,7 @@ for (const [width, height] of SIZES) {
 
     await others[0].guess(word);
     await play(host, misses[0], word);
-    await expect(host.getByText('Solved in 2. You came 2nd: +75 points')).toBeVisible();
+    await expect(host.getByText('Solved in 2: +100 points')).toBeVisible();
     expect(await look()).toEqual(first);
 
     await hurryRound(host);
@@ -148,9 +148,7 @@ test('a lost message is made up for by the next one', async ({ browser }) => {
   await host.unrouteAll({ behavior: 'ignoreErrors' });
 });
 
-test('solving shows your place and points, and the word stays secret for the rest', async ({
-  browser,
-}) => {
+test('solving shows your points, and the word stays secret for the rest', async ({ browser }) => {
   const [alex, leo] = await Promise.all([openDuel(browser), openDuel(browser)]);
   const code = await createRoom(alex);
   await joinRoom(leo, code, 'Leo');
@@ -162,7 +160,7 @@ test('solving shows your place and points, and the word stays secret for the res
 
   await maya.guess(word);
   await play(alex, misses[0], misses[1], word);
-  await expect(alex.getByText('Solved in 3. You came 2nd: +75 points')).toBeVisible();
+  await expect(alex.getByText('Solved in 3: +80 points')).toBeVisible();
   await expect(alex.getByText('Waiting for 2 players')).toBeVisible();
   await expect(keyboard(alex)).toHaveCount(0);
 
@@ -192,7 +190,7 @@ test('the first to solve starts the last call for the others', async ({ browser 
   expect(await place()).toEqual(before);
 
   await play(host, word);
-  await expect(host.getByText('Solved in 1. You came 2nd: +75 points')).toBeVisible();
+  await expect(host.getByText('Solved in 1: +120 points')).toBeVisible();
   await expect(host.getByText('Maya solved it', { exact: true })).toHaveCount(0);
 });
 
@@ -207,9 +205,9 @@ test('the ranking shows between rounds', async ({ browser }) => {
   await expect(host.getByText('Round 2 is next')).toBeVisible();
   const rows = ranking(host).getByRole('listitem');
   await expect(rows).toHaveText([
-    /^1\s*Leo.*100.*\+100/,
-    /^2\s*You.*75.*\+75/,
-    /^3\s*Maya.*60.*\+60/,
+    /^1\s*Leo.*130.*\+130/,
+    /^2\s*You.*120.*\+120/,
+    /^3\s*Maya.*120.*\+120/,
     /^4\s*Ana.*\d+.*\+\d+/,
   ]);
   await expect(rows.nth(1)).toHaveAttribute('aria-current', 'true');
@@ -237,9 +235,9 @@ test('on a computer the list beside the board has the ranking', async ({ browser
   await expect(keyboard(host)).toHaveCount(0);
   // All at once, because the list changes only after the flip, and the next round follows soon.
   await expect(playerList(host).getByRole('listitem')).toHaveText([
-    /Leo.*100 points \(\+100\)/,
-    /Maya.*75 points \(\+75\)/,
-    /You.*60 points \(\+60\)/,
+    /Leo.*130 points \(\+130\)/,
+    /Maya.*120 points \(\+120\)/,
+    /You.*120 points \(\+120\)/,
   ]);
 });
 
@@ -273,9 +271,9 @@ test('a reload returns to the same round', async ({ browser }) => {
   await expect(entry(host, 'Maya, 1 of 6 guesses')).toBeVisible();
 
   await play(host, word);
-  await expect(host.getByText('Solved in 2. You came 1st: +100 points')).toBeVisible();
+  await expect(host.getByText('Solved first, in 2: +110 points')).toBeVisible();
   await host.reload();
-  await expect(host.getByText('Solved in 2. You came 1st: +100 points')).toBeVisible();
+  await expect(host.getByText('Solved first, in 2: +110 points')).toBeVisible();
   await expect(keyboard(host)).toHaveCount(0);
 });
 
@@ -314,7 +312,7 @@ test('nothing gives the result away before the tiles have flipped', async ({ bro
     /1.1s/,
   );
   await guess(host, word);
-  const solved = message(host, 'Solved in 2.');
+  const solved = message(host, 'Solved first, in 2');
   await expect(solved).toBeAttached();
   const waits = () =>
     solved.evaluate((element) => {
@@ -346,7 +344,7 @@ test('the list beside the board waits for the tiles too', async ({ browser }) =>
     return states;
   });
   await guess(host, word);
-  await expect(entry(host, 'Maya')).toContainText('100 points (+100)');
+  await expect(entry(host, 'Maya')).toContainText('130 points (+130)');
   const states = await seen.jsonValue();
   expect(states.some(({ hasFlipped }) => !hasFlipped)).toBe(true);
   expect(states.filter(({ hasPoints, hasFlipped }) => hasPoints && !hasFlipped)).toEqual([]);
@@ -381,7 +379,7 @@ test('with reduced motion nothing moves', async ({ browser }) => {
   const word = await secretWord(host);
   await others[0].guess(word);
   await play(host, word);
-  await expect(host.getByText('Solved in 1.')).toBeVisible();
+  await expect(host.getByText('Solved in 1: +120 points')).toBeVisible();
   expect(await host.evaluate(() => document.getAnimations().length)).toBe(0);
 });
 
@@ -416,7 +414,9 @@ test('a group match can be played with only a keyboard, and tells who finishes',
   await others[1].guess(word);
   await expect
     .poll(heard)
-    .toContain(`The word was ${word.toUpperCase()}. You won 75 points. You're 2nd with 75 points.`);
+    .toContain(
+      `The word was ${word.toUpperCase()}. You won 120 points. You're 2nd with 120 points.`,
+    );
   await groupRoundIsOpen(host, 2);
 
   await host.keyboard.press('Tab');
@@ -426,7 +426,7 @@ test('a group match can be played with only a keyboard, and tells who finishes',
   await expect(question).toContainText('The match goes on without you.');
   await host.keyboard.press('Escape');
   await play(host, await secretWord(host));
-  await expect(host.getByText('Solved in 1.')).toBeVisible();
+  await expect(host.getByText('Solved first, in 1: +130 points')).toBeVisible();
 });
 
 test('Leave asks first, and is final', async ({ browser }) => {
@@ -496,7 +496,7 @@ test('with double text size, nothing reaches into your board or out of the scree
   const word = await secretWord(host);
   await others[0].guess(word);
   await play(host, missesFor(word)[0], word);
-  await expect(message(host, 'Solved in 2. You came 2nd: +75 points')).toBeVisible();
+  await expect(message(host, 'Solved in 2: +100 points')).toBeVisible();
   expect(await problems()).toEqual([]);
   await hurryRound(host);
   await expect(message(host, 'The word was')).toBeVisible();

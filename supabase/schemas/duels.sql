@@ -309,6 +309,19 @@ as $$
   where g.match_id = p_match and g.round = p_round and g.seat = p_seat
 $$;
 
+/* Who solved the word first, second and so on. Null without solving it. */
+create function duel.place_view(p_match uuid, p_round int, p_seat smallint) returns int
+language sql stable set search_path = ''
+as $$
+  select s.place::int
+  from (
+    select g.seat, rank() over (order by g.received_at) as place
+    from duel.guesses g
+    where g.match_id = p_match and g.round = p_round and g.colors = '22222'
+  ) s
+  where s.seat = p_seat
+$$;
+
 /* A group as the player in one seat may see it. The others' words are never in it. A brief one has
    only the last two rounds, because the app already knows the others. */
 create function duel.group_view(p_match uuid, p_seat smallint, p_is_brief boolean) returns jsonb
@@ -371,15 +384,7 @@ as $$
             'word', case when r.ended_at is not null then r.answer end,
             'mine', duel.guesses_view(m.id, r.number, p_seat, true),
             'myPoints', duel.points_view(m.id, r.number, p_seat),
-            'myPlace', (
-              select s.place
-              from (
-                select g.seat, rank() over (order by g.received_at) as place
-                from duel.guesses g
-                where g.match_id = m.id and g.round = r.number and g.colors = '22222'
-              ) s
-              where s.seat = p_seat
-            ),
+            'myPlace', duel.place_view(m.id, r.number, p_seat),
             'boards', (
               select jsonb_agg(
                 jsonb_build_object(
@@ -391,7 +396,8 @@ as $$
                     ),
                     '[]'
                   ),
-                  'points', duel.points_view(m.id, r.number, p.seat)
+                  'points', duel.points_view(m.id, r.number, p.seat),
+                  'place', duel.place_view(m.id, r.number, p.seat)
                 )
                 order by p.seat
               )
@@ -1381,8 +1387,9 @@ begin
   if v_match.kind = 'group' and v_score = '22222' then
     select count(*) into v_before from duel.guesses g
     where g.match_id = p_match and g.round = p_round and g.colors = '22222';
-    -- Five letters in the right spot, and a bonus that makes being early worth a lot.
-    v_points := 25 + (array[75, 50, 35, 25, 15])[least(v_before + 1, 5)];
+    -- Fewer guesses always give more. Being first decides between players who needed as many.
+    v_points := (array[120, 100, 80, 65, 50, 35])[p_turn]
+      + case when v_before = 0 then 10 else 0 end;
   end if;
   insert into duel.guesses (match_id, round, seat, turn, word, colors, received_at, points)
   values (p_match, p_round, p_seat, p_turn, v_word, v_score, v_now, v_points);
@@ -1400,7 +1407,7 @@ begin
       returning r.ends_at into v_ends_at;
       perform duel.changed(p_match, jsonb_build_object(
         'round', p_round, 'seat', p_seat, 'turn', p_turn, 'colors', v_score, 'points', v_points,
-        'endsAt', duel.ms(v_ends_at)
+        'place', v_before + 1, 'endsAt', duel.ms(v_ends_at)
       ));
     end if;
   elsif v_score = '22222' then

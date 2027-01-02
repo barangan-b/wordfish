@@ -138,6 +138,8 @@ export interface GroupBoard {
   colors: string[];
   /** What the round was worth. Before it ends, only solving the word gives points. */
   points: number | null;
+  /** 1 for the first to solve the word. Null without solving it. */
+  place: number | null;
 }
 
 /** What everyone in a match hears when something changes. */
@@ -149,8 +151,9 @@ export interface ChangeMessage {
     seat: number;
     turn: number;
     colors: string;
-    /** Set if it solved the word. */
+    /** Both are set if it solved the word. */
     points: number | null;
+    place: number | null;
     /** When the round ends, which the first to solve the word brings closer. */
     endsAt: number;
   };

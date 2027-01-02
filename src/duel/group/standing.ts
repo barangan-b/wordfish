@@ -41,9 +41,7 @@ export const isFinished = ({ state }: Standing): boolean => state === 'solved' |
 
 /** Which of the others solved the word first, and so started the last call. */
 export function firstSolver({ players }: GroupView, { boards }: GroupRound): GroupPlayer | null {
-  const [first] = boards
-    .filter(({ colors }) => isSolved(colors.at(-1)))
-    .toSorted((a, b) => (b.points ?? 0) - (a.points ?? 0));
+  const first = boards.find(({ place }) => place === 1);
   return players.find(({ seat }) => seat === first?.seat) ?? null;
 }
 
@@ -51,6 +49,13 @@ export function firstSolver({ players }: GroupView, { boards }: GroupRound): Gro
 export function gainsIn(round: GroupRound, mySeat: number): Map<number, number> {
   const others = round.boards.map(({ seat, points }) => [seat, points ?? 0] as const);
   return new Map([[mySeat, round.myPoints ?? 0], ...others]);
+}
+
+/** How a round went for this player, and what it gave. */
+export function outcome({ mine, myPlace, myPoints }: GroupRound): string {
+  let how = mine.length >= MAX_GUESSES ? 'Out of guesses' : 'Not solved';
+  if (myPlace !== null) how = `Solved ${myPlace === 1 ? 'first, ' : ''}in ${mine.length}`;
+  return `${how}: +${count(myPoints ?? 0, 'point')}`;
 }
 
 /** 1st, 2nd, 3rd and so on, up to 10th. */

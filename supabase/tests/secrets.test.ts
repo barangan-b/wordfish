@@ -35,7 +35,7 @@ function expectNoSecrets(reply: DuelReply, answer: string) {
   for (const round of group?.rounds ?? []) {
     // The others' words stay secret for good.
     for (const board of round.boards) {
-      expect(Object.keys(board).sort()).toEqual(['colors', 'points', 'seat']);
+      expect(Object.keys(board).sort()).toEqual(['colors', 'place', 'points', 'seat']);
       for (const colors of board.colors) expect(colors).toMatch(/^[012]{5}$/);
     }
     if (round.endedAt === null) expect(round.word).toBeNull();
@@ -138,6 +138,7 @@ test('nothing sent to a group gives away an open round', async () => {
       turn: expect.any(Number),
       colors: expect.stringMatching(/^[012]{5}$/),
       points: guess.points === null ? null : expect.any(Number),
+      place: guess.place === null ? null : expect.any(Number),
       endsAt: expect.any(Number),
     });
   }
