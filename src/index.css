@@ -11,6 +11,8 @@
   --focus: #8db4ff;
   --error: #ff9b91;
   --tile: min(15vw, 8dvh, 62px);
+  --key-height: clamp(44px, 8.5dvh, 60px);
+  --keys: calc(3 * var(--key-height) + 0.75rem);
 }
 
 /* Also set on each sample in Settings, so both themes show at once. */
@@ -123,10 +125,32 @@
     color: var(--page);
   }
 
+  .keyboard {
+    position: relative;
+    isolation: isolate;
+    display: flex;
+    flex-direction: column;
+    gap: 0.375rem;
+    /* Wider than the rest of the screen, for larger keys. */
+    width: calc(100% + 8px);
+    margin-inline: -4px;
+    max-width: 32rem;
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+  }
+  /* Catches the taps that land just outside the keys. */
+  .keyboard::before {
+    content: "";
+    position: absolute;
+    inset: -4px -4px -8px;
+    z-index: -1;
+  }
   .key {
     flex: 1 1 0;
     min-width: 0;
-    height: clamp(44px, 7.4dvh, 58px);
+    height: var(--key-height);
     font-size: 1.35rem;
     font-weight: 600;
     text-transform: uppercase;
@@ -138,6 +162,10 @@
     flex-grow: 1.6;
     font-size: 1.05rem;
     text-transform: none;
+  }
+  /* Shows which key a finger hit, also with reduced motion. */
+  .key[data-pressed] {
+    filter: brightness(1.35);
   }
   .key[data-state="absent"] {
     background: var(--absent);
@@ -321,7 +349,6 @@
   --top: 2.75rem;
   --above: 2.75rem;
   --slot: 1.875rem;
-  --keys: calc(3 * clamp(44px, 7.4dvh, 58px) + 0.75rem);
   /* Every fixed row, the gaps between the tiles, and a little air around the board. */
   --rest: calc(var(--top) + var(--above) + var(--slot) + var(--keys) + 1.875rem + 12px);
   --tile: min(15vw, calc((100dvh - var(--rest)) / 6), 62px);
@@ -590,7 +617,7 @@
 /* A live duel. The phone layout shows one board at a time and always fits the screen. */
 .duel {
   /* What is left for six rows below the score and above the controls. */
-  --tile: min(15vw, calc((100dvh - 344px) / 6), 62px);
+  --tile: min(15vw, calc((100dvh - var(--keys) - 200px) / 6), 62px);
   max-width: 33rem;
 }
 .score-bar {
@@ -693,7 +720,7 @@
   place-items: center;
   width: 100%;
   /* As tall as the keyboard, so the board stays put when a message takes its place. */
-  height: calc(3 * clamp(44px, 7.4dvh, 58px) + 0.75rem);
+  height: var(--keys);
 }
 
 /* Room for both boards side by side, so there is nothing to hold. */
@@ -812,9 +839,13 @@
 .solo-header .mode input {
   outline: none;
 }
+/* The board shrinks before the page has to scroll. */
+.game {
+  --tile: min(15vw, 8dvh, 62px, calc((100dvh - var(--keys) - 152px) / 6));
+}
 /* Swapping controls must leave exactly the same space for the board. */
 .game > section {
-  height: calc(3 * clamp(44px, 7.4dvh, 58px) + 0.75rem);
+  height: var(--keys);
   flex-shrink: 0;
 }
 .game .result .action {
@@ -851,7 +882,8 @@
     /* Waits for the tiles, so the keyboard doesn't give the result away. */
     transition-delay: 1.1s;
   }
-  .key:active {
+  .key:active,
+  .key[data-pressed] {
     transform: translateY(2px) scale(0.96);
   }
   .tile[data-state="draft"] {

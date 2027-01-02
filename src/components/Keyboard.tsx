@@ -3,6 +3,7 @@ import type { TileState } from '../game/tiles.ts';
 import { vibrate } from '../vibration.ts';
 import { EnterOnRight } from './enterOnRight.ts';
 import { STATE_LABELS } from './Tile.tsx';
+import { useTouchKeys } from './useTouchKeys.ts';
 
 interface KeyboardProps {
   vibration: boolean;
@@ -16,6 +17,7 @@ const LETTER_ROWS = ['qwertyuiop', 'asdfghjkl', 'zxcvbnm'];
 
 export function Keyboard({ vibration, states, onLetter, onDelete, onEnter }: KeyboardProps) {
   const enterOnRight = useContext(EnterOnRight);
+  const ref = useTouchKeys();
   const enter = <Key label="Enter" onPress={onEnter} isWide />;
   const remove = (
     <Key
@@ -28,9 +30,9 @@ export function Keyboard({ vibration, states, onLetter, onDelete, onEnter }: Key
     />
   );
   return (
-    <section aria-label="Keyboard" className="flex w-full max-w-lg flex-col gap-1.5">
+    <section ref={ref} aria-label="Keyboard" className="keyboard">
       {LETTER_ROWS.map((letters, i) => (
-        <div key={letters} className={`flex gap-1.5 ${i === 1 ? 'px-[5%]' : ''}`}>
+        <div key={letters} className={`flex gap-1 ${i === 1 ? 'px-[5%]' : ''}`}>
           {i === 2 && (enterOnRight ? remove : enter)}
           {[...letters].map((letter) => (
             <Key
